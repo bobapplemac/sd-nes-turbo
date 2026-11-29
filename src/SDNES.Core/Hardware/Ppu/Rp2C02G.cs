@@ -102,14 +102,16 @@ internal sealed partial class Rp2C02G
         }
 
         dotAdvancePending = DotBoundary;
+        if (!dotAdvancePending)
+            return;
+
         // Sample the previous settled CPU data when the raster copy and the write drive share an edge.
-        horizontalCopyCpuD0 = dotAdvancePending && Scanline is >= 0 and < 240 && Dot == 256
+        horizontalCopyCpuD0 = Scanline is >= 0 and < 240 && Dot == 256
             && cpuAccessSelected && !cpuAccessRead && selectedRegister == 0
             && cpuData.DrivenMask == 0 && (cpuData.KnownMask & 1) != 0
             ? (byte)(cpuData.Value & 1)
             : null;
-        if (dotAdvancePending)
-            SamplePreviousMemoryDataPhase();
+        SamplePreviousMemoryDataPhase();
     }
 
     public void AdvanceDot()

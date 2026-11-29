@@ -43,14 +43,16 @@ public sealed class SimulationThroughputTests
         using NesMachine machine = FrontendFixtureMachine.PowerOnWithProgram([0x4C, 0x00, 0x80], offset);
         machine.StepEdges(23 + offset);
         Assert.AreEqual(0UL, machine.GetPerformanceSnapshot().PpuDots);
-        machine.StepEdges(1);
+        Assert.AreEqual(0, machine.StepEdges(1).Dot);
         MachinePerformanceSnapshot firstDot = machine.GetPerformanceSnapshot();
         Assert.AreEqual(1UL, firstDot.PpuDots);
         Assert.AreEqual(0UL, firstDot.GeneratedFrames);
         Assert.AreEqual(1UL, firstDot.CpuCycles);
 
         using var reader = machine.OpenVideoReader(1);
-        machine.StepEdges(8);
+        machine.StepEdges(7);
+        Assert.AreEqual(1UL, machine.GetPerformanceSnapshot().PpuDots);
+        Assert.AreEqual(1, machine.StepEdges(1).Dot);
         Assert.AreEqual(2UL, machine.GetPerformanceSnapshot().PpuDots);
         machine.StepEdges(660_000);
         Assert.AreEqual(1UL, machine.GetPerformanceSnapshot().GeneratedFrames);

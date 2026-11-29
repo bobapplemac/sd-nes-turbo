@@ -1286,6 +1286,48 @@ matched the complete canonical result page. The render and transfer
 traces, digital video and WAV output matched at all four startup
 alignments.
 
+### PPU dot countdown trial
+
+The trial used one countdown for both the startup delay and the
+regular eight-transition dot period. A flag identified the first
+offset dot so it could leave the raster at 0:0. The production
+scheduler already limits each advance to the next dot or an earlier
+hardware action.
+
+In three short interleaved pairs, median bare-board throughput
+moved from 72.88 to 70.51 million transitions/s. Median Windows
+local-game throughput moved from 37.65 to 37.17 million/s, with
+estimated missing audio rising from 46,818 to 55,515 samples.
+The second trial assigned the boundary flags only once on each
+action and used longer paired runs. Bare-board throughput moved
+from 67.45 to 68.88 million/s in one pair and from 68.01 to 67.63
+million/s in the other. The 30-second Windows pair moved from
+41.13 to 41.10 million/s, with estimated missing audio rising from
+59,054 to 61,455 samples. The countdown was discarded.
+
+### Dot-only PPU sampling
+
+The PPU clock returns from a quiet transition before preparing its
+raster-copy sample or sampling the previous memory phase. The copy
+value is read during dot advancement and is replaced before the
+next dot. The startup offset and regular phase counters are retained.
+
+The two bare-board pairs of 384 million transitions moved from 72.15
+to 73.59 million/s and from 73.09 to 72.14 million/s. In two
+eight-second native-paced Windows local-game pairs, throughput moved
+from 38.94 to 40.73 million/s and from 39.18 to 39.41 million/s.
+Estimated missing audio fell from 37,043 to 19,357 and from 32,511
+to 30,319 samples. Both candidate runs remained below native speed.
+
+The startup tests check that the first due dot holds raster 0:0 and
+that dot 0:1 arrives exactly eight transitions later, across all
+four alignments.
+
+All 383 fixture-enabled Release tests passed. The canonical
+render and transfer traces and video and WAV output matched at all
+four startup alignments. Native AccuracyCoin matched the entire
+canonical result page.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -1293,11 +1335,11 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | PPU status package |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Dot sampling package |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,441** |
+| **Core total** | **5,983** | **5,417** | **5,443** |
 | CPU | 1,650 | 1,659 | 1,653 |
-| PPU | 1,366 | 1,362 | 1,362 |
+| PPU | 1,366 | 1,362 | 1,364 |
 | APU | 789 | 789 | 789 |
 | Board and bus code | 642 | 603 | 577 |
 | Machine API | 706 | 645 | 660 |
