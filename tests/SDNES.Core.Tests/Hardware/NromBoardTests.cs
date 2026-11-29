@@ -8,6 +8,27 @@ namespace SDNES.Tests.Hardware;
 public sealed class NromBoardTests
 {
     [TestMethod]
+    public void ProgramMemoryKeepsItsImageAndReleasesTheBusWhenDeselected()
+    {
+        byte[] prg = new byte[16384];
+        prg[0x10] = 0xA5;
+        var cartridge = NromCartridge.Create(NromVariant.Nrom128, NametableMirroring.Horizontal, prg, new byte[8192]);
+        prg[0x10] = 0;
+        var board = new Motherboard(cartridge);
+        board.CpuAddress.Value = 0xC010;
+        board.M2.Value = board.M2Driven.Value = board.CpuBusValid.Value = true;
+        board.SettleCpuMemoryPins();
+
+        Assert.AreEqual((byte)0xA5, board.Cartridge!.ReadProgramByte(0x10));
+        Assert.AreEqual((byte)0xA5, board.CpuData.Value);
+        Assert.AreEqual(byte.MaxValue, board.CpuData.DrivenMask);
+
+        board.M2.Value = false;
+        board.SettleCpuMemoryPins();
+        Assert.AreEqual((byte)0, board.CpuData.DrivenMask);
+    }
+
+    [TestMethod]
     [DataRow(false, false)]
     [DataRow(false, true)]
     [DataRow(true, false)]
@@ -80,6 +101,6 @@ public sealed class NromBoardTests
         Assert.AreEqual((byte)0x24, board.CpuData.Value);
         Assert.AreEqual((byte)0x99, board.CpuData.ConflictMask);
         Assert.AreEqual(byte.MaxValue, board.CpuData.KnownMask);
-        Assert.AreEqual((byte)0x3C, board.Cartridge!.PrgRom.ReadPhysicalByte(0));
+        Assert.AreEqual((byte)0x3C, board.Cartridge!.ReadProgramByte(0));
     }
 }

@@ -56,8 +56,8 @@ public sealed class CartridgeImageTests
         }
 
         var board = new Motherboard(modernCartridge);
-        Assert.AreEqual((byte)0xA5, board.Cartridge!.PrgRom.ReadPhysicalByte(0));
-        Assert.AreEqual((byte)0xC7, board.Cartridge.ChrRom.ReadPhysicalByte(0));
+        Assert.AreEqual((byte)0xA5, board.Cartridge!.ReadProgramByte(0));
+        Assert.AreEqual((byte)0xC7, board.Cartridge.ReadCharacterByte(0));
     }
 
     [TestMethod]

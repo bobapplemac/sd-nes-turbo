@@ -81,8 +81,8 @@ public sealed partial class NesMachine
         {
             MemoryRegion.Wram => (Mb8416A.Capacity, board.Wram.ReadPhysicalByte),
             MemoryRegion.Ciram => (Mb8416A.Capacity, board.Ciram.ReadPhysicalByte),
-            MemoryRegion.PrgRom => (insertedCartridge!.PrgRom.Length, board.Cartridge!.PrgRom.ReadPhysicalByte),
-            MemoryRegion.ChrRom => (NromCartridge.ChrRomSize, board.Cartridge!.ChrRom.ReadPhysicalByte),
+            MemoryRegion.PrgRom => (insertedCartridge!.PrgRom.Length, board.Cartridge!.ReadProgramByte),
+            MemoryRegion.ChrRom => (NromCartridge.ChrRomSize, board.Cartridge!.ReadCharacterByte),
             MemoryRegion.PrimaryOam => (256, board.Ppu.ReadPhysicalOam),
             MemoryRegion.SecondaryOam => (32, board.Ppu.ReadPhysicalSecondaryOam),
             MemoryRegion.Palette => (32, board.Ppu.ReadPhysicalPalette),

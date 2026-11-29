@@ -73,8 +73,8 @@ internal sealed class Motherboard
         Ciram = new Mb8416A(CiramAddress, PpuAddressData, CiramChipEnableN, PpuReadN, PpuWriteN);
         if (cartridge is not null)
         {
-            Cartridge = new NromBoard(cartridge, CpuAddress, CpuData, CartridgeRomSelectN,
-                PpuUpperAddress, PpuMemoryAddress, PpuAddressData, PpuReadN, CiramChipEnableN, CiramA10);
+            Cartridge = new NromBoard(cartridge, CpuData, PpuUpperAddress, PpuAddressData,
+                CiramChipEnableN, CiramA10);
         }
 
         if (controller1Connected)
@@ -138,7 +138,7 @@ internal sealed class Motherboard
         CartridgeRomSelectN.Value = !accessSelected || address < 0x8000;
         Wram.EvaluatePins();
         Ppu.SampleCpuPortPins(Oscillator.MasterTransition);
-        Cartridge?.PrgRom.EvaluatePins();
+        Cartridge?.DriveProgramData(address, !CartridgeRomSelectN.Value);
         Controller1?.SampleLoadAndClock();
         Controller2?.SampleLoadAndClock();
         controller1ReadBuffer.DriveCpuDataPins();
@@ -185,7 +185,7 @@ internal sealed class Motherboard
             // A new address phase releases the previous memory drive. A closing write
             // still needs the old settled AD value before the address replaces it.
             Ciram.EvaluatePins();
-            Cartridge?.ChrRom.EvaluatePins();
+            Cartridge?.DriveCharacterData(PpuMemoryAddress.Value, !PpuReadN.Value);
             PpuAddressData.Resolve();
             ppuAddressLatch.LatchLowAddress();
             DrivePpuAndCiramAddressBuses();
@@ -199,7 +199,7 @@ internal sealed class Motherboard
     {
         DrivePpuAndCiramAddressBuses();
         Ciram.EvaluatePins();
-        Cartridge?.ChrRom.EvaluatePins();
+        Cartridge?.DriveCharacterData(PpuMemoryAddress.Value, !PpuReadN.Value);
         PpuAddressData.Resolve();
     }
 

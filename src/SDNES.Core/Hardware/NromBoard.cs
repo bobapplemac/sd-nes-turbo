@@ -8,35 +8,52 @@ internal sealed class NromBoard
     private readonly Signal ciramChipEnableN;
     private readonly Signal ciramA10;
     private readonly ushort ciramAddressSourceMask;
+    private readonly NromCartridge cartridge;
+    private readonly DataBusDriver prgDataDriver;
+    private readonly DataBusDriver chrDataDriver;
+    private readonly int prgAddressMask;
 
-    public MaskRom PrgRom { get; }
-    public MaskRom ChrRom { get; }
     public Signal ChrChipEnableN { get; } = new() { Value = true };
 
     public NromBoard(
         NromCartridge cartridge,
-        AddressBus16 cpuAddress,
         DataBus8 cpuData,
-        Signal romSelectN,
         AddressBus16 ppuUpperAddress,
-        AddressBus16 ppuMemoryAddress,
         DataBus8 ppuAddressData,
-        Signal ppuReadN,
         Signal ciramChipEnableN,
         Signal ciramA10)
     {
+        this.cartridge = cartridge;
         this.ppuUpperAddress = ppuUpperAddress;
         this.ciramChipEnableN = ciramChipEnableN;
         this.ciramA10 = ciramA10;
-
-        // NROM omits CPU A14 on a 16 KiB PRG chip. A 32 KiB chip connects it.
-        // /ROMSEL selects PRG even for CPU writes, so the ROM can contend.
-        PrgRom = new MaskRom(cartridge.PrgRom, cpuAddress, cpuData, romSelectN, outputEnableN: new Signal());
-        ChrRom = new MaskRom(cartridge.ChrRom, ppuMemoryAddress, ppuAddressData, ChrChipEnableN, ppuReadN);
+        prgDataDriver = cpuData.ConnectDriver();
+        chrDataDriver = ppuAddressData.ConnectDriver();
+        prgAddressMask = cartridge.PrgRom.Length - 1;
         ciramAddressSourceMask = cartridge.Mirroring == NametableMirroring.Horizontal
             ? (ushort)0x0800
             : (ushort)0x0400;
     }
+
+    public void DriveProgramData(ushort address, bool selected)
+    {
+        // NROM-128 mirrors the lower 16 KiB at $C000. A selected write can contend.
+        if (selected)
+            prgDataDriver.Drive(ReadProgramByte(address & prgAddressMask));
+        else
+            prgDataDriver.Release();
+    }
+
+    public void DriveCharacterData(ushort address, bool reading)
+    {
+        if (reading && !ChrChipEnableN.Value)
+            chrDataDriver.Drive(ReadCharacterByte(address & (NromCartridge.ChrRomSize - 1)));
+        else
+            chrDataDriver.Release();
+    }
+
+    public byte ReadProgramByte(int physicalAddress) => cartridge.PrgRom[physicalAddress];
+    public byte ReadCharacterByte(int physicalAddress) => cartridge.ChrRom[physicalAddress];
 
     public void DriveNametableAndChrSelectPins()
     {

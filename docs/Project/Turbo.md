@@ -106,6 +106,8 @@ runs and the inherited video, WAV, trace and snapshot
 transcript matched the published reference. A disposable, deliberately broken
 decode reported its first difference at master transition 369, when the CPU
 selected the PPU port for its first write to `$2000`.
+The complete native AccuracyCoin run remained at 147/147 with zero skips and
+the reference result-page digest.
 
 Three interleaved Release pairs measured 48 million transitions per headless
 run and approximately 48 million per desktop run. The board median rose from
@@ -113,3 +115,25 @@ run and approximately 48 million per desktop run. The board median rose from
 million/s (+2.3%), with one unusually slow control. The desktop median moved
 from 14.04 to 13.71 million/s (−2.3%) with overlapping samples. Retain the
 decoder for simpler ownership and the repeatable bare-board improvement.
+
+### Indexed NROM access
+
+The cartridge board now drives PRG and CHR directly from the immutable
+loaded image. This removes two ROM-chip objects and two copies of the ROM
+contents for each power session. The board still drives PRG on selected
+writes and pulls data from CHR only during its read strobe. NROM-128 address
+mirroring, CIRAM routing, bus release and contention keep their prior
+behavior and phase ordering.
+
+The generic mask-ROM pin test was replaced by a motherboard test for
+immutable PRG data, mirroring, full drive and release. Existing NROM cases
+still cover all four width and mirroring combinations, CHR read-strobe
+release, cartridge write contention and image parsing. Both differential
+workloads matched at all four alignments, as did the inherited video and WAV
+transcript. All 376 applicable Release cases passed with zero skips.
+
+Three 48-million-transition interleaved Release pairs moved board throughput
+from 20.31 to 20.20 million/s (−0.5%), headless from 16.99 to 16.56 million/s
+(−2.5%), and desktop from 14.06 to 13.86 million/s (−1.4%). The samples
+overlap in all three workloads. The change reduces representation and
+duplicate storage. No throughput gain is established.

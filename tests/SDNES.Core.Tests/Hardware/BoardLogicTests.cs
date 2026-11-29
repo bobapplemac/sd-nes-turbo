@@ -57,34 +57,4 @@ public sealed class BoardLogicTests
         latch.LatchLowAddress();
         Assert.AreEqual((ushort)0x96, lowAddress.Value);
     }
-
-    [TestMethod]
-    public void MaskRomDrivesItsPhysicalBytesAndReleasesWhenDisabled()
-    {
-        var address = new AddressBus16 { Value = 0xC010 };
-        var bus = new DataBus8();
-        var ceN = new Signal();
-        var oeN = new Signal();
-        byte[] contents = new byte[16384];
-        contents[0x10] = 0xA5;
-        var rom = new MaskRom(contents, address, bus, ceN, oeN);
-        contents[0x10] = 0x00;
-
-        rom.EvaluatePins();
-        bus.Resolve();
-        Assert.AreEqual((byte)0xA5, rom.ReadPhysicalByte(0x10));
-        Assert.AreEqual((byte)0xA5, bus.Value);
-        Assert.AreEqual(byte.MaxValue, bus.DrivenMask);
-
-        oeN.Value = true;
-        rom.EvaluatePins();
-        bus.Resolve();
-        Assert.AreEqual((byte)0, bus.DrivenMask);
-
-        oeN.Value = false;
-        ceN.Value = true;
-        rom.EvaluatePins();
-        bus.Resolve();
-        Assert.AreEqual((byte)0, bus.DrivenMask);
-    }
 }
