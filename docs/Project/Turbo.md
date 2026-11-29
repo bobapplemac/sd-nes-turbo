@@ -2301,14 +2301,16 @@ The Windows desktop delivery benchmark launches a fresh process
 and emits two rows. The `startup` row covers the first five wall
 seconds after the ready-to-run snapshot. It also records managed
 entry to window open, ready-to-run time, and the first poll to see
-a submitted frame. The `sustained` row starts after the requested
-wall-time warmup and covers the requested wall duration. The
+a submitted frame. The `sustained` row starts at the first poll after
+the requested simulated warmup time and covers the requested wall duration.
+Reporting the starting edge makes the poll overshoot visible. The
 original edge-count and smoke-test modes remain available.
 
 ```powershell
 dotnet $headless board 768000000 768000000
 dotnet $headless machine 768000000 768000000
 dotnet $desktop game 60 42954545.4545 --delivery 12 --rom $rom
+dotnet $desktop game 1 42954545.4545 input-latency 12
 ```
 
 The desktop rows include monotonic elapsed time, simulated work,
@@ -2323,6 +2325,105 @@ rendering, not display scanout. SDL's estimated missing input
 includes its resampling allowance. The benchmark does not measure
 callback output at the audio device or establish audible underruns.
 
+Judge an architectural simplification using source ownership,
+behavioral equivalence, and warmed core cost. Use the separate
+desktop windows to identify when a delivery regression occurs.
+Investigate repeatable sustained regressions before deciding
+whether to retain the abstraction.
+
+### Revisiting the settled PPU address
+
+The original experiment was reapplied to the current core
+without any other production change. The motherboard keeps the
+captured low byte in its settled address word and replaces only
+the upper bits in the data phase. This removes nine production
+lines, a separate low-byte field, and a settlement helper. A
+closing CIRAM write still consumes the old AD byte. An overlap
+read that has just asserted still drives from the old low address
+before capture. The dot and once-per-edge checks stay in place.
+
+All 387 fixture-enabled Release tests passed. The accelerated
+render and transfer workloads matched all 392 canonical
+checkpoints. Digital video and WAV hashes matched across four
+startup alignments, and native AccuracyCoin matched the canonical
+147/147 result page with zero skips.
+
+The warmed headless runs each discarded 768 million transitions
+and measured another 384 million. In three interleaved bare-board
+pairs, throughput moved from 83.97 to 84.45, 82.60 to 83.11, and
+87.75 to 84.11 million transitions/s. Median calling-thread CPU
+time moved from 4.59 to 4.58 seconds. The earlier 3.1% gain did
+not reproduce after warmup. In two complete-machine pairs,
+throughput moved from 69.58 to 71.00 and from 71.52 to 70.64
+million/s. The corresponding calling-thread CPU times were
+5.53 to 5.42 and 5.38 to 5.45 seconds. Allocation and collection
+counts matched in the paired runs.
+
+#### Cold startup
+
+The four default-JIT local NROM launches opened the window
+1.016–1.027 seconds after managed entry and were ready to run
+at 1.056–1.067 seconds. The 100 ms poll first observed a submitted
+frame 332–344 ms after the ready-to-run snapshot. The worst
+observed pacing deficit in any single poll interval was
+190–198 ms across the four opening windows.
+
+| Pair | Control / candidate throughput, million transitions/s | Control / candidate SDL shortfalls | Control / candidate estimated missing input samples |
+| --- | ---: | ---: | ---: |
+| Control first | 35.01 / 35.88 | 60 / 51 | 22,277 / 17,591 |
+| Candidate first | 34.92 / 35.84 | 60 / 52 | 20,729 / 18,674 |
+
+#### Sustained desktop delivery
+
+Sampling started at 517.42–519.05 million transitions, at the
+first poll after 12 simulated seconds. All four sustained windows
+advanced at 42.9545 million transitions/s. SDL reported zero
+shortfalls and zero estimated missing samples in each. All four
+also recorded zero transport drops, skipped PCM, and queue overruns.
+The worst per-poll pacing deficit across the four windows was
+1.84–3.28 ms. The longest poll intervals were 119–128 ms.
+
+| Pair and build | Wall seconds | Worker CPU seconds | Process CPU seconds | Frames generated / submitted / draw lists | Sampled queued PCM range |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First control | 60.046 | 42.66 | 47.88 | 3,609 / 3,609 / 3,609 | 1,323–2,856 |
+| First candidate | 60.093 | 43.25 | 48.42 | 3,612 / 3,611 / 3,611 | 1,281–2,859 |
+| Reverse control | 60.018 | 44.31 | 49.17 | 3,607 / 3,606 / 3,606 | 1,566–2,886 |
+| Reverse candidate | 60.046 | 43.11 | 48.25 | 3,609 / 3,609 / 3,609 | 1,463–2,859 |
+
+An authored input probe injected 80 alternating key events per
+build after 12 wall seconds of warmup. Both builds delivered all
+80 changes to matching game frames. Key-to-updated-draw median
+time was 10.16 ms for the control and 9.10 ms for the candidate.
+The corresponding 95th percentiles were 16.19 and 16.41 ms.
+The probe measures Avalonia draw-list timing.
+
+#### Runtime settings and retention decision
+
+One additional pair ran with `DOTNET_TC_QuickJit=0`, using the
+same local NROM and 12 simulated seconds of warmup. Both builds
+were ready to run at about 1.90 seconds, compared with
+1.06 seconds in the default runs. Opening throughput rose to
+42.20 million transitions/s for the control and 42.36 million/s
+for the candidate. SDL reported zero input shortfalls during
+both openings, while each dropped 14 video frames in transport.
+The busiest OS thread used 29.95 CPU seconds in both 30.09-second
+sustained windows. Throughput was 42.10 and 42.47 million/s,
+respectively. The default runs used about 71–74% of one OS
+thread and sustained native pacing. The runtime default was kept.
+
+The runtime setting changed launch latency and the tradeoff
+between audio and video for both builds. In the default-JIT
+runs, SDL shortfalls occurred in the measured opening windows.
+The intervening warmup was outside both measurement windows.
+Sustained delivery was equivalent at the precision of these
+trials. This supports startup and host scheduling as
+confounders in the original combined measurements. The
+recheck did not isolate the cause of the original pairwise
+differences or establish a repeatable warmed core speedup.
+The address abstraction was retained for clearer ownership
+and shorter settlement logic after requalifying hardware
+behavior and sustained delivery.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -2330,13 +2431,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Constant PCM batches |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Settled PPU address |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,368** |
+| **Core total** | **5,983** | **5,417** | **5,359** |
 | CPU | 1,650 | 1,659 | 1,640 |
 | PPU | 1,366 | 1,362 | 1,329 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 550 |
+| Board and bus code | 642 | 603 | 541 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |

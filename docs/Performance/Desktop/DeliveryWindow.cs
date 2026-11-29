@@ -57,7 +57,7 @@ internal sealed class DeliveryWindow
             $"audioStreamShortfalls={end.Shortfalls - start.Shortfalls};estimatedMissingAudioSamples={end.EstimatedMissing - start.EstimatedMissing};" +
             $"queueSamples={queueSamples};minimumQueuedPcm={minimumQueue};maximumQueuedPcm={maximumQueue}";
         string pacing = FormattableString.Invariant(
-            $"windowWallSeconds={ElapsedSeconds(end):F5};longestPollMs={longestPollMs:F2};worstPollPacingDeficitMs={worstPacingDeficitMs:F2}");
+            $"windowStartEdge={start.Machine.MasterTransitions};windowWallSeconds={ElapsedSeconds(end):F5};longestPollMs={longestPollMs:F2};worstPollPacingDeficitMs={worstPacingDeficitMs:F2}");
         trial.Report(name, executed, $"{counters};{pacing};{details}", wallSeconds: ElapsedSeconds(end));
         Reported = true;
     }

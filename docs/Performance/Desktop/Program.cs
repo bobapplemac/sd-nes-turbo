@@ -29,6 +29,7 @@ internal sealed class DesktopBenchmark : Application
     private static bool fullScreenSmoke;
     private static bool integerScalingSmoke;
     private static bool inputLatencyProbe;
+    private static int inputWarmupSeconds = 1;
     private static bool keyboardBindingsSmoke;
     private static bool preferencesSmoke;
     private readonly string keyboardSettings = Path.Combine(Path.GetTempPath(), $"sdnes-keyboard-{Guid.NewGuid():N}.json");
@@ -75,6 +76,10 @@ internal sealed class DesktopBenchmark : Application
                 case ["input-latency"]:
                     inputLatencyProbe = true;
                     break;
+                case ["input-latency", var warmup]:
+                    inputWarmupSeconds = ParseDeliveryWarmup(warmup);
+                    inputLatencyProbe = true;
+                    break;
                 case ["keyboard-bindings"]:
                     keyboardBindingsSmoke = true;
                     break;
@@ -107,7 +112,7 @@ internal sealed class DesktopBenchmark : Application
 
     private static int ParseDeliveryWarmup(string value) =>
         int.TryParse(value, out int seconds) && seconds >= 5
-            ? seconds : throw new ArgumentException("Delivery warmup must be at least five wall seconds.");
+            ? seconds : throw new ArgumentException("Warmup must be at least five seconds.");
 
     public override void Initialize() => Styles.Add(new FluentTheme());
 
@@ -190,7 +195,8 @@ internal sealed class DesktopBenchmark : Application
             {
                 machine.SetPacing(pacedControl);
                 machine.Start();
-                await InputLatencyProbe.Measure(window, machine, Read<object>(window, "display"));
+                await InputLatencyProbe.Measure(window, machine, Read<object>(window, "display"),
+                    TimeSpan.FromSeconds(inputWarmupSeconds));
                 window.Close();
             }
             catch (Exception exception)
@@ -274,6 +280,8 @@ internal sealed class DesktopBenchmark : Application
         DeliverySample powerOn = Sample();
         var opening = new DeliveryWindow(powerOn);
         DeliveryWindow? sustained = null;
+        ulong warmupEdge = powerOn.Machine.MasterTransitions +
+            (ulong)(deliveryWarmupSeconds * NtscTiming.NativeMasterTransitionsPerSecond);
         double? firstFrameMs = null;
         var poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         poll.Tick += (_, _) =>
@@ -295,7 +303,7 @@ internal sealed class DesktopBenchmark : Application
                 opening.Observe(sample);
                 return;
             }
-            if (elapsedSeconds >= deliveryWarmupSeconds && sustained is null)
+            if (sample.Machine.MasterTransitions >= warmupEdge && sustained is null)
                 sustained = new DeliveryWindow(sample);
             if (!opening.Reported)
             {
@@ -311,7 +319,7 @@ internal sealed class DesktopBenchmark : Application
                 return;
             }
             poll.Stop();
-            sustained.Report("sustained", sample, $"warmupSeconds={deliveryWarmupSeconds}");
+            sustained.Report("sustained", sample, $"warmupSimulatedSeconds={deliveryWarmupSeconds}");
             window.Close();
         };
         machine.Start();

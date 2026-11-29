@@ -8,7 +8,7 @@ internal static class InputLatencyProbe
 {
     private const int Transitions = 80;
 
-    public static async Task Measure(Window window, NesMachine machine, object display)
+    public static async Task Measure(Window window, NesMachine machine, object display, TimeSpan warmup)
     {
         var submitted = display.GetType().GetEvent("FrameSubmitted")!;
         var recorded = display.GetType().GetEvent("FrameRecorded")!;
@@ -30,7 +30,7 @@ internal static class InputLatencyProbe
         recorded.AddEventHandler(display, onRecording);
         try
         {
-            await Task.Delay(1_000);
+            await Task.Delay(warmup);
             if (previousDraw == 0)
                 throw new InvalidOperationException("No game frame reached Avalonia during warmup.");
 

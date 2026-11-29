@@ -32,7 +32,7 @@ internal sealed class Motherboard
 
     public DataBus8 PpuAddressData { get; } = new() { SignalId = PpuAddressDataSignalId };
     public bool CiramSelected => SelectsCiram(Ppu.UpperMemoryAddress);
-    public byte LatchedPpuLowAddress { get; private set; }
+    public byte LatchedPpuLowAddress => unchecked((byte)PpuMemoryAddress);
     public ushort CiramAddress => Cartridge?.MapNametableAddress(PpuMemoryAddress) ?? (ushort)(PpuMemoryAddress & 0x03FF);
     public ushort PpuMemoryAddress { get; private set; }
 
@@ -205,38 +205,29 @@ internal sealed class Motherboard
         bool ciramSelected = SelectsCiram(upperAddress);
         bool readWasAlreadyDrivingData = ppuReadWasActive;
         ppuReadWasActive = strobes.Read;
-        if (strobes.LatchAddress && strobes.Read)
+        if (strobes.LatchAddress && !strobes.Read)
         {
-            if (ppuOverlapCaptureEdge != MasterTransition && Ppu.DotBoundary)
-            {
-                // A newly asserted /RD drives AD from the old latched address before
-                // capturing the low address. An active /RD has settled that drive.
-                if (!readWasAlreadyDrivingData)
-                    SettlePpuDataDriveAtLatchedAddress(upperAddress, ciramSelected, strobes);
-                CapturePpuLowAddress();
-                ppuOverlapCaptureEdge = MasterTransition;
-            }
-
-            SettlePpuDataDriveAtLatchedAddress(upperAddress, ciramSelected, strobes);
-            return;
-        }
-
-        if (strobes.LatchAddress)
-        {
-            // A new address phase releases the previous memory drive. A closing write
-            // still needs the old settled AD value before the address replaces it.
+            // Close any write on the old settled AD byte before capturing the new address.
             SettlePpuDataDrive(ciramSelected, strobes);
-            CapturePpuLowAddress();
-            UpdatePpuMemoryAddress(upperAddress);
+            CapturePpuLowAddress(upperAddress);
             return;
         }
 
-        SettlePpuDataDriveAtLatchedAddress(upperAddress, ciramSelected, strobes);
-    }
-
-    private void SettlePpuDataDriveAtLatchedAddress(ushort upperAddress, bool ciramSelected, PpuMemoryStrobes strobes)
-    {
-        UpdatePpuMemoryAddress(upperAddress);
+        if (strobes.LatchAddress && Ppu.DotBoundary && ppuOverlapCaptureEdge != MasterTransition)
+        {
+            // A newly asserted read drives AD using the old low address before capture.
+            if (!readWasAlreadyDrivingData)
+            {
+                UpdatePpuUpperAddress(upperAddress);
+                SettlePpuDataDrive(ciramSelected, strobes);
+            }
+            CapturePpuLowAddress(upperAddress);
+            ppuOverlapCaptureEdge = MasterTransition;
+        }
+        else
+        {
+            UpdatePpuUpperAddress(upperAddress);
+        }
         SettlePpuDataDrive(ciramSelected, strobes);
     }
 
@@ -268,13 +259,13 @@ internal sealed class Motherboard
         return true;
     }
 
-    private void CapturePpuLowAddress()
+    private void CapturePpuLowAddress(ushort upperAddress)
     {
         if (PpuAddressData.KnownMask != byte.MaxValue)
             throw new UndefinedHardwareSampleException("U2 PPU low address", null, PpuAddressData.ReadFaultSample());
-        LatchedPpuLowAddress = PpuAddressData.Value;
+        PpuMemoryAddress = (ushort)(upperAddress | PpuAddressData.Value);
     }
 
-    private void UpdatePpuMemoryAddress(ushort upperAddress) =>
-        PpuMemoryAddress = (ushort)(upperAddress | LatchedPpuLowAddress);
+    private void UpdatePpuUpperAddress(ushort upperAddress) =>
+        PpuMemoryAddress = (ushort)(upperAddress | (PpuMemoryAddress & 0xFF));
 }
