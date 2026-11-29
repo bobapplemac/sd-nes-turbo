@@ -26,6 +26,11 @@ One front-panel action may request reset for the next available edge without mov
 | Deterministic input | `QueueControllerButtons(port, buttons, targetEdge?)` and `QueueReset(targetEdge?)`. Omitted timestamps target the next available edge. The controller input overload with an expected session ID rejects a stale session at the same admission boundary as the input. Reject invalid port or mask and elapsed targets without mutating the queue. |
 | Observation | `GetSnapshot(selection)`, `InspectPhysicalMemory(region, offset, length)`, `CreateTraceCapture(selection, capacity, trigger?)` and bounded pixel/audio sinks. Each returns immutable data or an independent reader. Public controls and observation do not expose mutable wires or arrays. |
 
+If a paced runner falls more than 50 ms behind its host schedule, it
+resumes pacing from the last settled edge. The threshold allows at least
+one transition at sub-20-Hz targets. The runner still visits every due
+hardware boundary and applies scheduled inputs at their assigned edges.
+
 Use a short synchronization boundary around admission, the hardware edge and snapshot publication. Running inspection picks the last settled boundary under the same synchronization and returns copies. A reading frontend can work independently after receiving the result. Host presentation and pacing never enter signal handling.
 
 The machine retains the last successful clock and raster fields by value. State queries and manual step results materialize an immutable `MachineState` at the admitted boundary. Trace, pixel, audio and input timestamps use the retained settled edge directly.

@@ -8,6 +8,7 @@ namespace SDNES;
 public sealed partial class NesMachine : IDisposable
 {
     private const int RunnerBatchTransitions = 8 * Rp2A03G.MasterTransitionsPerCpuCycle;
+    private const double MaximumPacingLagSeconds = 0.05;
     private readonly object executionLock = new();
     private readonly int ppuStartupOffset;
     private readonly Action<Motherboard>? validationObserver;
@@ -289,8 +290,17 @@ public sealed partial class NesMachine : IDisposable
                 int limit = RunnerBatchTransitions;
                 if (masterEdgesPerSecond is double rate)
                 {
-                    double available = Stopwatch.GetElapsedTime(pacingStartTimestamp).TotalSeconds * rate
+                    long now = Stopwatch.GetTimestamp();
+                    double available = Stopwatch.GetElapsedTime(pacingStartTimestamp, now).TotalSeconds * rate
                         - (settledClock.Edge - pacingStartEdge);
+                    // After a host stall, resume from the current emulated edge.
+                    // Replaying the full wall-clock debt delivers stale output in a burst.
+                    if (available > Math.Max(1, rate * MaximumPacingLagSeconds))
+                    {
+                        pacingStartTimestamp = now;
+                        pacingStartEdge = settledClock.Edge;
+                        available = 1;
+                    }
                     if (available < 1)
                     {
                         double dueInSeconds = (1 - available) / rate;

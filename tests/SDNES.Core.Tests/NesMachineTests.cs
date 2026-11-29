@@ -78,6 +78,42 @@ public sealed class NesMachineTests
     }
 
     [TestMethod]
+    public async Task PacedRunnerResumesWithoutReplayingAHostStall()
+    {
+        var stalled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var laterEdge = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var resume = new ManualResetEventSlim();
+        using var machine = new NesMachine(ppuStartupOffset: 0, board =>
+        {
+            if (board.MasterTransition == 1)
+            {
+                stalled.SetResult();
+                resume.Wait(TimeSpan.FromSeconds(5));
+            }
+            if (board.MasterTransition == 251)
+                laterEdge.SetResult(Stopwatch.GetTimestamp());
+        });
+        machine.InsertCartridge(CreateCartridge());
+        machine.PowerOn();
+        machine.SetPacing(1_000);
+        machine.Start();
+        long releasedAt;
+        try
+        {
+            await stalled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.Delay(500);
+            releasedAt = Stopwatch.GetTimestamp();
+        }
+        finally
+        {
+            resume.Set();
+        }
+
+        long settledAt = await laterEdge.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.IsTrue(Stopwatch.GetElapsedTime(releasedAt, settledAt) >= TimeSpan.FromMilliseconds(175));
+    }
+
+    [TestMethod]
     public async Task ControlSnapshotsReportSharedPacingAndCartridgeStateAtTheAdmittedBoundary()
     {
         using var machine = new NesMachine();
