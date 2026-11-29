@@ -44,11 +44,11 @@ internal sealed partial class Rp2C02G
 
     public void AdvanceCpuPortTime(ulong masterTransition) => currentMasterTransition = masterTransition;
 
-    public void SampleCpuPortPins(ulong masterTransition)
+    public void SettleCpuPort(bool selected, ushort address, bool read, ulong masterTransition)
     {
         AdvanceCpuPortTime(masterTransition);
         bool resetReleased = reset.Released;
-        bool selected = resetReleased && !cpuChipSelectN.Value;
+        selected &= resetReleased;
         if (cpuAccessSelected && !selected && cpuAccessRead && startRenderingReadOnClose)
         {
             startRenderingReadOnClose = false;
@@ -58,7 +58,7 @@ internal sealed partial class Rp2C02G
 
         if (cpuAccessSelected && !selected && !cpuAccessRead && resetReleased)
         {
-            // The board has changed /CS but has not resolved the next data contribution.
+            // The closing access consumes the previous settled data.
             if (cpuData.KnownMask != byte.MaxValue)
                 throw new UndefinedHardwareSampleException("PPU CPU-port write", 0x2000 | selectedRegister, cpuData.ReadFaultSample());
             if (selectedRegister != 0)
@@ -67,9 +67,9 @@ internal sealed partial class Rp2C02G
 
         if (!cpuAccessSelected && selected)
         {
-            selectedRegister = (byte)(cpuAddress.Value & 7);
+            selectedRegister = (byte)(address & 7);
             controlWriteLatched = false;
-            cpuAccessRead = cpuRead.Value;
+            cpuAccessRead = read;
             if (cpuAccessRead)
                 cpuReadData = SampleCpuRegister(selectedRegister);
         }

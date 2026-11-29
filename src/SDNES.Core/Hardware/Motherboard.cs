@@ -6,12 +6,21 @@ namespace SDNES.Hardware;
 
 internal sealed class Motherboard
 {
+    private enum CpuMemorySelection
+    {
+        None,
+        Wram,
+        PpuRegisters,
+        ProgramRom
+    }
+
     internal const string CpuDataSignalId = "Board.CpuData";
     internal const string PpuAddressDataSignalId = "Rp2C02G.AddressData";
     private readonly DataBusDriver controller1DataDriver;
     private readonly DataBusDriver controller2DataDriver;
     private readonly DataBusDriver wramDataDriver;
     private readonly DataBusDriver ppuMemoryDataDriver;
+    private CpuMemorySelection cpuMemorySelection;
 
     public ulong MasterTransition { get; private set; }
     public ConsoleReset Reset { get; } = new();
@@ -19,9 +28,9 @@ internal sealed class Motherboard
     public AddressBus16 CpuAddress { get; } = new();
     public DataBus8 CpuData { get; } = new(initialRetainedValue: 0) { SignalId = CpuDataSignalId };
     public Signal CpuRead { get; } = new() { Value = true };
-    public Signal WramChipEnableN { get; } = new() { Value = true };
-    public Signal PpuCpuChipSelectN { get; } = new() { Value = true };
-    public Signal CartridgeRomSelectN { get; } = new() { Value = true };
+    public bool WramSelected => cpuMemorySelection == CpuMemorySelection.Wram;
+    public bool PpuRegistersSelected => cpuMemorySelection == CpuMemorySelection.PpuRegisters;
+    public bool ProgramRomSelected => cpuMemorySelection == CpuMemorySelection.ProgramRom;
     public bool NmiN => Ppu.NmiN;
     public Signal ControllerRead1N { get; } = new() { Value = true };
     public Signal ControllerRead2N { get; } = new() { Value = true };
@@ -53,8 +62,7 @@ internal sealed class Motherboard
         Cpu = new Rp2A03G(Reset, CpuAddress,
             CpuData, CpuRead, ControllerRead1N, ControllerRead2N,
             resetReleaseStartsOnGet);
-        Ppu = new Rp2C02G(Reset, CpuAddress, CpuData, CpuRead,
-            PpuCpuChipSelectN, PpuAddressData, PpuAle, PpuReadN, PpuWriteN, ppuStartupOffset);
+        Ppu = new Rp2C02G(Reset, CpuData, PpuAddressData, PpuAle, PpuReadN, PpuWriteN, ppuStartupOffset);
         wramDataDriver = CpuData.ConnectDriver();
 
         ppuMemoryDataDriver = PpuAddressData.ConnectDriver();
@@ -84,8 +92,8 @@ internal sealed class Motherboard
         {
             // These selects still describe the closing cycle. Only qualified
             // controller bits can override the data retained at its close.
-            wramDrivingOamRead = !WramChipEnableN.Value && Cpu.OamDmaReading;
-            if (Cartridge is not null && !CartridgeRomSelectN.Value && Cpu.DmaControllerReadOverlap)
+            wramDrivingOamRead = WramSelected && Cpu.OamDmaReading;
+            if (Cartridge is not null && ProgramRomSelected && Cpu.DmaControllerReadOverlap)
                 selectedControllerData = ControllerRead1N.Value ? controller2DataDriver : controller1DataDriver;
         }
         // The CPU samples the settled level before this transition changes the PPU or reset.
@@ -146,18 +154,22 @@ internal sealed class Motherboard
         // M2 qualifies all three external ranges, including PPU and WRAM mirrors.
         // PRG is selected on writes as well as reads and can contend with the CPU.
         ushort address = CpuAddress.Value;
-        WramChipEnableN.Value = !accessSelected || address >= 0x2000;
-        PpuCpuChipSelectN.Value = !accessSelected || (address & 0xE000) != 0x2000;
-        CartridgeRomSelectN.Value = !accessSelected || address < 0x8000;
+        cpuMemorySelection = !accessSelected ? CpuMemorySelection.None : address switch
+        {
+            < 0x2000 => CpuMemorySelection.Wram,
+            < 0x4000 => CpuMemorySelection.PpuRegisters,
+            >= 0x8000 => CpuMemorySelection.ProgramRom,
+            _ => CpuMemorySelection.None
+        };
+        bool read = CpuRead.Value;
         int wramAddress = address & (Ram.Capacity - 1);
-        bool wramSelected = !WramChipEnableN.Value;
-        Wram.UpdateWriteWindow(wramAddress, wramSelected && !CpuRead.Value, CpuData);
-        if (wramSelected && CpuRead.Value)
+        Wram.UpdateWriteWindow(wramAddress, WramSelected && !read, CpuData);
+        if (WramSelected && read)
             wramDataDriver.Drive(Wram.ReadPhysicalByte(wramAddress));
         else
             wramDataDriver.Release();
-        Ppu.SampleCpuPortPins(MasterTransition);
-        Cartridge?.DriveProgramData(address, !CartridgeRomSelectN.Value);
+        Ppu.SettleCpuPort(PpuRegistersSelected, address, read, MasterTransition);
+        Cartridge?.DriveProgramData(address, ProgramRomSelected);
         SettleControllerPort(Controller1, controller1DataDriver, controllerLoad, !ControllerRead1N.Value);
         SettleControllerPort(Controller2, controller2DataDriver, controllerLoad, !ControllerRead2N.Value);
 
@@ -181,9 +193,9 @@ internal sealed class Motherboard
 
     private void ResolveCpuDataPins()
     {
-        bool nromWriteContention = Cartridge is not null && !CartridgeRomSelectN.Value && !CpuRead.Value;
+        bool nromWriteContention = Cartridge is not null && ProgramRomSelected && !CpuRead.Value;
         bool dmaControllerContention = Cpu.DmaControllerReadOverlap &&
-            ((Cartridge is not null && !CartridgeRomSelectN.Value) || (!WramChipEnableN.Value && Cpu.OamDmaReading));
+            ((Cartridge is not null && ProgramRomSelected) || (WramSelected && Cpu.OamDmaReading));
         CpuData.Resolve(nromWriteContention ? byte.MaxValue : dmaControllerContention ? (byte)0x1F : (byte)0);
     }
 

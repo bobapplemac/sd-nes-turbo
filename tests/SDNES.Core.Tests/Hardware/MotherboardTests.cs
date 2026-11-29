@@ -54,7 +54,7 @@ public sealed class MotherboardTests
         motherboard.SettlePpuMemoryPins(0x2000);
 
         Assert.IsFalse(motherboard.Reset.Released);
-        Assert.IsTrue(motherboard.WramChipEnableN.Value);
+        Assert.IsFalse(motherboard.WramSelected);
         Assert.AreEqual((byte)0x96, motherboard.Wram.ReadPhysicalByte(0x0010));
         Assert.AreEqual((byte)0, motherboard.Ciram.ReadPhysicalByte(0x0027));
 

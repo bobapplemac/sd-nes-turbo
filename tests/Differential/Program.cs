@@ -188,6 +188,9 @@ internal readonly record struct SettledBehavior(
         bool nmiAsserted = !board.NmiN;
         bool m2High = cpu.M2High;
         bool resetAsserted = !board.Reset.Released;
+        bool wramSelected = board.WramSelected;
+        bool programRomSelected = board.ProgramRomSelected;
+        bool ppuRegistersSelected = board.PpuRegistersSelected;
 #else
         ushort ppuAddress = board.PpuMemoryAddress.Value;
         byte controllerOutputs = (byte)((board.Out0.Value ? 1 : 0)
@@ -195,11 +198,14 @@ internal readonly record struct SettledBehavior(
         bool nmiAsserted = !board.NmiN.Value;
         bool m2High = board.M2.Value;
         bool resetAsserted = !board.Reset.ResetN.Value;
+        bool wramSelected = !board.WramChipEnableN.Value;
+        bool programRomSelected = !board.CartridgeRomSelectN.Value;
+        bool ppuRegistersSelected = !board.PpuCpuChipSelectN.Value;
 #endif
         return new(
             new(board.CpuAddress.Value, board.CpuRead.Value, m2High,
-                !board.WramChipEnableN.Value, !board.CartridgeRomSelectN.Value,
-                !board.PpuCpuChipSelectN.Value, BusValue.Read(board.CpuData), cpu.InternalRetainedData,
+                wramSelected, programRomSelected, ppuRegistersSelected,
+                BusValue.Read(board.CpuData), cpu.InternalRetainedData,
                 core.ProgramCounter, core.A, core.X, core.Y, core.StackPointer, core.ProcessorStatus,
                 core.OpcodeFetchPending, resetAsserted, nmiAsserted,
                 core.NmiAccepted, core.IrqLevelSampled, core.IrqAccepted, cpu.CoreReadHeld,

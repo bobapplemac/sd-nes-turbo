@@ -160,7 +160,7 @@ public sealed class ReferenceBoardTests
             board.StepClockEdge();
         Assert.AreEqual((ushort)0x2002, board.CpuAddress.Value);
         Assert.IsTrue(board.CpuRead.Value && board.Cpu.M2High);
-        Assert.IsFalse(board.PpuCpuChipSelectN.Value);
+        Assert.IsTrue(board.PpuRegistersSelected);
         Assert.AreEqual(0xE0, board.CpuData.Value & 0xE0);
         Assert.IsFalse(board.Ppu.Vblank);
 
@@ -170,7 +170,7 @@ public sealed class ReferenceBoardTests
         Assert.AreEqual(1, board.Ppu.Dot);
         Assert.IsFalse(board.Ppu.SpriteZeroHit || board.Ppu.SpriteOverflow);
         Assert.IsTrue(board.Cpu.M2High);
-        Assert.IsFalse(board.PpuCpuChipSelectN.Value);
+        Assert.IsTrue(board.PpuRegistersSelected);
         Assert.AreEqual(0x80, board.CpuData.Value & 0xE0);
         Assert.AreEqual((byte)0x9E, board.CpuData.Value);
         Assert.AreEqual((byte)0x9E, board.Ppu.CpuIoLatchValue);
@@ -182,7 +182,7 @@ public sealed class ReferenceBoardTests
         while (board.MasterTransition < cpuSampleEdge)
             board.StepClockEdge();
         Assert.IsFalse(board.Cpu.M2High);
-        Assert.IsTrue(board.PpuCpuChipSelectN.Value);
+        Assert.IsFalse(board.PpuRegistersSelected);
         Assert.AreEqual((byte)0x9E, board.Cpu.Core.A);
         TestContext.WriteLine(
             $"Offset {ppuOffset}, select edge {readSelectEdge}, flag clear edge {clearEdge}, M2 fall edge {cpuSampleEdge}. " +
@@ -219,7 +219,7 @@ public sealed class ReferenceBoardTests
                 if (board.Cpu.M2High)
                 {
                     Assert.IsTrue(board.CpuRead.Value);
-                    Assert.IsFalse(board.PpuCpuChipSelectN.Value);
+                    Assert.IsTrue(board.PpuRegistersSelected);
                     Assert.IsFalse(board.Ppu.SecondScrollWrite);
                     sawTentativeStatusRead = true;
                 }
@@ -228,7 +228,7 @@ public sealed class ReferenceBoardTests
             {
                 Assert.IsTrue(sawTentativeStatusRead);
                 Assert.IsTrue(board.CpuRead.Value);
-                Assert.IsTrue(board.PpuCpuChipSelectN.Value);
+                Assert.IsFalse(board.PpuRegistersSelected);
                 return;
             }
         }
@@ -242,7 +242,7 @@ public sealed class ReferenceBoardTests
         for (int edge = 0; edge < 600; edge++)
         {
             board.StepClockEdge();
-            if (!board.WramChipEnableN.Value && !board.CpuRead.Value && board.Cpu.CpuCyclePhase == 12)
+            if (board.WramSelected && !board.CpuRead.Value && board.Cpu.CpuCyclePhase == 12)
                 break;
         }
 
@@ -250,7 +250,7 @@ public sealed class ReferenceBoardTests
         Assert.AreEqual(12, board.Cpu.CpuCyclePhase);
         Assert.IsTrue(board.Reset.Released);
         Assert.IsTrue(board.Cpu.M2High);
-        Assert.IsFalse(board.WramChipEnableN.Value);
+        Assert.IsTrue(board.WramSelected);
         Assert.AreEqual((byte)0x42, board.CpuData.Value);
         Assert.AreEqual(byte.MaxValue, board.CpuData.KnownMask);
         Assert.AreEqual((byte)0, board.Wram.ReadPhysicalByte(0));
@@ -266,7 +266,7 @@ public sealed class ReferenceBoardTests
 
         Assert.AreEqual(0, board.Cpu.CpuCyclePhase);
         Assert.IsFalse(board.Reset.Released);
-        Assert.IsTrue(board.WramChipEnableN.Value);
+        Assert.IsFalse(board.WramSelected);
         Assert.AreEqual((byte)0x42, board.Wram.ReadPhysicalByte(0));
         Assert.AreEqual((byte)0, board.Wram.ReadPhysicalByte(1));
     }

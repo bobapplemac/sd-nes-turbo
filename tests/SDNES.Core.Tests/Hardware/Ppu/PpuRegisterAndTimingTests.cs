@@ -322,7 +322,7 @@ public sealed partial class PpuRegisterAndTimingTests
         {
             fixture.Board.StepClockEdge();
             if (!sawSelectedWriteData && fixture.Board.CpuAddress.Value == 0x2000 && !fixture.Board.CpuRead.Value
-                && !fixture.Board.PpuCpuChipSelectN.Value && fixture.Board.CpuData.DrivenMask == byte.MaxValue)
+                && fixture.Board.PpuRegistersSelected && fixture.Board.CpuData.DrivenMask == byte.MaxValue)
             {
                 Assert.AreEqual(expectedWriteDataDot, fixture.Ppu.Dot);
                 Assert.AreEqual(12, fixture.Board.Cpu.CpuCyclePhase);
@@ -337,7 +337,7 @@ public sealed partial class PpuRegisterAndTimingTests
                     Assert.AreEqual(expectedAddressBits, fixture.Board.PpuMemoryAddress & 0x1000);
                 sawRasterBoundary = true;
             }
-            if (sawSelectedWriteData && fixture.Board.PpuCpuChipSelectN.Value)
+            if (sawSelectedWriteData && !fixture.Board.PpuRegistersSelected)
             {
                 Assert.AreEqual(0, fixture.Board.Cpu.CpuCyclePhase);
                 Assert.IsTrue(sawRasterBoundary);
@@ -478,16 +478,14 @@ public sealed partial class PpuRegisterAndTimingTests
 
         private void SelectRegister(byte register, bool read, ulong? sampleTransition = null)
         {
-            Board.CpuAddress.Value = (ushort)(0x2000 | register);
-            Board.CpuRead.Value = read;
-            Board.PpuCpuChipSelectN.Value = false;
-            Ppu.SampleCpuPortPins(sampleTransition ?? Board.MasterTransition);
+            Ppu.SettleCpuPort(selected: true, (ushort)(0x2000 | register), read,
+                sampleTransition ?? Board.MasterTransition);
         }
 
         private void DeselectRegister(ulong? sampleTransition = null)
         {
-            Board.PpuCpuChipSelectN.Value = true;
-            Ppu.SampleCpuPortPins(sampleTransition ?? Board.MasterTransition);
+            Ppu.SettleCpuPort(selected: false, address: 0, read: false,
+                sampleTransition ?? Board.MasterTransition);
         }
     }
 }

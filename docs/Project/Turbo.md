@@ -1887,6 +1887,56 @@ Estimated missing SDL input rose from 29,766 to 49,705 and from
 drops. The second candidate run omitted two frames before submission.
 The PPU's existing timestamp handling was restored after the trial.
 
+### Settled CPU memory selection
+
+The motherboard now decodes the M2-qualified CPU address into a
+single selection for WRAM, PPU registers, program ROM, or no external
+memory. The previous three select objects represented exclusive
+ranges. At cycle closure, DMA and controller overlap still use the
+old selection before the CPU publishes the next transfer.
+
+The PPU CPU port receives the selection, address, and direction
+directly during settlement. It latches the register and direction
+when selected and samples the previously resolved data when a
+write closes. The early PPUCTRL write still samples after resolution.
+The test fixtures and canonical probe observe the same logical selections.
+
+All 383 fixture-enabled Release tests passed with zero skips.
+The render and transfer probes matched canonical SD-NES at all
+392 checkpoints across four startup alignments. Video and WAV
+hashes matched at all alignments. Native AccuracyCoin matched the
+canonical 147/147 result page with zero skips.
+
+In three interleaved Windows Release JIT pairs of 384 million
+transitions, median bare-board throughput was 77.30 million
+transitions/s before the change and 76.64 million/s after it.
+The ranges overlapped, and the benchmark reported 9,080 bytes
+allocated in each run with no collections.
+
+Across three eight-second local NROM pairs at native pacing,
+median throughput moved from 39.67 to 39.69 million transitions/s.
+Median estimated missing SDL input moved from 28,642 to 29,481
+samples. All six runs submitted every generated frame with zero
+video transport drops. In one uncapped authored pair, throughput
+rose from 58.42 to 61.35 million transitions/s. Both submitted
+273 frames with zero transport drops. One pair is insufficient
+to establish an uncapped gain.
+
+In two 30-second local NROM pairs run in opposite orders,
+throughput moved from 42.29 to 41.89 and from 41.82 to 42.31
+million transitions/s. Estimated missing SDL input moved from
+20,092 to 34,155 and from 35,162 to 19,118 samples. The candidate
+ran at 97.5–98.5% of native speed, advancing 1.75–1.76 million
+CPU cycles and 5.24–5.29 million PPU dots per wall second and
+generating 58.6–59.2 frames/s. Runner CPU time was 23.16–23.53
+seconds compared with 23.38–23.48 for the control. Each run
+allocated about 256 MB and recorded 16 Gen 0, two Gen 1, and one
+Gen 2 collection. The candidate submitted every generated frame.
+No run had video transport drops, skipped PCM, or audio overruns.
+The controller smoke test confirmed a Right press and release.
+The change was retained for the simpler memory selection and
+PPU port interface. The paced pairs showed mixed performance.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -1894,13 +1944,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Reset controller state |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Settled CPU memory selection |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,404** |
+| **Core total** | **5,983** | **5,417** | **5,407** |
 | CPU | 1,650 | 1,659 | 1,640 |
-| PPU | 1,366 | 1,362 | 1,349 |
+| PPU | 1,366 | 1,362 | 1,340 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 566 |
+| Board and bus code | 642 | 603 | 578 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |

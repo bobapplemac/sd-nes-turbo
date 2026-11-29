@@ -21,9 +21,9 @@ public sealed class BoardLogicTests
                 board.CpuAddress.Value = (ushort)((segment << 13) | 0x1FFF);
                 board.SettleCpuMemoryPins();
 
-                Assert.AreEqual(!(selected && segment == 0), board.WramChipEnableN.Value);
-                Assert.AreEqual(!(selected && segment == 1), board.PpuCpuChipSelectN.Value);
-                Assert.AreEqual(!(selected && segment >= 4), board.CartridgeRomSelectN.Value);
+                Assert.AreEqual(selected && segment == 0, board.WramSelected);
+                Assert.AreEqual(selected && segment == 1, board.PpuRegistersSelected);
+                Assert.AreEqual(selected && segment >= 4, board.ProgramRomSelected);
             }
         }
     }

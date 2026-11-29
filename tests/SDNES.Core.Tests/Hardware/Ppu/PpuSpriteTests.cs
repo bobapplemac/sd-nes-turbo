@@ -108,7 +108,7 @@ public sealed partial class PpuRegisterAndTimingTests
         {
             fixture.Board.StepClockEdge();
             if (fixture.Board.CpuAddress.Value == 0x2003 && !fixture.Board.CpuRead.Value
-                && !fixture.Board.PpuCpuChipSelectN.Value)
+                && fixture.Board.PpuRegistersSelected)
             {
                 if (!sampledOpen)
                 {
