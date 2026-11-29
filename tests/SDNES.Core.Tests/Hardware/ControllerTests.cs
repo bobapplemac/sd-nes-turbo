@@ -15,19 +15,19 @@ public sealed class ControllerTests
         board.Controller2!.PressedButtons = ControllerButtons.B;
         SeedCpuBus(board.CpuData);
 
-        board.SettleCpuMemoryPins(controllerLoad: true);
-        Assert.AreEqual((byte)0xA1, ReadPort(board, board.ControllerRead1N, controllerLoad: true));
-        Assert.AreEqual((byte)0xA1, ReadPort(board, board.ControllerRead1N, controllerLoad: true));
-        board.SettleCpuMemoryPins();
+        SettlePorts(board, 0, parallelLoad: true);
+        Assert.AreEqual((byte)0xA1, ReadPort(board, 1, parallelLoad: true));
+        Assert.AreEqual((byte)0xA1, ReadPort(board, 1, parallelLoad: true));
+        SettlePorts(board, 0);
         board.Controller1.PressedButtons = ControllerButtons.None;
 
         var serialBits = new List<int>();
         for (int read = 0; read < 10; read++)
-            serialBits.Add(ReadPort(board, board.ControllerRead1N) & 1);
+            serialBits.Add(ReadPort(board, 1) & 1);
         int[] expected = [1, 0, 0, 0, 0, 0, 0, 1, 1, 1];
         CollectionAssert.AreEqual(expected, serialBits);
-        Assert.AreEqual((byte)0xA0, ReadPort(board, board.ControllerRead2N));
-        Assert.AreEqual((byte)0xA1, ReadPort(board, board.ControllerRead2N));
+        Assert.AreEqual((byte)0xA0, ReadPort(board, 2));
+        Assert.AreEqual((byte)0xA1, ReadPort(board, 2));
     }
 
     [TestMethod]
@@ -35,18 +35,16 @@ public sealed class ControllerTests
     {
         var board = new Motherboard();
         board.Controller1!.PressedButtons = ControllerButtons.A;
-        board.SettleCpuMemoryPins(controllerLoad: true);
-        board.SettleCpuMemoryPins();
+        SettlePorts(board, 0, parallelLoad: true);
+        SettlePorts(board, 0);
 
-        board.ControllerRead1N.Value = false;
         for (int evaluation = 0; evaluation < 4; evaluation++)
         {
-            board.SettleCpuMemoryPins();
+            SettlePorts(board, 1);
             Assert.AreEqual((byte)1, board.CpuData.Value);
         }
-        board.ControllerRead1N.Value = true;
-        board.SettleCpuMemoryPins();
-        Assert.AreEqual((byte)0, ReadPort(board, board.ControllerRead1N));
+        SettlePorts(board, 0);
+        Assert.AreEqual((byte)0, ReadPort(board, 1));
     }
 
     [TestMethod]
@@ -54,16 +52,14 @@ public sealed class ControllerTests
     {
         var board = new Motherboard(controller1Connected: false);
         SeedCpuBus(board.CpuData);
-        board.ControllerRead1N.Value = false;
-        board.SettleCpuMemoryPins();
+        SettlePorts(board, 1);
 
         Assert.AreEqual((byte)0xA0, board.CpuData.Value);
         Assert.AreEqual((byte)0x1F, board.CpuData.DrivenMask);
         Assert.AreEqual(byte.MaxValue, board.CpuData.KnownMask);
         Assert.IsNull(board.Controller1);
 
-        board.ControllerRead1N.Value = true;
-        board.SettleCpuMemoryPins();
+        SettlePorts(board, 0);
         Assert.AreEqual((byte)0xA0, board.CpuData.Value);
         Assert.AreEqual((byte)0, board.CpuData.DrivenMask);
     }
@@ -134,13 +130,17 @@ public sealed class ControllerTests
         bus.Resolve();
     }
 
-    private static byte ReadPort(Motherboard board, Signal readEnableN, bool controllerLoad = false)
+    private static byte ReadPort(Motherboard board, int port, bool parallelLoad = false)
     {
-        readEnableN.Value = false;
-        board.SettleCpuMemoryPins(controllerLoad);
+        SettlePorts(board, port, parallelLoad);
         byte sample = board.CpuData.Value;
-        readEnableN.Value = true;
-        board.SettleCpuMemoryPins(controllerLoad);
+        SettlePorts(board, 0, parallelLoad);
         return sample;
+    }
+
+    private static void SettlePorts(Motherboard board, int port, bool parallelLoad = false)
+    {
+        board.SettleControllerPorts(port, parallelLoad);
+        board.CpuData.Resolve();
     }
 }

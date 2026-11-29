@@ -38,8 +38,7 @@ internal sealed partial class Rp2A03G
     public bool DmcDummyReadPending => dmcDummyReadPending;
     public bool DmcSampleGetPending => dmcSampleGetPending;
 
-    public bool DmaControllerReadOverlap => DmaOwnsReadPins &&
-        InternalReadAddress is Controller1Address or Controller2Address;
+    public bool DmaControllerReadOverlap => DmaOwnsReadPins && ControllerReadPort != 0;
 
     public ushort InternalReadAddress => DmaOwnsReadPins
         ? (ushort)((Core.BusAddress & 0xFFE0) | (address.Value & 0x1F))

@@ -1937,6 +1937,46 @@ The controller smoke test confirmed a Right press and release.
 The change was retained for the simpler memory selection and
 PPU port interface. The paced pairs showed mixed performance.
 
+### Controller read selection and data drive
+
+The CPU now publishes one controller read selection for the whole
+read cycle. It decodes the effective internal address after DMA and
+CPU address bits have been combined. The motherboard updates both
+shift registers with the held parallel-load level and the selected
+port. Either port can drive D0–D4 through the same bus contribution.
+A disconnected selected port still supplies the pull value.
+
+At ROM DMA cycle closure, the motherboard can still retain the
+controller contribution from the old cycle before publishing the
+next bus drive. The focused controller and DMA cases check held
+selection, both ports, disconnected input, bus conflicts, and
+retention during the resumed CPU read.
+
+All 383 fixture-enabled Release tests passed with zero skips.
+Both accelerated differential workloads matched canonical SD-NES
+at all 392 checkpoints across four startup alignments. Video and
+WAV hashes matched at all alignments. Native AccuracyCoin matched
+the canonical 147/147 result page with zero skips.
+
+In three interleaved 384-million-transition bare-board pairs on
+Windows Release JIT, median throughput moved from 78.55 to 78.07
+million transitions/s, with overlapping ranges. Each run allocated
+9,080 bytes and recorded zero garbage collections.
+
+In two 30-second local NROM pairs run in opposite orders at native
+Windows pacing, throughput moved from 42.04 to 42.24 and from
+41.61 to 42.31 million transitions/s. Estimated missing SDL input
+fell from 28,838 to 23,435 and from 44,070 to 19,059 samples.
+Runner CPU time fell from 23.77 to 22.48 and from 24.14 to 22.27
+seconds. The candidate ran at 98.3–98.5% of native speed, advancing
+about 1.76 million CPU cycles and 5.28 million PPU dots per wall
+second and generating about 59.1 frames/s. Each run allocated
+about 256 MB with 16 Gen 0, two Gen 1, and one Gen 2 collection.
+Both candidate runs submitted every generated frame. All four
+runs had zero video transport drops, audio overruns, and skipped
+PCM. The candidate passed the keyboard controller and virtual
+SDL gamepad smoke tests.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -1944,13 +1984,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Settled CPU memory selection |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Shared controller data drive |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,407** |
-| CPU | 1,650 | 1,659 | 1,640 |
+| **Core total** | **5,983** | **5,417** | **5,402** |
+| CPU | 1,650 | 1,659 | 1,641 |
 | PPU | 1,366 | 1,362 | 1,340 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 578 |
+| Board and bus code | 642 | 603 | 572 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |

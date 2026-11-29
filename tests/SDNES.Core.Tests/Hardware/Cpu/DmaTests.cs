@@ -287,14 +287,13 @@ public sealed class DmaTests
         CloseCycle(board);
         CloseCycle(board);
         Assert.AreEqual(0x4016, board.CpuAddress.Value);
-        Assert.IsFalse(board.ControllerRead1N.Value);
+        Assert.AreEqual(1, board.Cpu.ControllerReadPort);
         CloseCycle(board); // DMC dummy read.
         CloseCycle(board); // Held PUT aligns the sample get.
-        Assert.IsFalse(board.ControllerRead1N.Value);
+        Assert.AreEqual(1, board.Cpu.ControllerReadPort);
         CloseCycle(board);
         Assert.AreEqual(0xC000 | lowAddress, board.CpuAddress.Value);
-        Assert.AreEqual(lowAddress != 0x16, board.ControllerRead1N.Value);
-        Assert.AreEqual(lowAddress != 0x17, board.ControllerRead2N.Value);
+        Assert.AreEqual(lowAddress - 0x15, board.Cpu.ControllerReadPort);
         AdvanceToDataPhase(board);
         if (lowAddress == 0x15)
         {
@@ -343,14 +342,14 @@ public sealed class DmaTests
         Assert.AreEqual(0x4016, board.Cpu.InternalReadAddress);
         Assert.AreEqual(0xC016, board.CpuAddress.Value);
         AdvanceToDataPhase(board);
-        Assert.IsFalse(board.ControllerRead1N.Value);
+        Assert.AreEqual(1, board.Cpu.ControllerReadPort);
         Assert.AreEqual(0xFF, board.CpuData.DrivenMask);
         Assert.AreEqual(1 ^ romD0, board.CpuData.ConflictMask);
         byte overlapValue = board.CpuData.Value;
 
         CloseCycle(board);
         Assert.IsFalse(dmc.BufferEmpty);
-        Assert.IsTrue(board.ControllerRead1N.Value);
+        Assert.AreEqual(0, board.Cpu.ControllerReadPort);
         Assert.AreEqual(0x4000, board.CpuAddress.Value);
         Assert.AreEqual(0, board.CpuData.DrivenMask);
         byte retainedValue = board.CpuData.Value;
@@ -401,7 +400,7 @@ public sealed class DmaTests
         Assert.AreEqual(0, board.Cpu.InternalRetainedData & 0x20);
         Assert.AreEqual(wramStatusBitFive, board.CpuData.Value & 0x20);
         Assert.AreEqual(0xFF, board.CpuData.DrivenMask);
-        Assert.IsTrue(board.ControllerRead1N.Value);
+        Assert.AreEqual(0, board.Cpu.ControllerReadPort);
         CloseCycle(board);
         Assert.IsTrue(board.Cpu.OamDmaWriting);
         CloseCycle(board);
@@ -411,13 +410,13 @@ public sealed class DmaTests
         AdvanceToDataPhase(board);
         Assert.AreEqual(0x0216, board.CpuAddress.Value);
         Assert.AreEqual(0x4016, board.Cpu.InternalReadAddress);
-        Assert.IsFalse(board.ControllerRead1N.Value);
+        Assert.AreEqual(1, board.Cpu.ControllerReadPort);
         Assert.AreEqual(0xFF, board.CpuData.DrivenMask);
         Assert.AreEqual(0x1F, board.CpuData.ConflictMask);
         Assert.AreEqual(0xFF, board.CpuData.KnownMask);
         Assert.AreEqual(0xE0, board.CpuData.Value);
         CloseCycle(board);
-        Assert.IsTrue(board.ControllerRead1N.Value);
+        Assert.AreEqual(0, board.Cpu.ControllerReadPort);
         Assert.IsTrue(board.Cpu.OamDmaWriting);
         CloseCycle(board);
         Assert.AreEqual(0xE0, board.Ppu.ReadPhysicalOam(0x16));

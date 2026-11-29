@@ -7,8 +7,6 @@ internal sealed partial class Rp2A03G(
     AddressBus16 address,
     DataBus8 dataBus,
     Signal read,
-    Signal controllerRead1N,
-    Signal controllerRead2N,
     bool resetReleaseStartsOnGet = true)
 {
     internal const int MasterTransitionsPerCpuCycle = 24;
@@ -33,6 +31,7 @@ internal sealed partial class Rp2A03G(
     public bool DmaGetCycle { get; private set; } = true;
     public byte InternalRetainedData => internalRetainedData;
     public byte ControllerOutputs { get; private set; }
+    public int ControllerReadPort { get; private set; }
 
     public int TransitionsToNextStrobe => CpuCyclePhase switch
     {
@@ -111,11 +110,14 @@ internal sealed partial class Rp2A03G(
         bool isReadCycle = busOwner == CpuBusOwner.Core ? Core.BusRead : busOwner != CpuBusOwner.OamWrite;
         read.Value = isReadCycle;
 
-        // The RP2A03G's controller selects follow the entire read cycle.
+        // Controller reads follow the entire cycle, including during DMA overlap.
         bool reading = resetReleased && isReadCycle;
-        ushort internalReadAddress = InternalReadAddress;
-        controllerRead1N.Value = !(reading && internalReadAddress == Controller1Address);
-        controllerRead2N.Value = !(reading && internalReadAddress == Controller2Address);
+        ControllerReadPort = !reading ? 0 : InternalReadAddress switch
+        {
+            Controller1Address => 1,
+            Controller2Address => 2,
+            _ => 0
+        };
 
         if (resetReleased && !isReadCycle && CpuCyclePhase >= WriteDriveStartPhase)
             dataDriver.Drive(busOwner == CpuBusOwner.OamWrite ? oamBufferedByte!.Value : Core.BusWriteData);
