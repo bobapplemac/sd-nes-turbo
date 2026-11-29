@@ -17,6 +17,7 @@ internal sealed class Motherboard
     internal const string CpuDataSignalId = "Board.CpuData";
     internal const string PpuAddressDataSignalId = "Rp2C02G.AddressData";
     private readonly DataBusDriver controllerDataDriver;
+    private readonly DataBusDriver cpuDataDriver;
     private readonly DataBusDriver cpuMemoryDataDriver;
     private readonly DataBusDriver ppuAddressDataDriver;
     private readonly DataBusDriver ppuMemoryDataDriver;
@@ -52,8 +53,9 @@ internal sealed class Motherboard
         int ppuStartupOffset = 0,
         bool resetReleaseStartsOnGet = true)
     {
-        Cpu = new Rp2A03G(Reset, CpuData, resetReleaseStartsOnGet);
+        Cpu = new Rp2A03G(Reset, resetReleaseStartsOnGet);
         Ppu = new Rp2C02G(Reset, ppuStartupOffset);
+        cpuDataDriver = CpuData.ConnectDriver();
         cpuMemoryDataDriver = CpuData.ConnectDriver();
 
         ppuAddressDataDriver = PpuAddressData.ConnectDriver();
@@ -89,7 +91,7 @@ internal sealed class Motherboard
         // The CPU samples the settled level before this transition changes the PPU or reset.
         if (Cpu.SamplesNmiAtPhase(cpuPhase))
             Cpu.SampleNmi(testNmiLevel ?? NmiN);
-        Cpu.AdvanceClock(transitions, wramDrivingOamRead);
+        Cpu.AdvanceClock(transitions, CpuData, wramDrivingOamRead);
         Ppu.AdvanceClock(transitions, CpuData, PpuAddressData);
         if (Cpu.ExternalTransferCompleted)
             CpuData.RetainCompletedTransfer(retainControllerBits ? controllerDataDriver.DrivenValue : (byte)0,
@@ -99,8 +101,11 @@ internal sealed class Motherboard
         // Held OUT0 can reload the controllers between CPU bus strobes.
         bool controllerLoad = ControllerParallelLoad;
         bool restartedRenderingRead = false;
-        if (Cpu.PublishCpuBusStrobe())
+        if (Cpu.PublishCpuBusStrobe(out byte? cpuDataDrive))
+        {
+            ApplyCpuDataDrive(cpuDataDrive);
             restartedRenderingRead = SettleCpuMemoryPins(controllerLoad);
+        }
         else
         {
             Ppu.AdvanceCpuPortTime(MasterTransition);
@@ -134,13 +139,23 @@ internal sealed class Motherboard
         {
             Cpu.ApplyResetLineChange();
             Ppu.ApplyResetLineChange();
-            Cpu.DriveCpuBusPins();
+            PublishCpuBusCycle();
             SettleCpuMemoryPins();
             PublishPpuMemoryPhase();
         }
     }
 
     private bool ControllerParallelLoad => (Cpu.ControllerOutputs & 1) != 0;
+
+    internal void PublishCpuBusCycle() => ApplyCpuDataDrive(Cpu.PublishCpuBusCycle());
+
+    private void ApplyCpuDataDrive(byte? dataDrive)
+    {
+        if (dataDrive is byte data)
+            cpuDataDriver.Drive(data);
+        else
+            cpuDataDriver.Release();
+    }
 
     public void SettleCpuMemoryPins() => SettleCpuMemoryPins(ControllerParallelLoad);
 

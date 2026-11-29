@@ -195,7 +195,7 @@ public sealed class DmaTests
         Motherboard board = CreateBoard([opcode, 0x10, 0x00, 0xEA]);
         CloseCycle(board);
         board.Cpu.Core.PrepareOpcodeFetchAt(0x8000);
-        board.Cpu.DriveCpuBusPins();
+        board.PublishCpuBusCycle();
         board.SettleCpuMemoryPins();
 
         var dmc = board.Cpu.Apu.Dmc;
@@ -231,7 +231,7 @@ public sealed class DmaTests
         Motherboard board = CreateBoard([0xAD, 0x10, 0x00, 0xEA]); // LDA $0010
         CloseCycle(board);
         board.Cpu.Core.PrepareOpcodeFetchAt(0x8000);
-        board.Cpu.DriveCpuBusPins();
+        board.PublishCpuBusCycle();
         board.SettleCpuMemoryPins();
 
         var dmc = board.Cpu.Apu.Dmc;
@@ -271,7 +271,7 @@ public sealed class DmaTests
         // A three-cycle address fetch from GET reaches the port on PUT.
         Assert.IsTrue(board.Cpu.DmaGetCycle);
         board.Cpu.Core.PrepareOpcodeFetchAt(0x8000);
-        board.Cpu.DriveCpuBusPins();
+        board.PublishCpuBusCycle();
         board.SettleCpuMemoryPins();
 
         var dmc = board.Cpu.Apu.Dmc;
@@ -322,7 +322,7 @@ public sealed class DmaTests
         board.Controller1!.PressedButtons = ControllerButtons.A;
         board.SettleCpuMemoryPins(controllerLoad: true);
         board.Cpu.Core.PrepareOpcodeFetchAt(0x8000);
-        board.Cpu.DriveCpuBusPins();
+        board.PublishCpuBusCycle();
         board.SettleCpuMemoryPins();
         Assert.AreEqual((byte)0, board.Cpu.ControllerOutputs);
 
@@ -392,7 +392,7 @@ public sealed class DmaTests
         Assert.IsTrue(board.Cpu.CoreReadHeld);
         // Arrange the halted read in the APU region before any OAM source cycle.
         board.Cpu.Core.PrepareOpcodeFetchAt(0x4000);
-        board.Cpu.DriveCpuBusPins();
+        board.PublishCpuBusCycle();
         board.SettleCpuMemoryPins();
 
         FindAtDataPhase(board, 0x0215, read: true);

@@ -133,16 +133,16 @@ internal sealed partial class Rp2A03G
             busOwner = CpuBusOwner.HeldCoreRead;
     }
 
-    private void CompleteHeldOrDmaCycle(bool wramDrivingOamRead)
+    private void CompleteHeldOrDmaCycle(DataBus8 previousCpuData, bool wramDrivingOamRead)
     {
         Core.HoldReadCycle();
         switch (busOwner)
         {
             case CpuBusOwner.HeldCoreRead:
-                SampleCoreRead();
+                SampleCoreRead(previousCpuData);
                 break;
             case CpuBusOwner.OamRead:
-                oamBufferedByte = SampleDmaRead(wramDrivingOamRead);
+                oamBufferedByte = SampleDmaRead(previousCpuData, wramDrivingOamRead);
                 break;
             case CpuBusOwner.OamWrite:
                 oamBufferedByte = null;
@@ -151,23 +151,23 @@ internal sealed partial class Rp2A03G
                 ExternalTransferCompleted = true;
                 break;
             case CpuBusOwner.DmcRead:
-                Apu.Dmc.LatchFetchedByte(SampleDmaRead());
+                Apu.Dmc.LatchFetchedByte(SampleDmaRead(previousCpuData));
                 dmcSampleGetPending = false;
                 break;
         }
     }
 
-    private byte SampleDmaRead(bool wramDrivingOamRead = false)
+    private byte SampleDmaRead(DataBus8 previousCpuData, bool wramDrivingOamRead = false)
     {
         ExternalTransferCompleted = true;
         if (InternalReadAddress == ApuStatusAddress)
         {
-            byte statusData = wramDrivingOamRead && (dataBus.KnownMask & dataBus.DrivenMask & 0x20) != 0
-                ? (byte)((internalRetainedData & ~0x20) | (dataBus.Value & 0x20)) : internalRetainedData;
+            byte statusData = wramDrivingOamRead && (previousCpuData.KnownMask & previousCpuData.DrivenMask & 0x20) != 0
+                ? (byte)((internalRetainedData & ~0x20) | (previousCpuData.Value & 0x20)) : internalRetainedData;
             return Apu.SampleStatusAndAcknowledgeFrameInterrupt(statusData);
         }
 
-        return SampleExternalData();
+        return SampleExternalData(previousCpuData);
     }
 
     private void ClearDmaOnReset()

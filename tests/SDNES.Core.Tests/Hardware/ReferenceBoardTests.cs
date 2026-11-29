@@ -153,7 +153,7 @@ public sealed class ReferenceBoardTests
         while (board.MasterTransition < opcodeCycleStart)
             board.StepClockEdge();
         board.Cpu.Core.PrepareOpcodeFetchAt(0x8100);
-        board.Cpu.DriveCpuBusPins();
+        board.PublishCpuBusCycle();
         board.SettleCpuMemoryPins();
 
         while (board.MasterTransition < readSelectEdge)

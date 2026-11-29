@@ -4,7 +4,6 @@ namespace SDNES.Hardware.Cpu;
 
 internal sealed partial class Rp2A03G(
     ConsoleReset reset,
-    DataBus8 dataBus,
     bool resetReleaseStartsOnGet = true)
 {
     internal const int MasterTransitionsPerCpuCycle = 24;
@@ -16,7 +15,6 @@ internal sealed partial class Rp2A03G(
     private const ushort Controller1Address = 0x4016;
     private const ushort Controller2Address = 0x4017;
 
-    private readonly DataBusDriver dataDriver = dataBus.ConnectDriver();
     private byte internalRetainedData;
     private byte? pendingControllerOutput;
 
@@ -46,7 +44,7 @@ internal sealed partial class Rp2A03G(
     public void SampleNmi(bool nmiN) => Core.SampleNmiPin(nmiN);
 
     // The board stops at or before the next strobe, so at most one can be due.
-    public void AdvanceClock(int transitions, bool wramDrivingOamRead)
+    public void AdvanceClock(int transitions, DataBus8 previousCpuData, bool wramDrivingOamRead)
     {
         int phase = CpuCyclePhase + transitions;
         CpuCyclePhase = phase == MasterTransitionsPerCpuCycle ? 0 : phase;
@@ -56,7 +54,7 @@ internal sealed partial class Rp2A03G(
         if (!CpuCycleBoundary || !reset.Released)
             return;
 
-        CompleteCpuCycle(wramDrivingOamRead);
+        CompleteCpuCycle(previousCpuData, wramDrivingOamRead);
         DmaGetCycle = !DmaGetCycle;
         Apu.ClockCpuBoundary(DmaGetCycle);
         SelectCpuBusOwner();
@@ -85,24 +83,20 @@ internal sealed partial class Rp2A03G(
         }
     }
 
-    public bool PublishCpuBusStrobe()
+    public bool PublishCpuBusStrobe(out byte? dataDrive)
     {
         if (CpuCycleBoundary)
         {
-            DriveCpuBusPins();
+            dataDrive = PublishCpuBusCycle();
             return true;
         }
         // M2 follows the phase. Its rise only requires motherboard settlement.
-        if (CpuCyclePhase == M2RisePhase)
-            return true;
-        if (CpuCyclePhase != WriteDriveStartPhase || ExternalRead)
-            return false;
-
-        UpdateCpuDataDrive();
-        return true;
+        bool writeDriveStarts = CpuCyclePhase == WriteDriveStartPhase && !ExternalRead;
+        dataDrive = writeDriveStarts ? CpuWriteDrive() : null;
+        return CpuCyclePhase == M2RisePhase || writeDriveStarts;
     }
 
-    public void DriveCpuBusPins()
+    public byte? PublishCpuBusCycle()
     {
         ExternalAddress = busOwner switch
         {
@@ -122,25 +116,21 @@ internal sealed partial class Rp2A03G(
             _ => 0
         };
 
-        UpdateCpuDataDrive();
+        return CpuWriteDrive();
     }
 
-    private void UpdateCpuDataDrive()
-    {
-        if (reset.Released && !ExternalRead && CpuCyclePhase >= WriteDriveStartPhase)
-            dataDriver.Drive(busOwner == CpuBusOwner.OamWrite ? oamBufferedByte!.Value : Core.BusWriteData);
-        else
-            dataDriver.Release();
-    }
+    private byte? CpuWriteDrive() => reset.Released && !ExternalRead && CpuCyclePhase >= WriteDriveStartPhase
+        ? busOwner == CpuBusOwner.OamWrite ? oamBufferedByte!.Value : Core.BusWriteData
+        : null;
 
-    private void CompleteCpuCycle(bool wramDrivingOamRead)
+    private void CompleteCpuCycle(DataBus8 previousCpuData, bool wramDrivingOamRead)
     {
         // NROM leaves cartridge /IRQ undriven, so only the two APU sources can pull it low.
         bool irqN = !Apu.Status.FrameInterruptRequested && !Apu.Dmc.InterruptRequested;
         Core.SampleIrqPin(irqN);
         if (busOwner != CpuBusOwner.Core)
         {
-            CompleteHeldOrDmaCycle(wramDrivingOamRead);
+            CompleteHeldOrDmaCycle(previousCpuData, wramDrivingOamRead);
             return;
         }
 
@@ -158,10 +148,10 @@ internal sealed partial class Rp2A03G(
             return;
         }
 
-        Core.CompleteBusCycle(SampleCoreRead());
+        Core.CompleteBusCycle(SampleCoreRead(previousCpuData));
     }
 
-    private byte SampleCoreRead()
+    private byte SampleCoreRead(DataBus8 previousCpuData)
     {
         if (Core.BusAddress == ApuStatusAddress)
         {
@@ -169,14 +159,14 @@ internal sealed partial class Rp2A03G(
             return Apu.SampleStatusAndAcknowledgeFrameInterrupt(internalRetainedData);
         }
 
-        internalRetainedData = SampleExternalData();
+        internalRetainedData = SampleExternalData(previousCpuData);
         ExternalTransferCompleted = true;
         return internalRetainedData;
     }
 
-    private byte SampleExternalData()
+    private byte SampleExternalData(DataBus8 previousCpuData)
     {
-        if (dataBus.KnownMask != byte.MaxValue)
+        if (previousCpuData.KnownMask != byte.MaxValue)
         {
             string access = busOwner switch
             {
@@ -185,9 +175,9 @@ internal sealed partial class Rp2A03G(
                 CpuBusOwner.DmcRead => "DMC DMA read",
                 _ => "CPU read"
             };
-            throw new UndefinedCpuReadException(ExternalAddress, dataBus.ReadFaultSample(), access);
+            throw new UndefinedCpuReadException(ExternalAddress, previousCpuData.ReadFaultSample(), access);
         }
 
-        return dataBus.Value;
+        return previousCpuData.Value;
     }
 }

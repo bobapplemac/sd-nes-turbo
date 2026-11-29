@@ -2968,6 +2968,98 @@ removal of the PPU's last stored bus reference. The bare-board median
 CPU cost increased. The warmed complete-machine and native desktop
 comparisons were close.
 
+### Motherboard ownership of the CPU write drive
+
+The RP2A03G receives the previously settled CPU bus when closing a
+cycle. It returns the optional write byte when publishing a strobe.
+The motherboard applies the byte or releases the write drive before
+resolving the next transfer. CPU and DMA reads check the same settled
+bits and preserve the original undefined-read diagnostics. APU status
+still uses the internal data path, including the qualified WRAM D5
+sample for the overlapping OAM read.
+
+The motherboard owns the bus and driver references for both chips.
+It settles the drivers and retains completed CPU transfers.
+
+All 389 fixture-enabled Release tests passed, including OAM and DMC
+DMA overlaps, CPU open-bus reads, and write contention. The candidate
+matched all 588 canonical render, transfer, and rendering-time `$2007`
+checkpoints and the digital video and WAV hashes across all four
+startup alignments. Native AccuracyCoin matched 147/147 with zero
+skips.
+
+The first candidate returned a nullable outgoing byte alongside the
+strobe flag. Two interleaved default-alignment pairs put the bare-board
+median at 85.51 versus 91.78 million transitions/s for the control.
+Median calling-thread CPU time rose from 4.20 to 4.50 seconds over the
+same 384 million transitions. The complete-machine comparison was much
+closer at 78.44 versus 77.89 million transitions/s. This prompted a
+separate trial of a driver supplied only when publishing the strobes.
+
+#### Warmed headless execution
+
+Two three-build rounds ran the bare-board workload in opposite order
+at the default alignment. The harness used the same benchmark source.
+Each process warmed up for 768 million transitions and measured 384
+million.
+
+| Bare-board build | Median throughput (million transitions/s) | Median calling-thread CPU (seconds) |
+| --- | ---: | ---: |
+| Control | 89.28 | 4.320 |
+| Nullable drive return | 88.25 | 4.367 |
+| Driver supplied at publication | 87.98 | 4.383 |
+
+The first trial's larger CPU cost did not reproduce in this comparison.
+The three-build comparison did not isolate a cause for the first gap.
+In two complete-machine pairs the driver-argument candidate moved from
+80.16 to 76.52 million transitions/s at the median, with calling-thread
+CPU rising from 4.80 to 5.03 seconds. Both pairs favored the control.
+
+The follow-up complete-machine comparison verified the same harness
+binary hash across all three builds and reversed the run order.
+
+| Complete-machine build | Median throughput (million transitions/s) | Median calling-thread CPU (seconds) |
+| --- | ---: | ---: |
+| Control | 74.51 | 5.188 |
+| Nullable drive return | 77.92 | 4.945 |
+| Driver supplied at publication | 77.09 | 5.000 |
+
+The control moved by more than the difference between the two
+candidates across rounds. Both candidates are functionally qualified.
+The retained nullable return exposes the CPU's output as a value and
+puts driver mutation and resolution under motherboard ownership.
+
+#### Cold desktop startup
+
+The two local NROM pairs comparing the retained candidate and control
+opened at 40.90–40.94 million transitions/s. In the first pair readiness
+was 1,117 ms in both builds. The first frame was observed 348 and 344 ms
+after readiness. In the reverse pair readiness moved from 1,137 to
+1,114 ms, and the first frame was observed after 347 and 339 ms.
+All four runs reported zero SDL input shortfalls and zero video
+transport drops. SDL measures stream input requests.
+
+#### Sustained desktop delivery
+
+The retained and control builds were measured after 12 simulated seconds
+of warmup. All four windows held native pacing with zero SDL shortfalls,
+PCM skips, audio queue overruns, and video transport drops.
+
+| Build | Wall seconds | Worker CPU seconds | Process CPU seconds | Generated / submitted frames | Sampled queued PCM range | Worst poll deficit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| First control | 60.084 | 42.97 | 47.92 | 3,611 / 3,610 | 1,360–2,831 | 2.04 ms |
+| First nullable candidate | 60.018 | 43.52 | 49.25 | 3,607 / 3,606 | 1,301–2,886 | 2.20 ms |
+| Reverse nullable candidate | 60.000 | 44.14 | 49.50 | 3,606 / 3,606 | 1,360–2,838 | 2.04 ms |
+| Reverse control | 60.089 | 42.80 | 47.83 | 3,611 / 3,611 | 1,311–2,881 | 1.84 ms |
+
+The nullable candidate delivered all 80 warmed input changes. Key to
+updated draw list was 8.94 ms at the median and 16.01 ms at the 95th
+percentile. Worker CPU time rose by 0.55 and 1.34 seconds in the two
+pairs. The driver-argument candidate also held native speed with zero
+SDL shortfalls and video drops in its separate 60-second pair. It used
+43.39 worker CPU seconds against 42.98 for its control. The retained
+source rebuilt to the same core binary hash used in qualification.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -2975,13 +3067,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Explicit PPU CPU samples |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | CPU bus handoff |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,377** |
-| CPU | 1,650 | 1,659 | 1,649 |
+| **Core total** | **5,983** | **5,417** | **5,382** |
+| CPU | 1,650 | 1,659 | 1,639 |
 | PPU | 1,366 | 1,362 | 1,321 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 558 |
+| Board and bus code | 642 | 603 | 573 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |
