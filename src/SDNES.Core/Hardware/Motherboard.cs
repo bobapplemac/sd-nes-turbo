@@ -18,6 +18,7 @@ internal sealed class Motherboard
     internal const string PpuAddressDataSignalId = "Rp2C02G.AddressData";
     private readonly DataBusDriver controllerDataDriver;
     private readonly DataBusDriver cpuMemoryDataDriver;
+    private readonly DataBusDriver ppuAddressDataDriver;
     private readonly DataBusDriver ppuMemoryDataDriver;
     private CpuMemorySelection cpuMemorySelection;
 
@@ -52,9 +53,10 @@ internal sealed class Motherboard
         bool resetReleaseStartsOnGet = true)
     {
         Cpu = new Rp2A03G(Reset, CpuData, resetReleaseStartsOnGet);
-        Ppu = new Rp2C02G(Reset, CpuData, PpuAddressData, ppuStartupOffset);
+        Ppu = new Rp2C02G(Reset, CpuData, ppuStartupOffset);
         cpuMemoryDataDriver = CpuData.ConnectDriver();
 
+        ppuAddressDataDriver = PpuAddressData.ConnectDriver();
         ppuMemoryDataDriver = PpuAddressData.ConnectDriver();
         if (cartridge is not null)
             Cartridge = new NromBoard(cartridge);
@@ -88,7 +90,7 @@ internal sealed class Motherboard
         if (Cpu.SamplesNmiAtPhase(cpuPhase))
             Cpu.SampleNmi(testNmiLevel ?? NmiN);
         Cpu.AdvanceClock(transitions, wramDrivingOamRead);
-        Ppu.AdvanceClock(transitions);
+        Ppu.AdvanceClock(transitions, PpuAddressData);
         if (Cpu.ExternalTransferCompleted)
             CpuData.RetainCompletedTransfer(retainControllerBits ? controllerDataDriver.DrivenValue : (byte)0,
                 retainControllerBits ? controllerDataDriver.KnownMask : (byte)0);
@@ -121,10 +123,7 @@ internal sealed class Motherboard
         }
         // A CPU /CS release can restart the PPUDATA read strobe between raster dots.
         if (Ppu.DotBoundary || restartedRenderingRead)
-        {
-            Ppu.DriveMemoryPins();
-            SettlePpuMemoryPins();
-        }
+            PublishPpuMemoryPhase();
         else if (Ppu.MemoryStrobes.LatchAddress && PpuAddressData.ResolutionPending)
         {
             // The transparent latch still follows any change to AD while ALE is held.
@@ -137,8 +136,7 @@ internal sealed class Motherboard
             Ppu.ApplyResetLineChange();
             Cpu.DriveCpuBusPins();
             SettleCpuMemoryPins();
-            Ppu.DriveMemoryPins();
-            SettlePpuMemoryPins();
+            PublishPpuMemoryPhase();
         }
     }
 
@@ -208,6 +206,15 @@ internal sealed class Motherboard
     private bool ppuReadWasActive;
 
     private bool SelectsCiram(ushort upperAddress) => Cartridge is not null && (upperAddress & 0x2000) != 0;
+
+    internal void PublishPpuMemoryPhase()
+    {
+        if (Ppu.PublishMemoryPhase() is byte addressOrData)
+            ppuAddressDataDriver.Drive(addressOrData);
+        else
+            ppuAddressDataDriver.Release();
+        SettlePpuMemoryPins();
+    }
 
     public void SettlePpuMemoryPins() => SettlePpuMemoryPins(Ppu.UpperMemoryAddress, Ppu.MemoryStrobes);
 

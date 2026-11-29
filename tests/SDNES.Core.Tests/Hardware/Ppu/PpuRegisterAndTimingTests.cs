@@ -113,7 +113,7 @@ public sealed partial class PpuRegisterAndTimingTests
         for (int transition = 0; transition < 7; transition++)
             fixture.StepPpuEdge();
         fixture.Board.AdvanceMasterTime(1);
-        fixture.Ppu.AdvanceClock(1);
+        fixture.Ppu.AdvanceClock(1, fixture.Board.PpuAddressData);
 
         Assert.AreEqual((byte)0, (byte)(fixture.ReadRegister(2) & 0x80));
         fixture.Ppu.AdvanceDot();
@@ -377,10 +377,9 @@ public sealed partial class PpuRegisterAndTimingTests
         public void StepPpuEdge()
         {
             Board.AdvanceMasterTime(1);
-            Ppu.AdvanceClock(1);
+            Ppu.AdvanceClock(1, Board.PpuAddressData);
             Ppu.AdvanceDot();
-            Ppu.DriveMemoryPins();
-            Board.SettlePpuMemoryPins();
+            Board.PublishPpuMemoryPhase();
         }
 
         public void CheckControlWriteWindow()

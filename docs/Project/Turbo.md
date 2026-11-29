@@ -2838,6 +2838,80 @@ The first desktop pair used 1.77 more worker CPU seconds. The reverse
 pair used 0.19 fewer. The two pairs establish sustained native delivery
 at the default offset and show mixed CPU results.
 
+### Motherboard ownership of PPU address/data drives
+
+The PPU publishes an optional AD byte alongside its strobes and upper
+address. A byte represents a low-address or write-data drive. With no
+byte, the motherboard releases the PPU's drive so a memory read can
+drive AD. The motherboard owns both driver handles and passes the
+previously settled AD bus to the PPU when advancing its clock. The PPU
+no longer stores either a bus reference or a driver for this port.
+
+Raster and reset publication, the transparent ALE path, CIRAM write
+closure, and read overlap retain their existing order. The PPU still
+checks the settled masks at its read points so undefined bytes carry
+the same fault diagnostics.
+
+All 389 fixture-enabled Release tests passed. Render, transfer, and
+rendering-time PPUDATA reads matched 588 canonical checkpoints across
+four startup alignments. Digital video and WAV hashes matched at each
+alignment, and native AccuracyCoin matched 147/147 with zero skips.
+
+#### Warmed headless execution
+
+Two pairs per workload at the default startup offset used opposite run
+orders. Each fresh process warmed up for 768 million transitions and
+measured 384 million. Bare-board median throughput rose from 85.74 to
+88.62 million transitions/s, and median calling-thread CPU time fell
+from 4.50 to 4.34 seconds. Complete-machine median throughput moved from
+76.80 to 76.37 million/s and median calling-thread CPU time went from
+5.02 to 5.04 seconds. The complete-machine pairs went in opposite
+directions. The older control harness ran the same default alignment
+but omitted the offset from its output. The extra output formatting
+allocated 24 bytes in the candidate harness. Collection counts matched.
+
+The first attempted offset-4 comparison was discarded because the
+older control harness ignored the offset. The rerun used the exact same
+harness binary with each core DLL and checked the reported offset. Both
+complete-machine pairs favored the candidate. Median throughput rose
+from 72.35 to 74.80 million transitions/s and median calling-thread CPU
+time fell from 5.33 to 5.14 seconds. Allocation and collection counts
+matched.
+
+#### Cold desktop startup
+
+In the first Windows local NROM pair opening throughput was 40.94
+and 40.91 million transitions/s. Readiness was 1,121 and 1,149 ms after
+managed entry. The first frame was observed 354 and 344 ms after
+readiness. In the reverse pair opening throughput moved from 40.95 to
+40.92 million/s, readiness from 1,135 to 1,115 ms, and the first frame
+was observed 338 ms after readiness in both runs. Worst opening poll
+deficit across the four runs was 203–214 ms. Each run reported zero
+video transport drops and zero SDL input shortfalls. The SDL counter
+describes stream input requests.
+
+#### Sustained desktop delivery
+
+All four Windows runs held native speed after 12 simulated seconds
+of warmup. They had zero SDL shortfalls, PCM skips, audio queue
+overruns and video transport drops. Three runs recorded one frame
+omission each. The first control recorded zero.
+
+| Build | Wall seconds | Worker CPU seconds | Process CPU seconds | Generated / submitted frames | Sampled queued PCM range | Worst poll deficit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| First control | 60.061 | 43.34 | 48.11 | 3,610 / 3,609 | 1,362–2,853 | 1.92 ms |
+| First candidate | 60.017 | 44.83 | 50.16 | 3,607 / 3,606 | 1,495–2,856 | 2.00 ms |
+| Reverse candidate | 60.016 | 43.06 | 48.42 | 3,607 / 3,606 | 1,569–2,807 | 2.01 ms |
+| Reverse control | 60.028 | 42.59 | 48.36 | 3,608 / 3,607 | 1,398–2,828 | 2.26 ms |
+
+The candidate delivered all 80 warmed input changes. Key to updated
+draw list was 9.39 ms at the median and 16.90 ms at the 95th percentile.
+
+The ownership change is retained for the simpler PPU interface and the
+warmed bare-board and offset-4 complete-machine improvement. At the
+default desktop alignment the worker used 1.48 and 0.47 more CPU seconds
+over roughly 60 seconds. Both pairs met the sustained delivery checks.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -2845,13 +2919,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | PPU memory publication |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | PPU AD ownership |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,382** |
+| **Core total** | **5,983** | **5,417** | **5,381** |
 | CPU | 1,650 | 1,659 | 1,649 |
-| PPU | 1,366 | 1,362 | 1,334 |
+| PPU | 1,366 | 1,362 | 1,326 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 550 |
+| Board and bus code | 642 | 603 | 557 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |

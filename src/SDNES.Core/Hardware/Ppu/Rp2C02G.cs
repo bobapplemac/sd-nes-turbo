@@ -9,8 +9,6 @@ internal sealed partial class Rp2C02G
 
     private readonly ConsoleReset reset;
     private readonly DataBus8 cpuData;
-    private readonly DataBus8 addressDataBus;
-    private readonly DataBusDriver addressDataDriver;
     private readonly int startupPhaseOffset;
 
     private int dotPhase;
@@ -38,7 +36,6 @@ internal sealed partial class Rp2C02G
     public Rp2C02G(
         ConsoleReset reset,
         DataBus8 cpuData,
-        DataBus8 addressDataBus,
         int startupPhaseOffset)
     {
         if (startupPhaseOffset is not (0 or 2 or 4 or 6))
@@ -46,15 +43,13 @@ internal sealed partial class Rp2C02G
 
         this.reset = reset;
         this.cpuData = cpuData;
-        this.addressDataBus = addressDataBus;
         this.startupPhaseOffset = startupPhaseOffset;
-        addressDataDriver = addressDataBus.ConnectDriver();
         ResetSpritePipeline();
     }
 
     private byte? horizontalCopyCpuD0;
 
-    public void AdvanceClock(int transitions)
+    public void AdvanceClock(int transitions, DataBus8 settledMemoryData)
     {
         PixelAtThisEdge = null;
         DotBoundary = false;
@@ -84,7 +79,7 @@ internal sealed partial class Rp2C02G
             && cpuData.DrivenMask == 0 && (cpuData.KnownMask & 1) != 0
             ? (byte)(cpuData.Value & 1)
             : null;
-        SamplePreviousMemoryDataPhase();
+        SamplePreviousMemoryDataPhase(settledMemoryData);
     }
 
     public void AdvanceDot()

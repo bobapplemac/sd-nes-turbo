@@ -52,22 +52,22 @@ internal sealed partial class Rp2C02G
         pendingMemoryAccess = new MemoryAccess(address, Read: false, WriteData: writeData);
     }
 
-    private void SamplePreviousMemoryDataPhase()
+    private void SamplePreviousMemoryDataPhase(DataBus8 settledMemoryData)
     {
         if (RenderingCpuRead && !MemoryStrobes.Write)
         {
-            if (addressDataBus.KnownMask != byte.MaxValue)
-                throw new UndefinedHardwareSampleException("PPUDATA refill", null, addressDataBus.ReadFaultSample());
-            vramReadBuffer = addressDataBus.Value;
+            if (settledMemoryData.KnownMask != byte.MaxValue)
+                throw new UndefinedHardwareSampleException("PPUDATA refill", null, settledMemoryData.ReadFaultSample());
+            vramReadBuffer = settledMemoryData.Value;
         }
 
         if (memoryPhase != MemoryPhase.Data || !currentMemoryAccess.Read)
             return;
 
-        if (addressDataBus.KnownMask != byte.MaxValue)
-            throw new UndefinedHardwareSampleException("PPU memory read", currentMemoryAccess.Address, addressDataBus.ReadFaultSample());
+        if (settledMemoryData.KnownMask != byte.MaxValue)
+            throw new UndefinedHardwareSampleException("PPU memory read", currentMemoryAccess.Address, settledMemoryData.ReadFaultSample());
 
-        byte readData = addressDataBus.Value;
+        byte readData = settledMemoryData.Value;
         LatchPpuMemoryRead(currentMemoryAccess.Target, readData);
         if (RenderingAddressingActive && pendingMemoryAccess is { Read: true } cpuRead
             && cpuRead.Address == currentMemoryAccess.Address
@@ -115,7 +115,7 @@ internal sealed partial class Rp2C02G
         }
     }
 
-    public void DriveMemoryPins()
+    public byte? PublishMemoryPhase()
     {
         bool latchAddress = memoryPhase == MemoryPhase.Address ||
             (RenderingCpuAle && (memoryPhase != MemoryPhase.Data || currentMemoryAccess.Read));
@@ -129,11 +129,8 @@ internal sealed partial class Rp2C02G
             UpperMemoryAddress = (ushort)(v & 0x3F00);
 
         if (latchAddress && !memoryReadActive)
-            addressDataDriver.Drive(unchecked((byte)(memoryPhase == MemoryPhase.Idle ? v : currentMemoryAccess.Address)));
-        else if (memoryWriteActive)
-            addressDataDriver.Drive(currentMemoryAccess.WriteData);
-        else
-            addressDataDriver.Release();
+            return unchecked((byte)(memoryPhase == MemoryPhase.Idle ? v : currentMemoryAccess.Address));
+        return memoryWriteActive ? currentMemoryAccess.WriteData : null;
     }
 
     private void AdvanceAddressRegisters(bool renderingWasEnabled)
