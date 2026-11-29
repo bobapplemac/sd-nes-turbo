@@ -27,7 +27,6 @@ internal sealed class DesktopBenchmark : Application
     private static bool fullScreenSmoke;
     private static bool integerScalingSmoke;
     private static bool inputLatencyProbe;
-    private static int? inputLatencyRefreshMilliseconds;
     private static bool audioControlsSmoke;
     private Window window = null!;
     private NesMachine machine = null!;
@@ -69,16 +68,11 @@ internal sealed class DesktopBenchmark : Application
                 case ["input-latency"]:
                     inputLatencyProbe = true;
                     break;
-                case ["input-latency", var interval] when int.TryParse(interval, out int milliseconds)
-                    && milliseconds is >= 2 and <= 50:
-                    inputLatencyProbe = true;
-                    inputLatencyRefreshMilliseconds = milliseconds;
-                    break;
                 case ["--rom", var path]:
                     localRom = Path.GetFullPath(path);
                     break;
                 default:
-                    throw new ArgumentException("After the pacing target, use controller, gamepad, fullscreen, integer-scaling, audio-controls, input-latency [video-refresh-ms], or --rom <local NROM file>.");
+                    throw new ArgumentException("After the pacing target, use controller, gamepad, fullscreen, integer-scaling, audio-controls, input-latency, or --rom <local NROM file>.");
             }
         }
         if (measuredEdges <= 0 || scenario is not ("game" or "wav"))
@@ -150,10 +144,6 @@ internal sealed class DesktopBenchmark : Application
         {
             try
             {
-                DispatcherTimer refresh = Read<DispatcherTimer>(window, "videoRefresh");
-                if (inputLatencyRefreshMilliseconds is int milliseconds)
-                    refresh.Interval = TimeSpan.FromMilliseconds(milliseconds);
-                Console.Error.WriteLine($"Video refresh interval {refresh.Interval.TotalMilliseconds:N0} ms.");
                 machine.SetPacing(pacedControl);
                 machine.Start();
                 await InputLatencyProbe.Measure(window, machine, Read<object>(window, "display"));
@@ -517,15 +507,15 @@ internal sealed class DesktopBenchmark : Application
                 throw new InvalidOperationException("The console did not queue a warm reset.");
             await WaitForPlayback();
 
+            ObservationReader<VideoFrame> oldVideo = Read<ObservationReader<VideoFrame>>(window, "video");
             Call(window, "TogglePower");
             if (machine.GetState().PowerState != MachinePowerState.Off || Read<object?>(audio, "audioOutput") is not null)
                 throw new InvalidOperationException("Power-off should close the SDL stream.");
-            DispatcherTimer videoRefresh = Read<DispatcherTimer>(window, "videoRefresh");
-            if (videoRefresh.IsEnabled)
-                throw new InvalidOperationException("Power-off should stop the video timer.");
+            if (!oldVideo.ReadAvailable().Closed || await oldVideo.WaitToReadAsync())
+                throw new InvalidOperationException("Power-off should close the video reader.");
             Call(window, "TogglePower");
-            if (!videoRefresh.IsEnabled)
-                throw new InvalidOperationException("A fresh session should restart the video timer.");
+            if (Read<ObservationReader<VideoFrame>>(window, "video") == oldVideo)
+                throw new InvalidOperationException("A fresh session should open a new video reader.");
             ExpectGain(0.65f);
             Console.Error.WriteLine("Native audio, volume, mute, pause, half speed, resume, warm reset and power cycle verified.");
             window.Close();

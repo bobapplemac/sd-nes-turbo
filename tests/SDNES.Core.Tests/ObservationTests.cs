@@ -8,6 +8,35 @@ namespace SDNES.Core.Tests;
 public sealed class ObservationTests
 {
     [TestMethod]
+    public async Task ReaderWaitsForRecordsAndWakesWhenClosed()
+    {
+        using var reader = new ObservationReader<int>(capacity: 2);
+        Task<bool> first = reader.WaitToReadAsync();
+        Assert.IsFalse(first.IsCompleted);
+        reader.Publish([]);
+        Assert.IsFalse(first.IsCompleted);
+        reader.Publish(1);
+        Assert.IsTrue(await first.WaitAsync(TimeSpan.FromSeconds(3)));
+        Assert.IsTrue(await reader.WaitToReadAsync());
+        Assert.AreEqual(1, reader.ReadAvailable().Records.Single());
+
+        Task<bool> next = reader.WaitToReadAsync();
+        reader.Publish([2, 3]);
+        reader.CloseAtEdge(100);
+        Assert.IsTrue(await next.WaitAsync(TimeSpan.FromSeconds(3)));
+        Assert.IsTrue(await reader.WaitToReadAsync());
+        ObservationBatch<int> final = reader.ReadAvailable();
+        CollectionAssert.AreEqual(new[] { 2, 3 }, final.Records.ToArray());
+        Assert.AreEqual(100UL, final.FinalEdge);
+        Assert.IsFalse(await reader.WaitToReadAsync());
+
+        using var empty = new ObservationReader<int>(capacity: 1);
+        Task<bool> closed = empty.WaitToReadAsync();
+        empty.Dispose();
+        Assert.IsFalse(await closed.WaitAsync(TimeSpan.FromSeconds(3)));
+    }
+
+    [TestMethod]
     public void BatchSpanUsesTheRetainedRecordsAcrossLaterDrains()
     {
         using var reader = new ObservationReader<int>(capacity: 2);

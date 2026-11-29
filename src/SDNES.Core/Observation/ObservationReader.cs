@@ -24,6 +24,7 @@ public sealed class ObservationReader<T> : IDisposable
     private ulong droppedCount;
     private bool closed;
     private ulong? finalEdge;
+    private TaskCompletionSource<bool>? pendingRead;
 
     internal ObservationReader(int capacity)
     {
@@ -47,6 +48,7 @@ public sealed class ObservationReader<T> : IDisposable
             if (closed)
                 return;
             Enqueue(record);
+            CompletePendingRead(canRead: true);
         }
     }
 
@@ -58,6 +60,8 @@ public sealed class ObservationReader<T> : IDisposable
                 return;
             foreach (T record in settledRecords)
                 Enqueue(record);
+            if (!settledRecords.IsEmpty)
+                CompletePendingRead(canRead: true);
         }
     }
 
@@ -81,10 +85,34 @@ public sealed class ObservationReader<T> : IDisposable
         }
     }
 
+    /// <summary>Waits until a record can be read, or returns false after the reader closes and drains.</summary>
+    public Task<bool> WaitToReadAsync()
+    {
+        lock (bufferLock)
+        {
+            if (records.Count != 0)
+                return Task.FromResult(true);
+            if (closed)
+                return Task.FromResult(false);
+            return (pendingRead ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+        }
+    }
+
+    private void CompletePendingRead(bool canRead)
+    {
+        if (pendingRead is not TaskCompletionSource<bool> waiting)
+            return;
+        pendingRead = null;
+        waiting.SetResult(canRead);
+    }
+
     public void Dispose()
     {
         lock (bufferLock)
+        {
             closed = true;
+            CompletePendingRead(canRead: false);
+        }
     }
 
     internal void CloseAtEdge(ulong edge)
@@ -95,6 +123,7 @@ public sealed class ObservationReader<T> : IDisposable
             {
                 finalEdge = edge;
                 closed = true;
+                CompletePendingRead(canRead: false);
             }
         }
     }

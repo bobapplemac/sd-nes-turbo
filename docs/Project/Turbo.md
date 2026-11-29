@@ -986,7 +986,9 @@ Physical keyboard latency, compositor presentation, scanout and panel
 response are outside this measurement.
 
 At `f2fbbd8` the optional interval changed the shared timer for video,
-audio and controls. In the split-timer build it changes only video.
+audio and controls. At `fb4f099` it changed only the video timer. Run
+the commands with interval arguments at those revisions to reproduce
+the timer experiments.
 
 ```powershell
 dotnet run -c Release --project docs/Performance/Desktop -- game 185000000 42954545.4545 input-latency 8
@@ -1057,6 +1059,56 @@ virtual gamepad smoke tests passed. The audio controls smoke verified
 that powering off stops the video timer and restarting reopens it on
 Windows and WSLg.
 
+### Frame-ready video delivery
+
+The desktop waits asynchronously for its video reader to have data.
+Publication wakes a waiting consumer and reader closure releases it.
+The window yields at background priority before draining the reader
+so pending input and drawing can run between batches. It submits the
+latest queued frame and ignores work from retired cartridge sessions.
+[Avalonia dispatcher scheduling](https://docs.avaloniaui.net/docs/app-development/threading)
+
+```powershell
+dotnet run -c Release --project docs/Performance/Desktop -- game 185000000 42954545.4545 input-latency
+```
+
+In three interleaved Windows local-NROM pairs of eight simulated
+seconds, the 4 ms video timer omitted 12–14 frames per run. The
+frame-ready build submitted and recorded every generated frame in all
+three runs. Median throughput moved from 38.97 to 39.60 million
+equivalent transitions/s. Median process CPU time rose from 9.81 to
+10.05 seconds. Median estimated missing audio fell from 33,991 to
+27,320 samples. All six trials had zero video and DAC transport drops,
+skipped PCM and audio queue overruns.
+
+Two interleaved input-latency pairs per platform measured shorter
+key-to-draw times. Windows medians fell from 15.45–15.51 to
+9.05–9.37 ms, and p95 fell from 29.08–30.75 to 16.09–16.90 ms.
+WSLg medians fell from 17.55–17.86 to 15.60–15.66 ms, and p95 fell
+from 30.49–30.51 to 25.16–25.41 ms. These samples end at draw-list
+recording.
+
+The 30-second local-ROM runs reached 41.83 million transitions/s on
+Windows and 41.87 million/s on WSLg. Both fell below the native
+42.95 million/s target and reported audio shortfalls.
+
+| Platform | Frames generated / submitted / recorded | SDL shortfalls / estimated missing samples |
+| --- | ---: | ---: |
+| Windows | 1,804 / 1,803 / 1,802 | 106 / 33,945 |
+| WSLg | 1,804 / 1,804 / 1,798 | 66 / 27,188 |
+
+Both long trials had zero video and audio transport drops and zero
+audio queue overruns. In two headless A/V pairs, throughput ranges
+overlapped at 48.36–50.12 million transitions/s before the change and
+47.52–50.79 million/s after it.
+
+All 382 fixture-enabled Release tests passed. The new reader test
+checks single and bulk publication, buffered reads after closure,
+and waking an empty read on disposal. Canonical video and WAV
+digests matched at all four startup alignments. Windows scaling
+and virtual gamepad tests passed, and the power-cycle smoke verified
+video reader retirement on Windows and WSLg.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -1064,17 +1116,17 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Video refresh package |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Frame-ready package |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,404** |
+| **Core total** | **5,983** | **5,417** | **5,433** |
 | CPU | 1,650 | 1,659 | 1,653 |
 | PPU | 1,366 | 1,362 | 1,362 |
 | APU | 789 | 789 | 789 |
 | Board and bus code | 642 | 603 | 572 |
 | Machine API | 706 | 645 | 658 |
 | Cartridge | 215 | 215 | 215 |
-| Observation | 615 | 144 | 155 |
-| Desktop | 1,628 | 1,015 | 1,413 |
+| Observation | 615 | 144 | 184 |
+| Desktop | 1,628 | 1,015 | 1,423 |
 | Presentation | 1,255 | 746 | 756 |
 | CLI | 251 | 187 | 187 |
 

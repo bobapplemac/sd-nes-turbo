@@ -24,7 +24,6 @@ internal sealed class GameWindow : Window
     private readonly TextBlock controllerStatus = new() { Text = "Player 1 · No buttons held" };
     private readonly TextBlock message = new() { TextWrapping = TextWrapping.Wrap };
     private readonly DispatcherTimer refresh = new() { Interval = TimeSpan.FromMilliseconds(8) };
-    private readonly DispatcherTimer videoRefresh = new() { Interval = TimeSpan.FromMilliseconds(4) };
     private readonly Button load = new() { Content = "Load cartridge…" };
     private readonly Button power;
     private readonly Button run;
@@ -152,7 +151,6 @@ internal sealed class GameWindow : Window
             refresh.Start();
         };
         refresh.Tick += (_, _) => RefreshPresentation();
-        videoRefresh.Tick += (_, _) => RefreshVideo();
         Closed += (_, _) =>
         {
             closed = true;
@@ -227,7 +225,7 @@ internal sealed class GameWindow : Window
     {
         machine.PowerOn();
         video = machine.OpenVideoFrameReader(3);
-        videoRefresh.Start();
+        PresentVideo(video);
         controller = new GameControllerInput(machine, 1);
         audioControls.OpenSession();
     }
@@ -273,6 +271,19 @@ internal sealed class GameWindow : Window
                 omittedDisplayFrames += (ulong)(frames.Count - 1);
                 display.SubmitFrame(frames[^1], paletteControls.SelectedPalette);
             }
+        }
+    }
+
+    private async void PresentVideo(ObservationReader<VideoFrame> reader)
+    {
+        while (await reader.WaitToReadAsync())
+        {
+            // Even when the runner keeps the buffer full, allow rendering and
+            // input before draining another batch.
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            if (video != reader)
+                return;
+            RefreshVideo();
         }
     }
 
@@ -421,7 +432,6 @@ internal sealed class GameWindow : Window
 
     private void ClosePresentation()
     {
-        videoRefresh.Stop();
         keyboardButtons = gamepadButtons = ControllerButtons.None;
         controllerStatus.Text = "Player 1 · No buttons held";
         controller = null;
