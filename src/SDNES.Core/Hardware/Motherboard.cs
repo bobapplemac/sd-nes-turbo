@@ -95,12 +95,18 @@ internal sealed class Motherboard
 
         // /CS can start a PPU register access at the same timestamp as a raster dot.
         // Held OUT0 can reload the controllers between CPU bus strobes.
-        bool cpuBusStrobe = Cpu.PublishCpuBusStrobe();
         bool controllerLoad = ControllerParallelLoad;
-        if (cpuBusStrobe || controllerLoad)
+        if (Cpu.PublishCpuBusStrobe())
             SettleCpuMemoryPins(controllerLoad);
         else
+        {
             Ppu.AdvanceCpuPortTime(MasterTransition);
+            if (controllerLoad)
+            {
+                SettleControllerPorts(Cpu.ControllerReadPort, parallelLoad: true);
+                ResolveCpuDataPins(Cpu.ExternalRead);
+            }
+        }
         if (Ppu.DotBoundary)
         {
             // A held $2002 read only needs a new sprite status drive

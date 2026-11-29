@@ -2703,6 +2703,63 @@ was 8.78 ms at the median and 16.04 ms at the 95th percentile.
 All 388 fixture-enabled Release tests passed. Native AccuracyCoin
 matched the canonical 147/147 result page with zero skips.
 
+### Controller reload between CPU strobes
+
+Held OUT0 can reload the controller shift registers between CPU bus
+strobes. These reloads now update the controller drives and resolve CPU
+data directly. The PPU CPU-port clock still advances at those edges.
+WRAM and PRG selection and PPU register-access transitions are settled
+at CPU strobes. The phase that starts a CPU write still resolves the
+full data bus before the PPU can latch a selected control write.
+
+All 389 fixture-enabled Release tests passed. The new case changes a
+button during a selected controller read while OUT0 stays high and
+checks the settled CPU data before the next strobe. The accelerated
+render and transfer probes matched all 392 canonical checkpoints at
+four startup alignments. Digital video and WAV hashes matched at each
+alignment, and native AccuracyCoin matched 147/147 with zero skips.
+
+#### Warmed headless execution
+
+Each of three interleaved pairs warmed up for 768 million transitions
+and measured 384 million. Bare-board median throughput moved from
+86.51 to 85.38 million transitions/s and median calling-thread CPU
+time from 4.42 to 4.50 seconds. Complete-machine median throughput
+moved from 76.44 to 75.97 million/s and median calling-thread CPU
+time from 5.02 to 5.05 seconds. Both workloads had overlapping ranges
+and matched allocation and collection counts.
+
+#### Cold desktop startup
+
+One fresh-process Windows local NROM pair ran with immediate tiering
+in both builds. Opening throughput was 40.94 and 40.91 million
+transitions/s. Readiness was 1,116 and 1,135 ms after managed entry.
+The first frame was observed 340 and 337 ms after readiness. Both
+runs reported zero video transport drops and zero SDL shortfalls.
+SDL's shortfall counter measures stream input requests.
+
+#### Sustained desktop delivery
+
+Both builds held native pacing after 12 simulated seconds of warmup.
+Both reported zero SDL shortfalls, PCM skips, audio queue overruns, and
+video transport drops. The control recorded one frame omission and the
+candidate recorded zero.
+
+| Build | Wall seconds | Worker CPU seconds | Process CPU seconds | Generated / submitted frames | Sampled queued PCM range | Worst poll deficit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 60.069 | 41.89 | 47.08 | 3,611 / 3,609 | 1,470–2,883 | 1.84 ms |
+| Candidate | 60.035 | 42.64 | 48.17 | 3,608 / 3,607 | 1,543–2,852 | 1.77 ms |
+
+The candidate delivered all 80 warmed input changes. Key to updated
+draw-list timing was 8.84 ms at the median and 16.24 ms at the 95th
+percentile.
+
+The split is retained for explicit controller and memory settlement
+boundaries. The measured median headless thread cost increased by 1.8%
+on the bare board and 0.6% on the complete machine, with overlapping
+ranges. The single desktop pair used 0.75 more worker CPU seconds while
+sustaining native delivery.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -2710,13 +2767,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Explicit RAM closure |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Controller reload split |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,369** |
+| **Core total** | **5,983** | **5,417** | **5,375** |
 | CPU | 1,650 | 1,659 | 1,649 |
 | PPU | 1,366 | 1,362 | 1,329 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 542 |
+| Board and bus code | 642 | 603 | 548 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |

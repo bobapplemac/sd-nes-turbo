@@ -65,6 +65,32 @@ public sealed class ControllerTests
     }
 
     [TestMethod]
+    public void HeldParallelLoadRefreshesTheSelectedPortBetweenCpuStrobes()
+    {
+        byte[] program = new byte[16384];
+        byte[] instructions = [0xA9, 0x01, 0x8D, 0x16, 0x40, 0xAD, 0x16, 0x40];
+        instructions.CopyTo(program, 0);
+        program[0x3FFD] = 0x80;
+        var cartridge = NromCartridge.Create(
+            NromVariant.Nrom128, NametableMirroring.Horizontal, program, new byte[8192]);
+        var board = new Motherboard(cartridge);
+
+        while (board.MasterTransition < 480 && board.Cpu.ControllerReadPort != 1)
+            board.StepClockEdge();
+
+        Assert.AreEqual(1, board.Cpu.ControllerReadPort);
+        Assert.AreEqual(0, board.Cpu.CpuCyclePhase);
+        Assert.AreEqual((byte)1, board.Cpu.ControllerOutputs);
+        Assert.AreEqual(0, board.CpuData.Value & 1);
+
+        board.Controller1!.PressedButtons = ControllerButtons.A;
+        board.StepClockEdge();
+
+        Assert.AreEqual(1, board.Cpu.CpuCyclePhase);
+        Assert.AreEqual(1, board.CpuData.Value & 1);
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public void CpuPublishesQueuedControllerOutputsOnPutBoundary(bool addThreeCycleInstruction)
