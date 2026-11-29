@@ -613,3 +613,27 @@ Run the Windows desktop benchmark with
 the toolbar button, window restoration and controller input. The
 authored ROM read Right and its release while full screen. Avalonia
 recorded all 248 submitted frames during the smoke test.
+
+### SDL stream timing
+
+The desktop benchmark reports SDL's estimated missing input samples
+alongside the count of shortfall requests. The estimate includes SDL's
+conversion and resampler allowance. It measures input demand at the
+stream boundary. Audible gaps and device underruns require separate
+measurement. [SDL stream callback](https://wiki.libsdl.org/SDL3/SDL_AudioStreamCallback)
+
+A trial policy smoothed the frequency adjustment and allowed SDL to
+consume queued PCM up to 6% slower. Three short local-ROM pairs changed
+the median estimated shortfall from 35,788 to 21,170 samples, with one
+pair favoring the existing policy. The authored pair favored the
+existing policy. In two 30-second local-ROM pairs, the estimate moved
+from 38,190 to 28,843 samples and from 19,174 to 31,556. Zero queue
+overruns occurred in all pairs. The candidate raised peak sampled queue
+occupancy from 3,209–3,246 to 3,836–4,040 samples in the sustained pairs.
+The measurements did not justify adopting the wider pitch adjustment.
+
+Run the Windows desktop benchmark with
+`game 48000000 42954545.4545 audio-controls` to check native playback,
+pause, muted half speed, return to native speed, warm reset and power-off.
+The smoke test checks the SDL stream and live reader during these
+transitions.

@@ -16,6 +16,7 @@ internal sealed unsafe class LiveAudioOutput : IDisposable
     private SDL_AudioStream* stream;
     private bool running;
     private long shortfalls;
+    private long estimatedMissingSamples;
 
     public LiveAudioOutput()
     {
@@ -40,6 +41,7 @@ internal sealed unsafe class LiveAudioOutput : IDisposable
 
     public int PeakQueuedSamples { get; private set; }
     public ulong StreamShortfalls => (ulong)Interlocked.Read(ref shortfalls);
+    public ulong EstimatedMissingSamples => (ulong)Interlocked.Read(ref estimatedMissingSamples);
 
     public int EnqueueSamples(IReadOnlyList<float> samples, out bool overflow)
     {
@@ -97,7 +99,10 @@ internal sealed unsafe class LiveAudioOutput : IDisposable
         // SDL includes resampler padding and rounding in its request estimate.
         if (additionalBytes > 0 && totalBytes > 0
             && GCHandle.FromIntPtr(context).Target is LiveAudioOutput output)
+        {
             Interlocked.Increment(ref output.shortfalls);
+            Interlocked.Add(ref output.estimatedMissingSamples, Math.Min(additionalBytes, totalBytes) / sizeof(float));
+        }
     }
 
     private int QueuedSamples()

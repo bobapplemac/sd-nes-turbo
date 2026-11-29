@@ -32,6 +32,7 @@ internal sealed class GameAudioControls : StackPanel
     private long submittedSamples;
     private ulong readerDacDrops;
     private ulong closedStreamShortfalls;
+    private ulong closedEstimatedMissingSamples;
     private int closedPeakQueuedSamples;
     private long lastStatusUpdate;
     private MachinePowerState lastShownPower;
@@ -66,6 +67,7 @@ internal sealed class GameAudioControls : StackPanel
     public ulong SkippedPcmSamples { get; private set; }
     public ulong AudioQueueOverruns { get; private set; }
     public ulong AudioStreamShortfalls => closedStreamShortfalls + (audioOutput?.StreamShortfalls ?? 0);
+    public ulong EstimatedMissingAudioSamples => closedEstimatedMissingSamples + (audioOutput?.EstimatedMissingSamples ?? 0);
     public int PeakAudioQueuedSamples => audioOutput?.PeakQueuedSamples ?? closedPeakQueuedSamples;
 
     private void ChangeMode()
@@ -257,6 +259,7 @@ internal sealed class GameAudioControls : StackPanel
         {
             audioOutput.Dispose();
             closedStreamShortfalls += audioOutput.StreamShortfalls;
+            closedEstimatedMissingSamples += audioOutput.EstimatedMissingSamples;
             closedPeakQueuedSamples = audioOutput.PeakQueuedSamples;
         }
         audioOutput = null;
@@ -267,6 +270,7 @@ internal sealed class GameAudioControls : StackPanel
 
         submittedSamples = 0;
         closedStreamShortfalls = DroppedDacRecords = SkippedPcmSamples = AudioQueueOverruns = 0;
+        closedEstimatedMissingSamples = 0;
         closedPeakQueuedSamples = 0;
     }
 

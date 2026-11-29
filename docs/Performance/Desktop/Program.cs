@@ -23,11 +23,12 @@ internal sealed class DesktopBenchmark : Application
     private static bool controllerSmoke;
     private static string? localRom;
     private static bool fullScreenSmoke;
+    private static bool audioControlsSmoke;
     private Window window = null!;
     private NesMachine machine = null!;
     private MachinePerformanceSnapshot start;
     private (ulong Submitted, ulong Recorded, ulong Dropped, ulong Omitted) startFrames;
-    private (long Samples, ulong DacDrops, ulong SkippedSamples, ulong Overruns, ulong Shortfalls) startAudio;
+    private (long Samples, ulong DacDrops, ulong SkippedSamples, ulong Overruns, ulong Shortfalls, ulong EstimatedMissing) startAudio;
     private Trial? trial;
     private ulong controllerPressEdge;
     private bool controllerReleased;
@@ -51,11 +52,14 @@ internal sealed class DesktopBenchmark : Application
                 case ["fullscreen"]:
                     controllerSmoke = fullScreenSmoke = true;
                     break;
+                case ["audio-controls"]:
+                    audioControlsSmoke = true;
+                    break;
                 case ["--rom", var path]:
                     localRom = Path.GetFullPath(path);
                     break;
                 default:
-                    throw new ArgumentException("After the pacing target, use controller, fullscreen, or --rom <local NROM file>.");
+                    throw new ArgumentException("After the pacing target, use controller, fullscreen, audio-controls, or --rom <local NROM file>.");
             }
         }
         if (measuredEdges <= 0 || scenario is not ("game" or "wav"))
@@ -107,6 +111,11 @@ internal sealed class DesktopBenchmark : Application
             Console.Error.WriteLine(Read<TextBlock>(audio, "status").Text);
         if (fullScreenSmoke)
             EnterFullScreenForSmokeTest();
+        if (audioControlsSmoke)
+        {
+            _ = VerifyAudioControls(audio);
+            return;
+        }
 
         var timeout = Stopwatch.StartNew();
         var poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
@@ -158,6 +167,7 @@ internal sealed class DesktopBenchmark : Application
                 + $";pcm={endAudio.Samples - startAudio.Samples};dacDrops={endAudio.DacDrops - startAudio.DacDrops}"
                 + $";pcmSkipped={endAudio.SkippedSamples - startAudio.SkippedSamples};audioOverruns={endAudio.Overruns - startAudio.Overruns}"
                 + $";audioStreamShortfalls={endAudio.Shortfalls - startAudio.Shortfalls}"
+                + $";estimatedMissingAudioSamples={endAudio.EstimatedMissing - startAudio.EstimatedMissing}"
                 + $";peakAudioInputSamples={audio.GetType().GetProperty("PeakAudioQueuedSamples")!.GetValue(audio)}");
             Console.Error.WriteLine(Read<TextBlock>(audio, "status").Text);
             Console.Error.WriteLine(Read<TextBlock>(window, "presentationLoss").Text);
@@ -177,10 +187,11 @@ internal sealed class DesktopBenchmark : Application
             Read<ulong>(window, "droppedVideoFrames"), Read<ulong>(window, "omittedDisplayFrames"));
     }
 
-    private static (long Samples, ulong DacDrops, ulong SkippedSamples, ulong Overruns, ulong Shortfalls) ReadAudio(object audio)
+    private static (long Samples, ulong DacDrops, ulong SkippedSamples, ulong Overruns, ulong Shortfalls, ulong EstimatedMissing)
+        ReadAudio(object audio)
     {
         return (Read<long>(audio, "submittedSamples"), ReadCounter("DroppedDacRecords"), ReadCounter("SkippedPcmSamples"),
-            ReadCounter("AudioQueueOverruns"), ReadCounter("AudioStreamShortfalls"));
+            ReadCounter("AudioQueueOverruns"), ReadCounter("AudioStreamShortfalls"), ReadCounter("EstimatedMissingAudioSamples"));
 
         ulong ReadCounter(string name) => (ulong)audio.GetType().GetProperty(name)!.GetValue(audio)!;
     }
@@ -239,6 +250,68 @@ internal sealed class DesktopBenchmark : Application
         if (window.WindowState != expected || page.Children[0].IsVisible == fullScreen
             || page.Children[1].IsVisible == fullScreen || (page.Margin == default) != fullScreen)
             throw new InvalidOperationException($"The game window did not transition to {expected}.");
+    }
+
+    private async Task VerifyAudioControls(object audio)
+    {
+        try
+        {
+            if (scenario != "game")
+                throw new InvalidOperationException("The audio-controls smoke test uses live audio in game mode.");
+
+            Call(window, "ToggleRun");
+            await WaitForPlayback();
+            Call(window, "ToggleRun");
+            if (machine.GetState().PowerState != MachinePowerState.Paused)
+                throw new InvalidOperationException("The console did not pause.");
+            ExpectClearedPlayback();
+
+            var speed = Read<ComboBox>(window, "speed");
+            long previousSamples = ReadAudio(audio).Samples;
+            speed.SelectedIndex = 2;
+            Call(window, "ToggleRun");
+            ulong resumedAt = machine.GetState().Edge;
+            await Task.Delay(250);
+            if (machine.GetState().Edge <= resumedAt || ReadAudio(audio).Samples != previousSamples)
+                throw new InvalidOperationException("Half speed should advance emulation with live audio muted.");
+            ExpectClearedPlayback();
+
+            speed.SelectedIndex = 1;
+            await WaitForPlayback();
+            Call(window, "ResetConsole");
+            ExpectClearedPlayback();
+            if (machine.GetInputSchedule().LastOrDefault()?.Kind != MachineInputKind.WarmReset)
+                throw new InvalidOperationException("The console did not queue a warm reset.");
+            await WaitForPlayback();
+
+            Call(window, "TogglePower");
+            if (machine.GetState().PowerState != MachinePowerState.Off || Read<object?>(audio, "audioOutput") is not null)
+                throw new InvalidOperationException("Power-off should close the SDL stream.");
+            Console.Error.WriteLine("Native audio, pause, half speed, resume, warm reset and power-off verified.");
+            window.Close();
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine(exception);
+            ((IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!).Shutdown(1);
+        }
+
+        bool DeviceRunning() => Read<object?>(audio, "audioOutput") is object output && Read<bool>(output, "running");
+
+        void ExpectClearedPlayback()
+        {
+            if (DeviceRunning() || Read<object?>(audio, "playback") is not null)
+                throw new InvalidOperationException("The game window left live playback active.");
+        }
+
+        async Task WaitForPlayback()
+        {
+            var timeout = Stopwatch.StartNew();
+            while (!DeviceRunning() && timeout.Elapsed < TimeSpan.FromSeconds(5))
+                await Task.Delay(10);
+            if (!DeviceRunning())
+                throw new InvalidOperationException("SDL did not start live playback.");
+        }
     }
 
     private static T Read<T>(object target, string field) => (T)target.GetType().GetField(field, Private)!.GetValue(target)!;
