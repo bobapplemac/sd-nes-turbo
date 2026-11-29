@@ -7,36 +7,27 @@ namespace SDNES.Tests.Hardware;
 public sealed class BoardLogicTests
 {
     [TestMethod]
-    public void DecoderMatchesTheBoardTruthTable()
+    public void BoardSelectsCpuAddressRangesOnlyDuringQualifiedM2()
     {
-        var address = new AddressBus16();
-        var m2 = new Signal();
-        var m2Driven = new Signal();
-        var cpuBusValid = new Signal();
-        var wramChipEnableN = new Signal();
-        var ppuChipSelectN = new Signal();
-        var cartridgeRomSelectN = new Signal();
-        var decoder = new CpuAddressDecoder(
-            address, m2, m2Driven, cpuBusValid, wramChipEnableN, ppuChipSelectN, cartridgeRomSelectN);
-
+        var board = new Motherboard();
         bool[] levels = [false, true];
         foreach (bool clockHigh in levels)
         foreach (bool clockDriven in levels)
         foreach (bool busValid in levels)
         {
-            m2.Value = clockHigh;
-            m2Driven.Value = clockDriven;
-            cpuBusValid.Value = busValid;
+            board.M2.Value = clockHigh;
+            board.M2Driven.Value = clockDriven;
+            board.CpuBusValid.Value = busValid;
 
             for (int segment = 0; segment < 8; segment++)
             {
                 bool selected = clockHigh && clockDriven && busValid;
-                address.Value = (ushort)((segment << 13) | 0x1FFF);
-                decoder.DecodeCpuAddress();
+                board.CpuAddress.Value = (ushort)((segment << 13) | 0x1FFF);
+                board.SettleCpuMemoryPins();
 
-                Assert.AreEqual(!(selected && segment == 0), wramChipEnableN.Value);
-                Assert.AreEqual(!(selected && segment == 1), ppuChipSelectN.Value);
-                Assert.AreEqual(!(selected && segment >= 4), cartridgeRomSelectN.Value);
+                Assert.AreEqual(!(selected && segment == 0), board.WramChipEnableN.Value);
+                Assert.AreEqual(!(selected && segment == 1), board.PpuCpuChipSelectN.Value);
+                Assert.AreEqual(!(selected && segment >= 4), board.CartridgeRomSelectN.Value);
             }
         }
     }

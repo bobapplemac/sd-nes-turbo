@@ -42,8 +42,10 @@ foreach ($workload in $Workloads) {
             $eventCount = [Math]::Max($referenceEvents.Count, $candidateEvents.Count)
             for ($eventIndex = 0; $eventIndex -lt $eventCount; $eventIndex++) {
                 if ($referenceEvents[$eventIndex] -cne $candidateEvents[$eventIndex]) {
+                    $context = if ($lastMatchedEdge -lt 0) { 'in the first checkpoint interval' }
+                        else { "after matching through edge $lastMatchedEdge" }
                     throw @"
-$workload diverged at alignment $offset after matching through edge $lastMatchedEdge.
+$workload diverged at alignment $offset $context.
 First differing observations:
   reference $($referenceEvents[$eventIndex])
   candidate $($candidateEvents[$eventIndex])

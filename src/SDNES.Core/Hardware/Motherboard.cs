@@ -8,7 +8,6 @@ internal sealed class Motherboard
 {
     internal const string CpuDataSignalId = "Board.CpuData";
     internal const string PpuAddressDataSignalId = "Rp2C02G.AddressData";
-    private readonly CpuAddressDecoder cpuAddressDecoder;
     private readonly Sn74Ls373AddressLatch ppuAddressLatch;
     private readonly ControllerReadBuffer controller1ReadBuffer;
     private readonly ControllerReadBuffer controller2ReadBuffer;
@@ -68,9 +67,6 @@ internal sealed class Motherboard
             resetReleaseStartsOnGet);
         Ppu = new Rp2C02G(Oscillator.Clock, Reset.ResetN, NmiN, CpuAddress, CpuData, CpuRead,
             PpuCpuChipSelectN, PpuUpperAddress, PpuAddressData, PpuAle, PpuReadN, PpuWriteN, ppuStartupOffset);
-        cpuAddressDecoder = new CpuAddressDecoder(
-            CpuAddress, M2, M2Driven, CpuBusValid,
-            WramChipEnableN, PpuCpuChipSelectN, CartridgeRomSelectN);
         Wram = new Mb8416A(CpuAddress, CpuData, WramChipEnableN, outputEnableN: ground, writeEnableN: CpuRead);
 
         ppuAddressLatch = new Sn74Ls373AddressLatch(PpuAddressData, PpuAle, LatchedPpuLowAddress);
@@ -133,7 +129,13 @@ internal sealed class Motherboard
 
     public void SettleCpuMemoryPins()
     {
-        cpuAddressDecoder.DecodeCpuAddress();
+        // M2 qualifies all three external ranges, including PPU and WRAM mirrors.
+        // PRG is selected on writes as well as reads and can contend with the CPU.
+        ushort address = CpuAddress.Value;
+        bool accessSelected = M2.Value && M2Driven.Value && CpuBusValid.Value;
+        WramChipEnableN.Value = !accessSelected || address >= 0x2000;
+        PpuCpuChipSelectN.Value = !accessSelected || (address & 0xE000) != 0x2000;
+        CartridgeRomSelectN.Value = !accessSelected || address < 0x8000;
         Wram.EvaluatePins();
         Ppu.SampleCpuPortPins(Oscillator.MasterTransition);
         Cartridge?.PrgRom.EvaluatePins();

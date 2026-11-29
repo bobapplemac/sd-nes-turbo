@@ -17,6 +17,9 @@ its recorded transcript digest
 [Native ROM reproduction](AccuracyCoinOamData.md#reproduce-the-complete-result-through-the-cli) ·
 [Inherited replay procedure](../Performance/DemandBasedObservation.md#reproduce-the-equivalence-check)
 
+To assert the same native result on a Release CLI build, use
+`tests/Differential/Run-NativeAccuracyCoin.ps1 -Cli <SDNES.Cli.dll> -Rom <AccuracyCoin.nes>`.
+
 ## Independent differential replay
 
 Build the probe twice. The reference build compiles the exact tracked core

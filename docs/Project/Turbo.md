@@ -90,3 +90,26 @@ recording. The median game rate was 12.65 million transitions/s and WAV
 10.16 million in this run. The short trials included competing test work
 and varied widely, so they establish a smoke result only. Core execution
 and core observation code are unchanged in this package.
+
+### CPU address decode
+
+The motherboard now selects WRAM, the mirrored PPU registers and NROM PRG
+directly where it settles the CPU memory port. The dedicated U3 decoder object
+and its stored wiring references are gone. Selection still requires valid,
+driven M2. PRG remains selected for writes, preserving bus contention and
+retained values. Memory, port and controller settlement keep their relative
+order.
+
+The truth-table test exercises the motherboard's actual selection path. All
+376 applicable Release cases passed with zero skips. All eight differential
+runs and the inherited video, WAV, trace and snapshot
+transcript matched the published reference. A disposable, deliberately broken
+decode reported its first difference at master transition 369, when the CPU
+selected the PPU port for its first write to `$2000`.
+
+Three interleaved Release pairs measured 48 million transitions per headless
+run and approximately 48 million per desktop run. The board median rose from
+19.53 to 20.34 million transitions/s (+4.2%). Headless rose from 16.60 to 16.99
+million/s (+2.3%), with one unusually slow control. The desktop median moved
+from 14.04 to 13.71 million/s (−2.3%) with overlapping samples. Retain the
+decoder for simpler ownership and the repeatable bare-board improvement.
