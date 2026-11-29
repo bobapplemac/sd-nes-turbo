@@ -1,9 +1,10 @@
 # SD-NES-Turbo charter
 
 Turbo advances the same qualified North American NTSC NES behavior as canonical
-SD-NES through simpler software representations. Prioritize correctness and
-readability, then remove work that has no qualified effect. Use conventional C#
-and .NET 10 with explicit system, CPU, PPU, APU, DMA, memory, cartridge and
+SD-NES through simpler software representations. Prioritize qualified behavior,
+source clarity, meaningful abstraction, reliable native-paced gameplay and
+additional efficiency where the implementation stays simple. Use conventional
+C# and .NET 10 with explicit system, CPU, PPU, APU, DMA, memory, cartridge and
 controller responsibilities. The MIT license and inherited attribution apply.
 
 The derivation and differential reference are published SD-NES `main` at
@@ -61,14 +62,9 @@ Continue eligible work while decisions are pending.
 
 ## Owner review queue
 
-- Review source readability and timing contracts as each subsystem changes.
-- Confirm the final gameplay stepping and software inspection controls.
-- Review sustained presentation on the target desktop and assess sound
-  quality in hands-on play. The automated checks measure frame delivery,
-  PCM submission, and recording bytes.
-- Carry forward unresolved coincident OAM strobes, D34 row copies and D43
-  pre-render timing. [Inherited qualification limits](../Validation/AccuracyCoinOamData.md)
-- Record final source acceptance and any authorization to publish separately.
+See the [consolidated Turbo owner review](TurboArchitecture.md#owner-review)
+for component source acceptance, outstanding timing evidence and hands-on
+desktop review.
 
 ## Abstraction record
 
@@ -370,11 +366,8 @@ dotnet $desktop game 48000000 42954545.4545 controller
 
 ## Remaining architecture decisions
 
-Replacing the shared buses and the remaining PPU address and data handling
-with transactions requires an explicit order for samples and writes within a
-timestamp. Preserve open-bus masks, contention, and simultaneous ALE and read
-effects. Further CPU, PPU, and APU work can be evaluated in that context.
-Release and final source acceptance remain owner decisions.
+The [architecture review](TurboArchitecture.md) inventories remaining state,
+timing and bus representations and explains why they were retained.
 
 ## Continuation from `e8a0979`
 
@@ -3674,6 +3667,25 @@ independent observation. A separate warmed input trial delivered 80
 keyboard events with 8.77 ms median and 16.14 ms p95 from key to draw-list
 submission. The evidence supports keeping the ownership change.
 
+### External transfer completion from CPU cycle advancement
+
+The CPU reports whether the just-closed cycle completed an external transfer
+as the result of advancing its clock phase. Previously the clock method reset
+a mutable flag that the write, read, and DMA paths set at different depths.
+The board still uses the closing cycle's selections and refreshes bus retention
+after the PPU has sampled the old data. An ordinary or held `$4015` read uses
+the internal latch and reports no external transfer. A DMA transfer can still
+report completion while the CPU reads the internal status port.
+
+The directed `$4015` test now drives different external data through cycle
+closure and verifies that the former retained byte survives when the drive
+is released. The change adds three CPU source lines and removes the mutable
+completion flag. All 394 fixture-enabled Release tests passed with zero
+skips, all 588 differential checkpoints matched, and the video and WAV
+output matched at all four startup alignments. Native AccuracyCoin remained
+147/147 with zero skips. See the [architecture review](TurboArchitecture.md)
+for the remaining state boundaries and performance measurements.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -3681,10 +3693,10 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Dot status publication |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Architecture review |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,351** |
-| CPU | 1,650 | 1,659 | 1,638 |
+| **Core total** | **5,983** | **5,417** | **5,354** |
+| CPU | 1,650 | 1,659 | 1,641 |
 | PPU | 1,366 | 1,362 | 1,322 |
 | APU | 789 | 789 | 789 |
 | Board and bus code | 642 | 603 | 542 |
@@ -3694,6 +3706,7 @@ counts `Hardware` outside the CPU, PPU, and APU directories.
 | Desktop | 1,628 | 1,015 | 1,747 |
 | Presentation | 1,255 | 746 | 776 |
 | CLI | 251 | 187 | 187 |
+| **Production total** | **9,117** | **7,365** | **8,064** |
 
 The continuation shrank the board and bus code through direct memory
 addressing and controller state. Desktop source grew as live audio,

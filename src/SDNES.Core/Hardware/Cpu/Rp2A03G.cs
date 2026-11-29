@@ -25,7 +25,6 @@ internal sealed partial class Rp2A03G(
     public int CpuCyclePhase { get; private set; }
     public bool M2High => CpuCyclePhase >= M2RisePhase && reset.Released;
     public bool CpuCycleBoundary { get; private set; }
-    public bool ExternalTransferCompleted { get; private set; }
     public bool DmaGetCycle { get; private set; } = true;
     public byte InternalRetainedData => internalRetainedData;
     public byte ControllerOutputs { get; private set; }
@@ -43,17 +42,16 @@ internal sealed partial class Rp2A03G(
 
     public void SampleNmi(bool nmiN) => Core.SampleNmiPin(nmiN);
 
-    // The board stops at or before the next strobe, so at most one can be due.
-    public void AdvanceClockToPhase(int phase, DataBus8 previousCpuData, bool wramDrivingOamRead)
+    // The board stops at or before the next strobe. Report whether the closing
+    // cycle completed an external transfer whose settled data can be retained.
+    public bool AdvanceClockToPhase(int phase, DataBus8 previousCpuData, bool wramDrivingOamRead)
     {
         CpuCyclePhase = phase == MasterTransitionsPerCpuCycle ? 0 : phase;
         CpuCycleBoundary = CpuCyclePhase == 0;
-        ExternalTransferCompleted = false;
-
         if (!CpuCycleBoundary || !reset.Released)
-            return;
+            return false;
 
-        CompleteCpuCycle(previousCpuData, wramDrivingOamRead);
+        bool externalTransferCompleted = CompleteCpuCycle(previousCpuData, wramDrivingOamRead);
         DmaGetCycle = !DmaGetCycle;
         Apu.ClockCpuBoundary(DmaGetCycle);
         SelectCpuBusOwner();
@@ -63,6 +61,7 @@ internal sealed partial class Rp2A03G(
             ControllerOutputs = nextControllerOutput;
             pendingControllerOutput = null;
         }
+        return externalTransferCompleted;
     }
 
     public void ApplyResetLineChange()
@@ -122,15 +121,14 @@ internal sealed partial class Rp2A03G(
         ? busOwner == CpuBusOwner.OamWrite ? oamBufferedByte!.Value : Core.BusWriteData
         : null;
 
-    private void CompleteCpuCycle(DataBus8 previousCpuData, bool wramDrivingOamRead)
+    private bool CompleteCpuCycle(DataBus8 previousCpuData, bool wramDrivingOamRead)
     {
         // NROM leaves cartridge /IRQ undriven, so only the two APU sources can pull it low.
         bool irqN = !Apu.Status.FrameInterruptRequested && !Apu.Dmc.InterruptRequested;
         Core.SampleIrqPin(irqN);
         if (busOwner != CpuBusOwner.Core)
         {
-            CompleteHeldOrDmaCycle(previousCpuData, wramDrivingOamRead);
-            return;
+            return CompleteHeldOrDmaCycle(previousCpuData, wramDrivingOamRead);
         }
 
         if (!Core.BusRead)
@@ -142,25 +140,31 @@ internal sealed partial class Rp2A03G(
                 RequestOamTransfer(internalRetainedData);
             else if (Core.BusAddress is >= 0x4000 and <= 0x4017)
                 Apu.LatchRegisterWrite(Core.BusAddress, internalRetainedData, DmaGetCycle);
-            ExternalTransferCompleted = true;
             Core.CompleteBusCycle(0);
-            return;
+            return true;
         }
 
-        Core.CompleteBusCycle(SampleCoreRead(previousCpuData));
+        return CompleteCoreRead(previousCpuData, held: false);
     }
 
-    private byte SampleCoreRead(DataBus8 previousCpuData)
+    private bool CompleteCoreRead(DataBus8 previousCpuData, bool held)
     {
-        if (Core.BusAddress == ApuStatusAddress)
+        bool externalRead = Core.BusAddress != ApuStatusAddress;
+        byte data;
+        if (externalRead)
+        {
+            internalRetainedData = SampleExternalData(previousCpuData);
+            data = internalRetainedData;
+        }
+        else
         {
             // The peripheral supplies the internal data path while the external bus floats.
-            return Apu.SampleStatusAndAcknowledgeFrameInterrupt(internalRetainedData);
+            data = Apu.SampleStatusAndAcknowledgeFrameInterrupt(internalRetainedData);
         }
 
-        internalRetainedData = SampleExternalData(previousCpuData);
-        ExternalTransferCompleted = true;
-        return internalRetainedData;
+        if (!held)
+            Core.CompleteBusCycle(data);
+        return externalRead;
     }
 
     private byte SampleExternalData(DataBus8 previousCpuData)

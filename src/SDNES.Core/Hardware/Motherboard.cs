@@ -80,9 +80,9 @@ internal sealed class Motherboard
         // The CPU samples the settled level before this transition changes the PPU or reset.
         if (Cpu.SamplesNmiAtPhase(cpuPhase))
             Cpu.SampleNmi(testNmiLevel ?? NmiN);
-        Cpu.AdvanceClockToPhase(cpuPhase, CpuData, wramDrivingOamRead);
+        bool externalTransferCompleted = Cpu.AdvanceClockToPhase(cpuPhase, CpuData, wramDrivingOamRead);
         Ppu.AdvanceClock(transitions, CpuData, PpuAddressData);
-        if (Cpu.ExternalTransferCompleted)
+        if (externalTransferCompleted)
             CpuData.RetainCompletedTransfer(retainControllerBits);
 
         // /CS can start a PPU register access at the same timestamp as a raster dot.

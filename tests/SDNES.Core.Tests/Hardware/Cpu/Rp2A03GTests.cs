@@ -86,15 +86,16 @@ public sealed class Rp2A03GTests
         externalFixtureDriver.Drive(0x20);
         board.CpuData.Resolve();
         board.CpuData.RetainCompletedTransfer();
-        externalFixtureDriver.Release();
+        externalFixtureDriver.Drive(0x5A);
         board.CpuData.Resolve();
 
         while (board.MasterTransition < 288)
             console.StepClockEdge();
 
         Assert.AreEqual((byte)0x40, board.Cpu.Core.A);
+        externalFixtureDriver.Release();
+        board.CpuData.Resolve();
         Assert.AreEqual((byte)0x20, board.CpuData.Value);
-        Assert.IsFalse(board.Cpu.ExternalTransferCompleted);
         Assert.IsFalse(board.Cpu.Apu.Status.FrameInterruptRequested);
     }
 
