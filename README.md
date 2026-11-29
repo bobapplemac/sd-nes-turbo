@@ -115,7 +115,7 @@ Use **Full screen** or **F11** to fill the display with the game. Press **Esc** 
 
 Enable **Integer scaling** to center the game at the largest whole-number pixel scale that fits, in a window or fullscreen. Both modes preserve the 256×240 square-pixel aspect ratio and use nearest-neighbor sampling. The window starts in fit mode and uses it when the viewport is smaller than 1×.
 
-In **Live host audio** mode, use **Volume** and **Mute** to control playback. Your setting survives a console power cycle while the game window is open.
+In **Live host audio** mode, use **Volume** and **Mute** to control playback. Closing the game window saves both settings, the selected speed preset, integer scaling, and the last normal window size and maximized state.
 
 To listen afterward at the intended speed, select **WAV recording** under **Audio**, then choose **Start recording…** and pick a destination. Run or step the machine, then choose **Stop recording**. The game window also displays measured throughput against native NTSC speed and keeps the configured rate visible separately. [Recording and measurements](docs/Frontends/FrontendPlan.md#offline-audio-and-simulation-throughput)
 

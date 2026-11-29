@@ -1132,6 +1132,27 @@ The keyboard smoke passed on Windows and Linux under WSLg. Windows
 fullscreen and virtual gamepad tests passed. All 382 fixture-enabled
 Release tests passed and both x64 desktop publishes built locally.
 
+### Desktop preferences
+
+Closing the window saves playback volume and mute, the chosen speed
+preset, integer scaling, the normal window size and maximized state.
+Closing from fullscreen saves the previous windowed state. On startup
+the window establishes its saved normal bounds before maximizing so
+that leaving maximized mode restores the correct size on WSLg.
+Invalid numeric preferences fall back individually to their defaults.
+Desktop, keyboard and palette settings share the same file replacement
+helper and keep their existing separate settings files.
+
+The `preferences` desktop smoke round-trips settings through a temporary
+file, closes from fullscreen, restores maximized state and then returns
+to the saved normal size. It also verifies invalid-field recovery. The
+smoke passed on Windows and Linux under WSLg. All 382 fixture-enabled
+Release tests passed, and both x64 desktop packages built locally.
+
+```powershell
+dotnet run -c Release --project docs/Performance/Desktop -- game 185000000 42954545.4545 preferences
+```
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -1139,7 +1160,7 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Keyboard bindings package |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Desktop preferences package |
 | --- | ---: | ---: | ---: |
 | **Core total** | **5,983** | **5,417** | **5,433** |
 | CPU | 1,650 | 1,659 | 1,653 |
@@ -1149,7 +1170,7 @@ counts `Hardware` outside the CPU, PPU, and APU directories.
 | Machine API | 706 | 645 | 658 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 184 |
-| Desktop | 1,628 | 1,015 | 1,655 |
+| Desktop | 1,628 | 1,015 | 1,747 |
 | Presentation | 1,255 | 746 | 756 |
 | CLI | 251 | 187 | 187 |
 

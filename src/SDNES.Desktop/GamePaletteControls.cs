@@ -30,8 +30,7 @@ internal sealed class GamePaletteControls : WrapPanel
     {
         this.window = window;
         this.message = message;
-        preferencePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "SD-NES", "video-palette.json");
+        preferencePath = DesktopSettings.PathFor("video-palette.json");
 
         ItemSpacing = 8;
         LineSpacing = 4;
@@ -167,17 +166,7 @@ internal sealed class GamePaletteControls : WrapPanel
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(preferencePath)!);
-            string temporaryPath = $"{preferencePath}.{Guid.NewGuid():N}.tmp";
-            try
-            {
-                File.WriteAllText(temporaryPath, JsonSerializer.Serialize(preference));
-                File.Move(temporaryPath, preferencePath, overwrite: true);
-            }
-            finally
-            {
-                File.Delete(temporaryPath);
-            }
+            DesktopSettings.WriteJson(preferencePath, preference);
             message.Text = "";
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

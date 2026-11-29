@@ -75,20 +75,7 @@ internal sealed class KeyboardBindings
         return new KeyboardBindings(saved);
     }
 
-    public void Save(string path)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        string temporary = $"{path}.{Guid.NewGuid():N}.tmp";
-        try
-        {
-            File.WriteAllText(temporary, JsonSerializer.Serialize(keys, JsonOptions));
-            File.Move(temporary, path, overwrite: true);
-        }
-        finally
-        {
-            File.Delete(temporary);
-        }
-    }
+    public void Save(string path) => DesktopSettings.WriteJson(path, keys, JsonOptions);
 
     private static bool CanBind(Key key) =>
         Enum.IsDefined(key) && key is not (Key.None or Key.System or Key.ImeProcessed or Key.Escape or Key.F11 or Key.Tab);

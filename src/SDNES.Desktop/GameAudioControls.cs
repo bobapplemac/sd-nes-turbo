@@ -50,10 +50,12 @@ internal sealed class GameAudioControls : StackPanel
     private bool choosingDestination;
     private bool closed;
 
-    public GameAudioControls(Window window, NesMachine machine)
+    public GameAudioControls(Window window, NesMachine machine, double savedVolume, bool savedMute)
     {
         this.window = window;
         this.machine = machine;
+        volume.Value = savedVolume;
+        mute.IsChecked = savedMute;
         Spacing = 4;
 
         var controls = new WrapPanel { ItemSpacing = 6, LineSpacing = 4 };
@@ -80,6 +82,8 @@ internal sealed class GameAudioControls : StackPanel
     }
 
     private AudioMode SelectedMode => (AudioMode)mode.SelectedIndex;
+    public double Volume => volume.Value;
+    public bool Muted => mute.IsChecked == true;
     private float PlaybackGain => mute.IsChecked == true ? 0 : (float)(volume.Value / volume.Maximum);
     public bool HasKeyboardFocus => IsKeyboardFocusWithin || mode.IsDropDownOpen;
     public ulong DroppedDacRecords { get; private set; }

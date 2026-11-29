@@ -28,7 +28,9 @@ internal sealed class DesktopBenchmark : Application
     private static bool integerScalingSmoke;
     private static bool inputLatencyProbe;
     private static bool keyboardBindingsSmoke;
+    private static bool preferencesSmoke;
     private readonly string keyboardSettings = Path.Combine(Path.GetTempPath(), $"sdnes-keyboard-{Guid.NewGuid():N}.json");
+    private readonly string desktopSettings = Path.Combine(Path.GetTempPath(), $"sdnes-desktop-{Guid.NewGuid():N}.json");
     private static bool audioControlsSmoke;
     private Window window = null!;
     private NesMachine machine = null!;
@@ -73,11 +75,14 @@ internal sealed class DesktopBenchmark : Application
                 case ["keyboard-bindings"]:
                     keyboardBindingsSmoke = true;
                     break;
+                case ["preferences"]:
+                    preferencesSmoke = true;
+                    break;
                 case ["--rom", var path]:
                     localRom = Path.GetFullPath(path);
                     break;
                 default:
-                    throw new ArgumentException("After the pacing target, use controller, gamepad, fullscreen, integer-scaling, audio-controls, input-latency, keyboard-bindings, or --rom <local NROM file>.");
+                    throw new ArgumentException("After the pacing target, use controller, gamepad, fullscreen, integer-scaling, audio-controls, input-latency, keyboard-bindings, preferences, or --rom <local NROM file>.");
             }
         }
         if (measuredEdges <= 0 || scenario is not ("game" or "wav"))
@@ -93,7 +98,8 @@ internal sealed class DesktopBenchmark : Application
     {
         var desktop = (IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!;
         Type type = Assembly.Load("SDNES.Desktop").GetType("SDNES.Desktop.GameWindow", throwOnError: true)!;
-        window = (Window)Activator.CreateInstance(type, [null, keyboardSettings])!;
+        window = (Window)Activator.CreateInstance(type, [null, keyboardSettings, desktopSettings])!;
+        window.Closed += (_, _) => File.Delete(desktopSettings);
         window.Title = $"SD-NES-Turbo benchmark · {scenario}";
         window.Position = new PixelPoint(20, 40);
         desktop.MainWindow = window;
@@ -104,6 +110,11 @@ internal sealed class DesktopBenchmark : Application
 
     private async void BeginRun()
     {
+        if (preferencesSmoke)
+        {
+            await VerifyDesktopPreferences();
+            return;
+        }
         // Adapt the published window without editing production code or user settings.
         Call(Read<object>(window, "paletteControls"), "ShowPalette", BuiltInNesPalettes.Default.Colors);
         using Stream image = localRom is null
@@ -429,7 +440,7 @@ internal sealed class DesktopBenchmark : Application
 
             void VerifyReloaded(string expected)
             {
-                var reopened = (Window)Activator.CreateInstance(window.GetType(), [null, keyboardSettings])!;
+                var reopened = (Window)Activator.CreateInstance(window.GetType(), [null, keyboardSettings, desktopSettings])!;
                 try
                 {
                     if (!KeySummary(reopened).Contains(expected, StringComparison.Ordinal))
@@ -460,6 +471,77 @@ internal sealed class DesktopBenchmark : Application
         static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         static void Press(Window owner, Key key) => owner.RaiseEvent(new KeyEventArgs { Key = key, RoutedEvent = InputElement.KeyDownEvent });
         static void Release(Window owner, Key key) => owner.RaiseEvent(new KeyEventArgs { Key = key, RoutedEvent = InputElement.KeyUpEvent });
+
+        static async Task WaitFor(Func<bool> ready, string error)
+        {
+            var timeout = Stopwatch.StartNew();
+            while (!ready())
+            {
+                if (timeout.Elapsed >= TimeSpan.FromSeconds(5))
+                    throw new InvalidOperationException(error);
+                await Task.Delay(10);
+            }
+        }
+    }
+
+    private async Task VerifyDesktopPreferences()
+    {
+        try
+        {
+            Window edited = CreateWindow();
+            edited.Show(window);
+            edited.Width = 936;
+            edited.Height = 785;
+            await WaitFor(() => edited.ClientSize.Width >= 933 && edited.ClientSize.Height >= 782,
+                "The normal window size did not update.");
+            Size expectedSize = edited.ClientSize;
+            object audio = Read<object>(edited, "audioControls");
+            Read<Slider>(audio, "volume").Value = 43;
+            Read<CheckBox>(audio, "mute").IsChecked = true;
+            Read<ComboBox>(edited, "speed").SelectedIndex = 2;
+            IntegerScaling(edited).IsChecked = true;
+            edited.WindowState = WindowState.Maximized;
+            await WaitFor(() => edited.WindowState == WindowState.Maximized, "The window did not maximize.");
+            edited.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.F11 });
+            await WaitFor(() => edited.WindowState == WindowState.FullScreen, "The window did not enter fullscreen.");
+            edited.Close();
+
+            Window restored = CreateWindow();
+            object restoredAudio = Read<object>(restored, "audioControls");
+            if (restored.Width != expectedSize.Width || restored.Height != expectedSize.Height
+                || IntegerScaling(restored).IsChecked != true
+                || Read<Slider>(restoredAudio, "volume").Value != 43 || Read<CheckBox>(restoredAudio, "mute").IsChecked != true
+                || Read<NesMachine>(restored, "machine").GetControlSnapshot().TargetMasterEdgesPerSecond != NtscTiming.NativeMasterTransitionsPerSecond / 2)
+                throw new InvalidOperationException($"Desktop preferences did not round-trip. Expected size {expectedSize}, "
+                    + $"restored {restored.Width}×{restored.Height} {restored.WindowState}. Saved file: {File.ReadAllText(desktopSettings)}");
+            restored.Show(window);
+            await WaitFor(() => restored.WindowState == WindowState.Maximized, "The restored window did not maximize.");
+            restored.WindowState = WindowState.Normal;
+            await WaitFor(() => restored.WindowState == WindowState.Normal && restored.ClientSize == expectedSize,
+                "Leaving maximized mode did not restore the saved normal size.");
+            restored.Close();
+
+            File.WriteAllText(desktopSettings, "{\"Volume\":200,\"Speed\":-2,\"Width\":1,\"Height\":-3,\"IntegerScaling\":true}");
+            Window recovered = CreateWindow();
+            if (recovered.Width != 820 || recovered.Height != 730 || recovered.WindowState != WindowState.Normal
+                || IntegerScaling(recovered).IsChecked != true || Read<ComboBox>(recovered, "speed").SelectedIndex != 1
+                || Read<Slider>(Read<object>(recovered, "audioControls"), "volume").Value != 100)
+                throw new InvalidOperationException("Invalid desktop preferences did not recover field by field.");
+            recovered.Close();
+
+            Console.Error.WriteLine("Volume, mute, speed, scaling, normal size, maximized state and default recovery verified.");
+            window.Close();
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine(exception);
+            ((IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!).Shutdown(1);
+        }
+
+        Window CreateWindow() => (Window)Activator.CreateInstance(window.GetType(), [null, keyboardSettings, desktopSettings])!;
+        static CheckBox IntegerScaling(Window owner) => ((StackPanel)((DockPanel)owner.Content!).Children[0]).Children
+            .OfType<WrapPanel>().SelectMany(panel => panel.Children.OfType<CheckBox>())
+            .Single(checkBox => Equals(checkBox.Content, "Integer scaling"));
 
         static async Task WaitFor(Func<bool> ready, string error)
         {

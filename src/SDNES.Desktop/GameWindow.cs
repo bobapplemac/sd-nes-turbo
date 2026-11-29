@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
@@ -40,6 +41,8 @@ internal sealed class GameWindow : Window
     };
     private readonly GamePaletteControls paletteControls;
     private readonly string keyboardPreferencePath;
+    private readonly string desktopPreferencePath;
+    private readonly DesktopPreferences startupPreferences;
     private KeyboardBindings keyboardBindings;
     private ObservationReader<VideoFrame>? video;
     private GameControllerInput? controller;
@@ -51,18 +54,31 @@ internal sealed class GameWindow : Window
     private (MachinePowerState Power, bool Cartridge, double? Pacing)? displayedControls;
     private (ulong Video, ulong Omitted, ulong Dac, ulong Pcm, ulong Queue, ulong Shortfalls) displayedLoss;
     private WindowState windowedState = WindowState.Normal;
+    private Size normalWindowSize;
+    private int selectedSpeed;
     private bool showingPacing;
     private bool closed;
 
-    public GameWindow(string? initialImage, string? keyboardPreferencePath = null)
+    public GameWindow(string? initialImage, string? keyboardPreferencePath = null, string? desktopPreferencePath = null)
     {
         Title = "SD-NES-Turbo";
-        Width = 820;
-        Height = 730;
-        MinWidth = 560;
-        MinHeight = 490;
-        this.keyboardPreferencePath = keyboardPreferencePath ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SD-NES", "keyboard.json");
+        MinWidth = DesktopPreferences.MinimumWidth;
+        MinHeight = DesktopPreferences.MinimumHeight;
+        this.desktopPreferencePath = desktopPreferencePath ?? DesktopSettings.PathFor("desktop.json");
+        try
+        {
+            startupPreferences = DesktopPreferences.Load(this.desktopPreferencePath);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        {
+            startupPreferences = new DesktopPreferences();
+            message.Text = $"Using default desktop preferences. {exception.Message}";
+        }
+        Width = startupPreferences.Width;
+        Height = startupPreferences.Height;
+        normalWindowSize = new Size(Width, Height);
+        selectedSpeed = startupPreferences.Speed;
+        this.keyboardPreferencePath = keyboardPreferencePath ?? DesktopSettings.PathFor("keyboard.json");
         try
         {
             keyboardBindings = KeyboardBindings.Load(this.keyboardPreferencePath);
@@ -80,26 +96,21 @@ internal sealed class GameWindow : Window
         stepCpu = MakeButton("Step CPU", () => machine.StepCpuCycle());
         stepDot = MakeButton("Step PPU", () => machine.StepPpuDot());
         load.Click += PickCartridge;
-        machine.SetPacing(NtscTiming.NativeMasterTransitionsPerSecond);
+        machine.SetPacing(PacingForSpeed(selectedSpeed));
 
         speed.SelectionChanged += (_, _) =>
         {
             if (!showingPacing && speed.SelectedIndex is >= 0 and < 4)
             {
-                ApplyControl(() => machine.SetPacing(speed.SelectedIndex switch
-                {
-                    1 => NtscTiming.NativeMasterTransitionsPerSecond,
-                    2 => NtscTiming.NativeMasterTransitionsPerSecond / 2,
-                    3 => NtscTiming.NativeMasterTransitionsPerSecond / 4,
-                    _ => null
-                }));
+                selectedSpeed = speed.SelectedIndex;
+                ApplyControl(() => machine.SetPacing(PacingForSpeed(selectedSpeed)));
             }
         };
         var toolbar = new WrapPanel { ItemSpacing = 6, LineSpacing = 6 };
         var fullScreen = new Button { Content = "Full screen" };
         ToolTip.SetTip(fullScreen, "Press F11 to toggle full screen. Press Esc to return.");
         fullScreen.Click += (_, _) => ToggleFullScreen();
-        var integerScaling = new CheckBox { Content = "Integer scaling" };
+        var integerScaling = new CheckBox { Content = "Integer scaling", IsChecked = startupPreferences.IntegerScaling };
         ToolTip.SetTip(integerScaling, "Use an exact whole-number pixel scale whenever it fits.");
         keyboard.GotFocus += (_, _) => ReleaseKeyboard();
         keyboard.Click += async (_, _) => await EditKeyboardBindings();
@@ -122,7 +133,7 @@ internal sealed class GameWindow : Window
         footer.Children.Add(performance);
         footer.Children.Add(keyboardSummary);
         footer.Children.Add(controllerStatus);
-        audioControls = new GameAudioControls(this, machine);
+        audioControls = new GameAudioControls(this, machine, startupPreferences.Volume, startupPreferences.Muted);
         audioControls.GotFocus += (_, _) => ReleaseKeyboard();
         footer.Children.Add(audioControls);
         footer.Children.Add(presentationLoss);
@@ -130,6 +141,7 @@ internal sealed class GameWindow : Window
         DockPanel.SetDock(footer, Dock.Bottom);
         page.Children.Add(footer);
         var screen = new GameViewport { Background = Brushes.Black, Child = display.View, UseLayoutRounding = true };
+        screen.SetIntegerScaling(startupPreferences.IntegerScaling);
         integerScaling.IsCheckedChanged += (_, _) => screen.SetIntegerScaling(integerScaling.IsChecked == true);
         ScalingChanged += (_, _) => screen.InvalidateArrange();
         screen.PointerPressed += (_, _) => display.View.Focus();
@@ -138,8 +150,13 @@ internal sealed class GameWindow : Window
 
         PropertyChanged += (_, change) =>
         {
+            if (change.Property == ClientSizeProperty && WindowState == WindowState.Normal
+                && ClientSize.Width >= MinWidth && ClientSize.Height >= MinHeight)
+                normalWindowSize = ClientSize;
             if (change.Property != WindowStateProperty)
                 return;
+            if (WindowState is WindowState.Normal or WindowState.Maximized)
+                windowedState = WindowState;
             bool isFullScreen = WindowState == WindowState.FullScreen;
             header.IsVisible = footer.IsVisible = !isFullScreen;
             page.Margin = isFullScreen ? default : new Thickness(16);
@@ -151,6 +168,15 @@ internal sealed class GameWindow : Window
         Deactivated += (_, _) => UpdateController(ControllerButtons.None, ControllerButtons.None, "Released all");
         Opened += (_, _) =>
         {
+            if (startupPreferences.Maximized)
+            {
+                // Establish the normal bounds with the window manager first.
+                Dispatcher.Post(() =>
+                {
+                    if (!closed)
+                        WindowState = WindowState.Maximized;
+                }, DispatcherPriority.Background);
+            }
             if (!string.IsNullOrWhiteSpace(initialImage))
                 ApplyControl(() =>
                 {
@@ -174,6 +200,7 @@ internal sealed class GameWindow : Window
         {
             closed = true;
             refresh.Stop();
+            SaveDesktopPreferences(integerScaling.IsChecked == true);
             gamepad?.Dispose();
             ClosePresentation();
             machine.Dispose();
@@ -186,6 +213,39 @@ internal sealed class GameWindow : Window
         var button = new Button { Content = label };
         button.Click += (_, _) => ApplyControl(action);
         return button;
+    }
+
+    private static double? PacingForSpeed(int preset) => preset switch
+    {
+        1 => NtscTiming.NativeMasterTransitionsPerSecond,
+        2 => NtscTiming.NativeMasterTransitionsPerSecond / 2,
+        3 => NtscTiming.NativeMasterTransitionsPerSecond / 4,
+        _ => null
+    };
+
+    private void SaveDesktopPreferences(bool integerScaling)
+    {
+        var preferences = new DesktopPreferences
+        {
+            Volume = audioControls.Volume,
+            Muted = audioControls.Muted,
+            Speed = selectedSpeed,
+            IntegerScaling = integerScaling,
+            Width = normalWindowSize.Width,
+            Height = normalWindowSize.Height,
+            Maximized = windowedState == WindowState.Maximized
+        };
+        if (preferences == startupPreferences)
+            return;
+
+        try
+        {
+            DesktopSettings.WriteJson(desktopPreferencePath, preferences);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceWarning("Could not save desktop preferences. {0}", exception.Message);
+        }
     }
 
     private async void PickCartridge(object? sender, RoutedEventArgs args)
@@ -387,7 +447,6 @@ internal sealed class GameWindow : Window
             WindowState = windowedState;
             return;
         }
-        windowedState = WindowState == WindowState.Maximized ? WindowState.Maximized : WindowState.Normal;
         WindowState = WindowState.FullScreen;
     }
 
