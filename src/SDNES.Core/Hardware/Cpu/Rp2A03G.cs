@@ -44,14 +44,14 @@ internal sealed partial class Rp2A03G(
 
     // The board stops at or before the next strobe. Report whether the closing
     // cycle completed an external transfer whose settled data can be retained.
-    public bool AdvanceClockToPhase(int phase, DataBus8 previousCpuData, bool wramDrivingOamRead)
+    public bool AdvanceClockToPhase(int phase, DataBus8 previousCpuData, bool wramDrivingOamRead, bool cartridgeIrqN)
     {
         CpuCyclePhase = phase == MasterTransitionsPerCpuCycle ? 0 : phase;
         CpuCycleBoundary = CpuCyclePhase == 0;
         if (!CpuCycleBoundary || !reset.Released)
             return false;
 
-        bool externalTransferCompleted = CompleteCpuCycle(previousCpuData, wramDrivingOamRead);
+        bool externalTransferCompleted = CompleteCpuCycle(previousCpuData, wramDrivingOamRead, cartridgeIrqN);
         DmaGetCycle = !DmaGetCycle;
         Apu.ClockCpuBoundary(DmaGetCycle);
         SelectCpuBusOwner();
@@ -122,10 +122,9 @@ internal sealed partial class Rp2A03G(
         ? busOwner == CpuBusOwner.OamWrite ? oamBufferedByte!.Value : Core.BusWriteData
         : null;
 
-    private bool CompleteCpuCycle(DataBus8 previousCpuData, bool wramDrivingOamRead)
+    private bool CompleteCpuCycle(DataBus8 previousCpuData, bool wramDrivingOamRead, bool cartridgeIrqN)
     {
-        // NROM leaves cartridge /IRQ undriven, so only the two APU sources can pull it low.
-        bool irqN = !Apu.Status.FrameInterruptRequested && !Apu.Dmc.InterruptRequested;
+        bool irqN = cartridgeIrqN && !Apu.Status.FrameInterruptRequested && !Apu.Dmc.InterruptRequested;
         Core.SampleIrqPin(irqN);
         if (busOwner != CpuBusOwner.Core)
         {

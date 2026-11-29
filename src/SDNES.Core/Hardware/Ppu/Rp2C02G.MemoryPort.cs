@@ -125,8 +125,11 @@ internal sealed partial class Rp2C02G
 
         if (memoryPhase != MemoryPhase.Idle)
             UpperMemoryAddress = (ushort)(currentMemoryAccess.Address & 0x3F00);
-        else if (RenderingCpuAle || RenderingCpuRead)
+        else if (RenderingCpuAle || RenderingCpuRead || !RenderingAddressingActive)
             UpperMemoryAddress = (ushort)(v & 0x3F00);
+        else if (Scanline < 240 && Dot == 0)
+            // No read strobe at dot 0, but the CHR pattern address is on the pins.
+            UpperMemoryAddress = (ushort)(BackgroundPatternAddress() & 0x3F00);
 
         if (latchAddress && !memoryReadActive)
             return unchecked((byte)(memoryPhase == MemoryPhase.Idle ? v : currentMemoryAccess.Address));

@@ -49,9 +49,11 @@ public static class CartridgeImageLoader
     }
 
     private static CartridgeImage Create(CartridgeHeader header, ReadOnlySpan<byte> prg, ReadOnlySpan<byte> chr) =>
-        header.Mmc1Board is { } board
-            ? new Mmc1Cartridge(board, prg, chr)
-            : NromCartridge.Create(header.Variant, header.Mirroring, prg, chr);
+        header.Mmc3Board is { } mmc3
+            ? new Mmc3Cartridge(mmc3, header.AlternateIrq, header.Mirroring, prg, chr)
+            : header.Mmc1Board is { } mmc1
+                ? new Mmc1Cartridge(mmc1, prg, chr)
+                : NromCartridge.Create(header.Variant, header.Mirroring, prg, chr);
 
     private static CartridgeHeader ParseHeader(ReadOnlySpan<byte> header, bool allowMappers)
     {
@@ -71,7 +73,7 @@ public static class CartridgeImageLoader
         if (nes20)
             mapper |= (header[8] & 0x0F) << 8;
 
-        if (mapper != 0 && (!allowMappers || mapper != 1))
+        if (mapper != 0 && (!allowMappers || mapper is not (1 or 4)))
             throw new NotSupportedException($"Mapper {mapper} is outside the supported cartridge scope.");
         if (mapper == 0 && nes20 && (header[8] >> 4) != 0)
             throw new NotSupportedException("Only mapper 0 submapper 0 is supported.");
@@ -99,6 +101,15 @@ public static class CartridgeImageLoader
             return new CartridgeHeader(prgSize, chrSize, default, default, board);
         }
 
+        var mirroring = (flags6 & 1) == 0 ? NametableMirroring.Horizontal : NametableMirroring.Vertical;
+        if (mapper == 4)
+        {
+            if (!nes20)
+                throw new NotSupportedException("Mapper 4 requires NES 2.0 board metadata.");
+            Mmc3BoardKind board = ClassifyMmc3(header, prgSize, chrSize);
+            return new CartridgeHeader(prgSize, chrSize, default, mirroring, null, board, header[8] >> 4 == 4);
+        }
+
         NromVariant variant = prgSize switch
         {
             NromCartridge.Nrom128PrgSize => NromVariant.Nrom128,
@@ -108,7 +119,6 @@ public static class CartridgeImageLoader
         if (chrSize != NromCartridge.ChrRomSize)
             throw new NotSupportedException($"NROM requires 8 KiB of CHR-ROM. Header declares {chrSize} bytes.");
 
-        var mirroring = (flags6 & 1) == 0 ? NametableMirroring.Horizontal : NametableMirroring.Vertical;
         return new CartridgeHeader(prgSize, chrSize, variant, mirroring, null);
     }
 
@@ -127,6 +137,24 @@ public static class CartridgeImageLoader
         if (bankedRom && battery && header[10] == 0x70)
             return Mmc1BoardKind.Skrom;
         throw new NotSupportedException("Mapper 1 header is outside the qualified SEROM, SLROM, and SKROM configurations.");
+    }
+
+    private static Mmc3BoardKind ClassifyMmc3(ReadOnlySpan<byte> header, int prgSize, int chrSize)
+    {
+        if ((header[8] >> 4) is not (0 or 4) || prgSize is not (131_072 or 262_144 or 524_288))
+            throw new NotSupportedException("Unsupported MMC3 submapper or PRG-ROM geometry.");
+        bool battery = (header[6] & 2) != 0;
+        if (chrSize == 0 && header[11] == 0x07 && !battery && header[10] == 0)
+            return Mmc3BoardKind.Tgrom;
+
+        bool chrRom = chrSize is >= 8192 and <= 262_144 && (chrSize & (chrSize - 1)) == 0 && header[11] == 0;
+        if (chrRom && !battery && header[10] == 0)
+            return Mmc3BoardKind.Tlrom;
+        if (chrRom && !battery && header[10] == 0x07)
+            return Mmc3BoardKind.Tsrom;
+        if (chrRom && battery && header[10] == 0x70)
+            return Mmc3BoardKind.Tkrom;
+        throw new NotSupportedException("Mapper 4 header is outside the qualified TLROM, TSROM, TKROM, and TGROM configurations.");
     }
 
     private static void ValidateInesExtensions(ReadOnlySpan<byte> header)
@@ -191,5 +219,6 @@ public static class CartridgeImageLoader
         new($"The cartridge image has a truncated {section}.", cause);
 
     private readonly record struct CartridgeHeader(
-        int PrgSize, int ChrSize, NromVariant Variant, NametableMirroring Mirroring, Mmc1BoardKind? Mmc1Board);
+        int PrgSize, int ChrSize, NromVariant Variant, NametableMirroring Mirroring, Mmc1BoardKind? Mmc1Board,
+        Mmc3BoardKind? Mmc3Board = null, bool AlternateIrq = false);
 }

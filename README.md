@@ -78,7 +78,7 @@ To reproduce the full result, obtain the pinned ROM locally, verify its SHA-256,
 
 Execution remains below real time on the measured system. Live audio can be intermittent. Offline WAV recording plays back at the intended speed.
 
-Supported cartridge hardware includes NROM and the MMC1 development configurations. The scope excludes 10NES authentication, the expansion port, and analog electrical behavior. [MMC1 development qualification](docs/Validation/Mmc1Expansion.md) Exact coincident CPU-port and OAM evaluation or fetch strobes remain unqualified. Immediate OAM row-copy behavior under D34 and the exact pre-render sprite transition under D43 remain uncertain. Component-level VAL-012 acceptance, full reference conformance, and formal release approval remain open. [Scope and limitations](docs/Project/Charter.md#scope) · [Release review](docs/Planning/OwnerReview.md#release-review)
+Supported cartridge hardware includes NROM and the MMC1 and MMC3 development configurations. The scope excludes 10NES authentication, the expansion port, and analog electrical behavior. [MMC1 development qualification](docs/Validation/Mmc1Expansion.md) · [MMC3 development qualification](docs/Validation/Mmc3Expansion.md) Exact coincident CPU-port and OAM evaluation or fetch strobes remain unqualified. Immediate OAM row-copy behavior under D34 and the exact pre-render sprite transition under D43 remain uncertain. Component-level VAL-012 acceptance, full reference conformance, and formal release approval remain open. [Scope and limitations](docs/Project/Charter.md#scope) · [Release review](docs/Planning/OwnerReview.md#release-review)
 
 ## Document conventions
 

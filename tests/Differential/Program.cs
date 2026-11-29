@@ -26,6 +26,9 @@ var board = new Motherboard(CartridgeImageLoader.LoadSupported(image), ppuStartu
 using var buffer = new MemoryStream();
 using var records = new StreamWriter(buffer, leaveOpen: true);
 SettledBehavior previous = SettledBehavior.Read(board);
+MapperPins previousMapperPins = ReadMapperPins();
+if (board.Mmc3 is not null)
+    Record(0, "MMC3", previousMapperPins);
 Record(0, "Power", previous);
 int edge = 0;
 while (edge < end)
@@ -76,6 +79,13 @@ while (edge < end)
         Record(edge, "CPU", current.Cpu);
     if (current.Ppu != previous.Ppu)
         Record(edge, "PPU", current.Ppu);
+    if (board.Mmc3 is not null)
+    {
+        MapperPins pins = ReadMapperPins();
+        if (pins != previousMapperPins)
+            Record(edge, "MMC3", pins);
+        previousMapperPins = pins;
+    }
     if (current.Audio != previous.Audio)
         Record(edge, "APU", current.Audio);
     if (current.Pixel is DigitalPixel pixel)
@@ -84,6 +94,15 @@ while (edge < end)
 
     if (edge % checkpointInterval == 0 || edge == end)
         Checkpoint(edge);
+}
+
+MapperPins ReadMapperPins()
+{
+#if TURBO_SCHEDULER
+    return new((board.Ppu.UpperMemoryAddress & 0x1000) != 0, board.CartridgeIrqN);
+#else
+    return new((board.PpuUpperAddress.Value & 0x1000) != 0, board.CartridgeIrqN.Value);
+#endif
 }
 
 void Record<T>(int edge, string domain, T value)
@@ -104,6 +123,8 @@ void Checkpoint(int edge)
     Memory("WRAM", 2_048, board.Wram.ReadPhysicalByte);
     Memory("CIRAM", 2_048, board.Ciram.ReadPhysicalByte);
     Memory("OAM", 256, board.Ppu.ReadPhysicalOam);
+    if (board.Mmc3 is { } mmc3 && image[10] != 0)
+        Memory("PRG-RAM", 8192, mmc3.ReadPrgRamByte);
     Memory("Palette", 32, board.Ppu.ReadPhysicalPalette);
     if (detailStart < 0)
     {
@@ -162,6 +183,8 @@ static byte[] MakeRenderingReadFixture()
     program.CopyTo(image, loop);
     return image;
 }
+
+internal readonly record struct MapperPins(bool A12, bool IrqN);
 
 internal readonly record struct BusValue(byte Value, byte Driven, byte Known, byte Conflict)
 {
