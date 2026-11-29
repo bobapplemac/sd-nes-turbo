@@ -1825,6 +1825,37 @@ video frame in transport. Neither publish variant was adopted.
 The ordinary Windows publish passed the keyboard press and release
 smoke test. All 383 fixture-enabled Release tests passed.
 
+### Preparing the first desktop frame
+
+Preparing the reusable bitmap at power-on moved its allocation
+ahead of the first frame submission. In three interleaved
+opening-window pairs of about 48 million transitions, median
+throughput fell from 30.63 to 19.43 million transitions/s.
+The trial ranges overlapped, and all six runs had zero video
+transport drops. In a separate 30-second pair, throughput fell
+from 42.17 to 42.03 million/s and SDL shortfalls rose from 76 to 84.
+The bitmap is still allocated on its first use.
+
+### Desktop palette conversion
+
+A second trial moved palette conversion into a row-level method
+that read the lookup table directly. A focused test matched the
+existing conversion for all 512 palette-code and emphasis
+combinations and verified that row padding was untouched.
+Temporary timing covered the bitmap lock, pixel conversion, and
+visual invalidation within frame submission.
+
+Across three opening-window local NROM pairs, median bitmap
+update time rose from 7.74 to 35.25 ms for roughly 69 submitted
+frames. In two 30-second pairs, the ordinary renderer spent
+157.68–172.68 ms on about 1,804 updates, or roughly 0.1 ms per
+frame. The candidate spent 179.71–185.39 ms. The candidate had
+mixed throughput and audio results. The original conversion
+was retained and the temporary timers were removed.
+
+The restored desktop build passed the keyboard press and release
+smoke test and all 383 fixture-enabled Release tests.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
