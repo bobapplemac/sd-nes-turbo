@@ -1856,6 +1856,37 @@ was retained and the temporary timers were removed.
 The restored desktop build passed the keyboard press and release
 smoke test and all 383 fixture-enabled Release tests.
 
+### PPU CPU-port timing from the motherboard clock
+
+This trial passed the motherboard timestamp to PPU CPU-port operations
+that read or refresh the I/O latch. It removed a timestamp copy on
+transitions with no CPU-port work. Register selection, the early
+PPUCTRL write, and held status reads used the timestamp of the edge
+that triggered each operation. The diagnostic fixture read the latch
+at the board's observed edge.
+
+All 383 fixture-enabled Release tests passed. The render and transfer
+workloads matched canonical SD-NES at all 392 checkpoints across four
+startup alignments. Deterministic video and WAV hashes matched at all
+four alignments. Native AccuracyCoin matched the canonical 147/147
+result page with zero skips. The Windows controller smoke test
+confirmed a Right press and release at the emulated port.
+
+In three interleaved bare-board pairs, median throughput moved
+from 76.86 to 76.33 million transitions/s, with overlapping
+ranges. Across three opening-window local NROM pairs, median
+throughput moved from 29.57 to 27.23 million transitions/s and
+SDL's median estimated missing input rose from 22,861 to
+28,173 samples. The ranges overlapped for both opening-window
+metrics, and all six runs had zero video transport drops.
+
+In two 30-second local NROM pairs run in opposite orders, throughput
+moved from 42.05 to 41.42 and from 42.31 to 42.24 million transitions/s.
+Estimated missing SDL input rose from 29,766 to 49,705 and from
+19,615 to 23,029 samples. All four runs had zero video transport
+drops. The second candidate run omitted two frames before submission.
+The PPU's existing timestamp handling was restored after the trial.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
