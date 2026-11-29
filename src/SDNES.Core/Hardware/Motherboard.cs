@@ -53,7 +53,7 @@ internal sealed class Motherboard
         bool resetReleaseStartsOnGet = true)
     {
         Cpu = new Rp2A03G(Reset, CpuData, resetReleaseStartsOnGet);
-        Ppu = new Rp2C02G(Reset, CpuData, ppuStartupOffset);
+        Ppu = new Rp2C02G(Reset, ppuStartupOffset);
         cpuMemoryDataDriver = CpuData.ConnectDriver();
 
         ppuAddressDataDriver = PpuAddressData.ConnectDriver();
@@ -90,7 +90,7 @@ internal sealed class Motherboard
         if (Cpu.SamplesNmiAtPhase(cpuPhase))
             Cpu.SampleNmi(testNmiLevel ?? NmiN);
         Cpu.AdvanceClock(transitions, wramDrivingOamRead);
-        Ppu.AdvanceClock(transitions, PpuAddressData);
+        Ppu.AdvanceClock(transitions, CpuData, PpuAddressData);
         if (Cpu.ExternalTransferCompleted)
             CpuData.RetainCompletedTransfer(retainControllerBits ? controllerDataDriver.DrivenValue : (byte)0,
                 retainControllerBits ? controllerDataDriver.KnownMask : (byte)0);
@@ -163,7 +163,8 @@ internal sealed class Motherboard
             Wram.HoldWriteWindow(wramAddress);
         else
             Wram.CloseWriteWindow(CpuData);
-        var (registerRead, restartedRenderingRead) = Ppu.SettleCpuPort(PpuRegistersSelected, address, read, MasterTransition);
+        var (registerRead, restartedRenderingRead) = Ppu.SettleCpuPort(
+            PpuRegistersSelected, address, read, MasterTransition, CpuData);
         if (WramSelected && read)
             cpuMemoryDataDriver.Drive(Wram.ReadPhysicalByte(wramAddress));
         else if (ProgramRomSelected && Cartridge is NromBoard cartridge)
@@ -175,7 +176,7 @@ internal sealed class Motherboard
         SettleControllerPorts(Cpu.ControllerReadPort, controllerLoad);
 
         ResolveCpuDataPins(read);
-        Ppu.LatchSelectedControlWrite();
+        Ppu.LatchSelectedControlWrite(CpuData);
         return restartedRenderingRead;
     }
 

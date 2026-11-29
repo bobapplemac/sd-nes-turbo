@@ -8,7 +8,6 @@ internal sealed partial class Rp2C02G
     private const int PreRenderLine = 261;
 
     private readonly ConsoleReset reset;
-    private readonly DataBus8 cpuData;
     private readonly int startupPhaseOffset;
 
     private int dotPhase;
@@ -33,23 +32,19 @@ internal sealed partial class Rp2C02G
     public int TransitionsToNextDot => !reset.Released ? int.MaxValue :
         transitionsUntilInitialDot > 0 ? transitionsUntilInitialDot : MasterTransitionsPerDot - dotPhase;
 
-    public Rp2C02G(
-        ConsoleReset reset,
-        DataBus8 cpuData,
-        int startupPhaseOffset)
+    public Rp2C02G(ConsoleReset reset, int startupPhaseOffset)
     {
         if (startupPhaseOffset is not (0 or 2 or 4 or 6))
             throw new ArgumentOutOfRangeException(nameof(startupPhaseOffset));
 
         this.reset = reset;
-        this.cpuData = cpuData;
         this.startupPhaseOffset = startupPhaseOffset;
         ResetSpritePipeline();
     }
 
     private byte? horizontalCopyCpuD0;
 
-    public void AdvanceClock(int transitions, DataBus8 settledMemoryData)
+    public void AdvanceClock(int transitions, DataBus8 previousCpuData, DataBus8 previousMemoryData)
     {
         PixelAtThisEdge = null;
         DotBoundary = false;
@@ -76,10 +71,10 @@ internal sealed partial class Rp2C02G
         // Sample the previous settled CPU data when the raster copy and the write drive share an edge.
         horizontalCopyCpuD0 = Scanline is >= 0 and < 240 && Dot == 256
             && cpuAccessSelected && !cpuAccessRead && selectedRegister == 0
-            && cpuData.DrivenMask == 0 && (cpuData.KnownMask & 1) != 0
-            ? (byte)(cpuData.Value & 1)
+            && previousCpuData.DrivenMask == 0 && (previousCpuData.KnownMask & 1) != 0
+            ? (byte)(previousCpuData.Value & 1)
             : null;
-        SamplePreviousMemoryDataPhase(settledMemoryData);
+        SamplePreviousMemoryDataPhase(previousMemoryData);
     }
 
     public void AdvanceDot()

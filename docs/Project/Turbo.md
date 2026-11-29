@@ -2912,6 +2912,62 @@ warmed bare-board and offset-4 complete-machine improvement. At the
 default desktop alignment the worker used 1.48 and 0.47 more CPU seconds
 over roughly 60 seconds. Both pairs met the sustained delivery checks.
 
+### Explicit CPU data sampling in the PPU
+
+The motherboard now passes the CPU bus only to the PPU operations
+that can sample it. The raster clock and CPU-port closure see the
+previous settled sample. The selected `$2000` write sees the sample
+after CPU data resolution, so partial drive or unknown bits still
+cannot latch control. The PPU stores neither CPU nor AD bus references.
+The motherboard continues to own resolution and fault metadata for
+both buses.
+
+All 389 fixture-enabled Release tests passed, including the partial
+drive, reset, and horizontal-copy `$2000` timing cases. All 588
+render, transfer, and rendering-time `$2007` checkpoints matched the
+canonical core. Digital video and WAV hashes matched at four startup
+alignments, and native AccuracyCoin matched 147/147 with zero skips.
+
+#### Warmed headless execution
+
+Two pairs per workload ran in opposite order at the default alignment.
+The harness binary was identical across builds. Each process warmed up
+for 768 million transitions and measured 384 million. Bare-board median
+throughput moved from 90.13 to 87.92 million transitions/s and median
+calling-thread CPU time from 4.27 to 4.38 seconds. The bare-board
+ranges overlapped. Complete-machine median throughput stayed at
+77.56 and 77.55 million/s, with calling-thread CPU time of 4.95 and
+4.98 seconds. Allocation and collection counts matched.
+
+#### Cold desktop startup
+
+The Windows local NROM pair used the default alignment and the same
+immediate tiering configuration. Opening throughput was 40.87 and
+40.91 million transitions/s. Readiness was 1,120 and 1,138 ms after
+managed entry. The first frame was observed 352 and 346 ms after
+readiness. Worst opening poll deficit was 219 and 215 ms. Both
+runs reported zero SDL stream input shortfalls and video transport
+drops.
+
+#### Sustained desktop delivery
+
+The pair held native speed after 12 simulated seconds of warmup. Both
+runs reported zero SDL stream input shortfalls, PCM skips, audio queue
+overruns, and video transport drops. The control recorded one frame
+omission and the candidate recorded zero.
+
+| Build | Wall seconds | Worker CPU seconds | Process CPU seconds | Generated / submitted frames | Sampled queued PCM range | Worst poll deficit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 60.002 | 43.70 | 48.83 | 3,606 / 3,605 | 1,327–2,809 | 2.58 ms |
+| Candidate | 60.006 | 43.91 | 49.08 | 3,606 / 3,606 | 1,464–2,833 | 2.20 ms |
+
+The candidate delivered all 80 warmed input changes. Key to updated
+draw-list timing was 9.01 ms at the median and 16.26 ms at the 95th
+percentile. The change was retained for explicit sampling order and
+removal of the PPU's last stored bus reference. The bare-board median
+CPU cost increased. The warmed complete-machine and native desktop
+comparisons were close.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -2919,13 +2975,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | PPU AD ownership |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Explicit PPU CPU samples |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,381** |
+| **Core total** | **5,983** | **5,417** | **5,377** |
 | CPU | 1,650 | 1,659 | 1,649 |
-| PPU | 1,366 | 1,362 | 1,326 |
+| PPU | 1,366 | 1,362 | 1,321 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 557 |
+| Board and bus code | 642 | 603 | 558 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |

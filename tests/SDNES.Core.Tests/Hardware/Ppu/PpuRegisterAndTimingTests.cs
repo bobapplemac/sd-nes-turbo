@@ -113,7 +113,7 @@ public sealed partial class PpuRegisterAndTimingTests
         for (int transition = 0; transition < 7; transition++)
             fixture.StepPpuEdge();
         fixture.Board.AdvanceMasterTime(1);
-        fixture.Ppu.AdvanceClock(1, fixture.Board.PpuAddressData);
+        fixture.Ppu.AdvanceClock(1, fixture.Board.CpuData, fixture.Board.PpuAddressData);
 
         Assert.AreEqual((byte)0, (byte)(fixture.ReadRegister(2) & 0x80));
         fixture.Ppu.AdvanceDot();
@@ -377,7 +377,7 @@ public sealed partial class PpuRegisterAndTimingTests
         public void StepPpuEdge()
         {
             Board.AdvanceMasterTime(1);
-            Ppu.AdvanceClock(1, Board.PpuAddressData);
+            Ppu.AdvanceClock(1, Board.CpuData, Board.PpuAddressData);
             Ppu.AdvanceDot();
             Board.PublishPpuMemoryPhase();
         }
@@ -391,23 +391,23 @@ public sealed partial class PpuRegisterAndTimingTests
             Board.CpuData.Resolve();
 
             SelectRegister(0, read: false);
-            Ppu.LatchSelectedControlWrite();
+            Ppu.LatchSelectedControlWrite(Board.CpuData);
             Assert.AreEqual((byte)0, Ppu.Control);
 
             cpuDataDriver.Drive(0x80, 0x80);
             Board.CpuData.Resolve();
-            Ppu.LatchSelectedControlWrite();
+            Ppu.LatchSelectedControlWrite(Board.CpuData);
             Assert.AreEqual((byte)0, Ppu.Control);
 
             cpuDataDriver.Drive(0x81);
             Board.CpuData.Resolve();
-            Ppu.LatchSelectedControlWrite();
+            Ppu.LatchSelectedControlWrite(Board.CpuData);
             Assert.AreEqual((byte)0x81, Ppu.Control);
             Assert.AreEqual((ushort)0x0400, Ppu.TemporaryVramAddress);
 
             cpuDataDriver.Drive(0x02);
             Board.CpuData.Resolve();
-            Ppu.LatchSelectedControlWrite();
+            Ppu.LatchSelectedControlWrite(Board.CpuData);
             DeselectRegister();
             Assert.AreEqual((byte)0x81, Ppu.Control);
 
@@ -425,7 +425,7 @@ public sealed partial class PpuRegisterAndTimingTests
 
             cpuDataDriver.Drive(0x80);
             Board.CpuData.Resolve();
-            Ppu.LatchSelectedControlWrite();
+            Ppu.LatchSelectedControlWrite(Board.CpuData);
             Assert.AreEqual((byte)0, Ppu.Control);
 
             DeselectRegister();
@@ -448,7 +448,7 @@ public sealed partial class PpuRegisterAndTimingTests
             SelectRegister(register, read: false);
             cpuDataDriver.Drive(data);
             Board.CpuData.Resolve();
-            Ppu.LatchSelectedControlWrite();
+            Ppu.LatchSelectedControlWrite(Board.CpuData);
             DeselectRegister();
             cpuDataDriver.Release();
             Board.CpuData.Resolve();
@@ -480,7 +480,7 @@ public sealed partial class PpuRegisterAndTimingTests
         private void SelectRegister(byte register, bool read, ulong? sampleTransition = null)
         {
             if (Ppu.SettleCpuPort(selected: true, (ushort)(0x2000 | register), read,
-                sampleTransition ?? Board.MasterTransition).ReadData is byte data)
+                sampleTransition ?? Board.MasterTransition, Board.CpuData).ReadData is byte data)
                 ppuReadDriver.Drive(data);
             else
                 ppuReadDriver.Release();
@@ -489,7 +489,7 @@ public sealed partial class PpuRegisterAndTimingTests
         private void DeselectRegister(ulong? sampleTransition = null)
         {
             Ppu.SettleCpuPort(selected: false, address: 0, read: false,
-                sampleTransition ?? Board.MasterTransition);
+                sampleTransition ?? Board.MasterTransition, Board.CpuData);
             ppuReadDriver.Release();
         }
     }

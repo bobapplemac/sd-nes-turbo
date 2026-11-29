@@ -45,7 +45,7 @@ internal sealed partial class Rp2C02G
     public void AdvanceCpuPortTime(ulong masterTransition) => currentMasterTransition = masterTransition;
 
     public (byte? ReadData, bool RestartedRenderingRead) SettleCpuPort(
-        bool selected, ushort address, bool read, ulong masterTransition)
+        bool selected, ushort address, bool read, ulong masterTransition, DataBus8 previousCpuData)
     {
         AdvanceCpuPortTime(masterTransition);
         bool resetReleased = reset.Released;
@@ -64,10 +64,10 @@ internal sealed partial class Rp2C02G
         if (cpuAccessSelected && !selected && !cpuAccessRead && resetReleased)
         {
             // The closing access consumes the previous settled data.
-            if (cpuData.KnownMask != byte.MaxValue)
-                throw new UndefinedHardwareSampleException("PPU CPU-port write", 0x2000 | selectedRegister, cpuData.ReadFaultSample());
+            if (previousCpuData.KnownMask != byte.MaxValue)
+                throw new UndefinedHardwareSampleException("PPU CPU-port write", 0x2000 | selectedRegister, previousCpuData.ReadFaultSample());
             if (selectedRegister != 0)
-                LatchCpuRegisterWrite(selectedRegister, cpuData.Value);
+                LatchCpuRegisterWrite(selectedRegister, previousCpuData.Value);
         }
 
         if (!cpuAccessSelected && selected)
@@ -83,13 +83,13 @@ internal sealed partial class Rp2C02G
         return (selected && cpuAccessRead ? cpuReadData : null, restartedRenderingRead);
     }
 
-    public void LatchSelectedControlWrite()
+    public void LatchSelectedControlWrite(DataBus8 settledCpuData)
     {
         if (reset.Released && cpuAccessSelected && !cpuAccessRead && selectedRegister == 0
-            && !controlWriteLatched && cpuData.DrivenMask == byte.MaxValue && cpuData.KnownMask == byte.MaxValue)
+            && !controlWriteLatched && settledCpuData.DrivenMask == byte.MaxValue && settledCpuData.KnownMask == byte.MaxValue)
         {
             controlWriteLatched = true;
-            LatchCpuRegisterWrite(0, cpuData.Value);
+            LatchCpuRegisterWrite(0, settledCpuData.Value);
         }
     }
 
