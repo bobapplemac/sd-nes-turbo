@@ -25,7 +25,7 @@ internal sealed class GameWindow : Window
     private readonly TextBlock presentationLoss = new() { IsVisible = false, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock controllerStatus = new() { Text = "Player 1 · No buttons held" };
     private readonly TextBlock message = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly DispatcherTimer refresh = new() { Interval = TimeSpan.FromMilliseconds(30) };
+    private readonly DispatcherTimer refresh = new() { Interval = TimeSpan.FromMilliseconds(8) };
     private readonly HashSet<Key> heldKeys = [];
     private readonly Button load = new() { Content = "Load cartridge…" };
     private readonly Button power;
@@ -35,17 +35,17 @@ internal sealed class GameWindow : Window
     private readonly Button stepDot;
     private readonly ComboBox speed = new()
     {
-        ItemsSource = new[] { "Uncapped", "1M edges/s", "1,000 edges/s", "1 edge/s", "Custom pacing" },
-        SelectedIndex = 0
+        ItemsSource = new[] { "Uncapped", "Native NTSC", "Half speed", "Quarter speed", "Custom pacing" },
+        SelectedIndex = 1
     };
     private readonly GamePaletteControls paletteControls;
     private WriteableBitmap? bitmap;
-    private DisplayFrame? displayedFrame;
-    private ObservationReader<VideoEvent>? video;
-    private VideoFrameAssembler? frameAssembler;
+    private VideoFrame? displayedFrame;
+    private ObservationReader<VideoFrame>? video;
     private GameControllerInput? controller;
-    private ulong droppedVideoRecords;
+    private ulong droppedVideoFrames;
     private ulong omittedDisplayFrames;
+    private ulong presentedFrames;
     private bool showingPacing;
     private bool closed;
 
@@ -63,6 +63,7 @@ internal sealed class GameWindow : Window
         stepCpu = MakeButton("Step CPU", () => machine.StepCpuCycle());
         stepDot = MakeButton("Step PPU", () => machine.StepPpuDot());
         load.Click += PickCartridge;
+        machine.SetPacing(NtscTiming.NativeMasterTransitionsPerSecond);
 
         speed.SelectionChanged += (_, _) =>
         {
@@ -70,7 +71,10 @@ internal sealed class GameWindow : Window
             {
                 ApplyControl(() => machine.SetPacing(speed.SelectedIndex switch
                 {
-                    1 => 1_000_000, 2 => 1_000, 3 => 1, _ => null
+                    1 => NtscTiming.NativeMasterTransitionsPerSecond,
+                    2 => NtscTiming.NativeMasterTransitionsPerSecond / 2,
+                    3 => NtscTiming.NativeMasterTransitionsPerSecond / 4,
+                    _ => null
                 }));
             }
         };
@@ -193,8 +197,7 @@ internal sealed class GameWindow : Window
     private void PowerOn()
     {
         machine.PowerOn();
-        frameAssembler = new VideoFrameAssembler();
-        video = machine.OpenVideoReader((VideoFrameAssembler.Width * VideoFrameAssembler.Height + 1) * 3);
+        video = machine.OpenVideoFrameReader(3);
         controller = new GameControllerInput(machine, 1);
         audioControls.OpenSession();
     }
@@ -213,16 +216,17 @@ internal sealed class GameWindow : Window
     private void RefreshPresentation()
     {
         MachineControlSnapshot snapshot = machine.GetControlSnapshot();
-        if (video is not null && frameAssembler is not null)
+        if (video is not null)
         {
-            ObservationBatch<VideoEvent> batch = video.ReadAvailable();
-            droppedVideoRecords = batch.DroppedCount;
-            IReadOnlyList<DisplayFrame> frames = frameAssembler.AcceptVideoBatch(batch);
+            ObservationBatch<VideoFrame> batch = video.ReadAvailable();
+            droppedVideoFrames = batch.DroppedCount;
+            IReadOnlyList<VideoFrame> frames = batch.Records;
             if (frames.Count != 0)
             {
                 omittedDisplayFrames += (ulong)(frames.Count - 1);
                 displayedFrame = frames[^1];
                 RedrawDisplayedFrame();
+                presentedFrames++;
             }
         }
 
@@ -234,8 +238,8 @@ internal sealed class GameWindow : Window
     private void ShowPresentationLoss()
     {
         var losses = new List<string>();
-        if (droppedVideoRecords != 0)
-            losses.Add($"Video records dropped {droppedVideoRecords:N0}");
+        if (droppedVideoFrames != 0)
+            losses.Add($"Video frames dropped {droppedVideoFrames:N0}");
         if (omittedDisplayFrames != 0)
             losses.Add($"Display frames omitted {omittedDisplayFrames:N0}");
         if (audioControls.DroppedDacRecords != 0)
@@ -250,19 +254,21 @@ internal sealed class GameWindow : Window
 
     private unsafe void RedrawDisplayedFrame()
     {
-        if (displayedFrame is not DisplayFrame frame)
+        if (displayedFrame is not VideoFrame frame)
             return;
 
-        IReadOnlyList<uint> colors = frame.MapColors(paletteControls.SelectedPalette);
-        bitmap ??= new WriteableBitmap(new PixelSize(VideoFrameAssembler.Width, VideoFrameAssembler.Height),
+        ReadOnlySpan<VideoPixel> pixels = frame.Pixels;
+        NesRgbPalette palette = paletteControls.SelectedPalette;
+        bitmap ??= new WriteableBitmap(new PixelSize(VideoFrame.Width, VideoFrame.Height),
             new Vector(96, 96), PixelFormats.Bgra8888, AlphaFormat.Opaque);
         using (ILockedFramebuffer framebuffer = bitmap.Lock())
         {
-            for (int y = 0; y < VideoFrameAssembler.Height; y++)
+            for (int y = 0; y < VideoFrame.Height; y++)
             {
-                var row = new Span<uint>((byte*)framebuffer.Address + y * framebuffer.RowBytes, VideoFrameAssembler.Width);
+                var row = new Span<uint>((byte*)framebuffer.Address + y * framebuffer.RowBytes, VideoFrame.Width);
+                ReadOnlySpan<VideoPixel> source = pixels.Slice(y * VideoFrame.Width, VideoFrame.Width);
                 for (int x = 0; x < row.Length; x++)
-                    row[x] = colors[y * VideoFrameAssembler.Width + x];
+                    row[x] = palette.ToOpaqueArgb(source[x].PaletteCode, source[x].Emphasis);
             }
         }
         display.Source = bitmap;
@@ -284,7 +290,11 @@ internal sealed class GameWindow : Window
         showingPacing = true;
         speed.SelectedIndex = snapshot.TargetMasterEdgesPerSecond switch
         {
-            null => 0, 1_000_000 => 1, 1_000 => 2, 1 => 3, _ => 4
+            null => 0,
+            NtscTiming.NativeMasterTransitionsPerSecond => 1,
+            NtscTiming.NativeMasterTransitionsPerSecond / 2 => 2,
+            NtscTiming.NativeMasterTransitionsPerSecond / 4 => 3,
+            _ => 4
         };
         showingPacing = false;
         machineStatus.Text = state.Fault is MachineFault fault
@@ -345,10 +355,9 @@ internal sealed class GameWindow : Window
         controller = null;
         video?.Dispose();
         video = null;
-        frameAssembler = null;
         displayedFrame = null;
         audioControls.CloseSession();
-        droppedVideoRecords = omittedDisplayFrames = 0;
+        droppedVideoFrames = omittedDisplayFrames = presentedFrames = 0;
         ShowPresentationLoss();
         display.Source = null;
         bitmap?.Dispose();

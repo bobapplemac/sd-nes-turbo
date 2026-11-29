@@ -1097,6 +1097,29 @@ public sealed class ObservationTests
     }
 
     [TestMethod]
+    public void CompleteFramePreservesEveryTimedPixelAndItsBoundaries()
+    {
+        using var machine = StartMachine([0x4C, 0x00, 0x80]);
+        using var events = machine.OpenVideoReader(VideoFrame.Width * VideoFrame.Height + 1);
+        using var frames = machine.OpenVideoFrameReader(1);
+
+        Assert.IsNull(machine.StepEdges(700_000).Fault);
+        ObservationBatch<VideoEvent> timed = events.ReadAvailable();
+        ObservationBatch<VideoFrame> complete = frames.ReadAvailable();
+        Assert.AreEqual(0UL, timed.DroppedCount);
+        Assert.AreEqual(0UL, complete.DroppedCount);
+        VideoFrame frame = complete.Records.Single();
+        VideoEvent first = timed.Records[0];
+        Assert.AreEqual(VideoEventKind.FrameStart, first.Kind);
+        Assert.AreEqual(first.SessionId, frame.SessionId);
+        Assert.AreEqual(first.Frame, frame.Number);
+        Assert.AreEqual(first.Edge, frame.FirstEdge);
+        Assert.AreEqual(timed.Records[^1].Edge, frame.LastEdge);
+        CollectionAssert.AreEqual(timed.Records.Skip(1)
+            .Select(pixel => new VideoPixel(pixel.PaletteCode, pixel.Emphasis)).ToArray(), frame.Pixels.ToArray());
+    }
+
+    [TestMethod]
     public void DigitalAudioAndVideoUseIndependentBoundedStreamsOfSettledEdges()
     {
         using var machine = StartMachine([0xA9, 0x37, 0x8D, 0x11, 0x40, 0x4C, 5, 0x80]);

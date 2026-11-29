@@ -20,6 +20,7 @@ internal sealed class DesktopBenchmark : Application
     private Window window = null!;
     private NesMachine machine = null!;
     private MachinePerformanceSnapshot start;
+    private (ulong Presented, ulong Dropped, ulong Omitted) startFrames;
     private Trial? trial;
 
     [STAThread]
@@ -85,15 +86,20 @@ internal sealed class DesktopBenchmark : Application
             {
                 trial = new Trial();
                 start = machine.GetPerformanceSnapshot();
+                startFrames = ReadFrames();
             }
             if (trial is null || observation.MasterTransitions < start.MasterTransitions + (ulong)measuredEdges)
                 return;
 
             poll.Stop();
             machine.Pause();
+            Call(window, "RefreshPresentation");
             var end = machine.GetPerformanceSnapshot();
+            var endFrames = ReadFrames();
             trial.Report(scenario, end.MasterTransitions - start.MasterTransitions,
-                $"frames={end.GeneratedFrames - start.GeneratedFrames}");
+                $"frames={end.GeneratedFrames - start.GeneratedFrames};presented={endFrames.Presented - startFrames.Presented}"
+                + $";videoDrops={endFrames.Dropped - startFrames.Dropped};omitted={endFrames.Omitted - startFrames.Omitted}"
+                + $";cpuCycles={end.CpuCycles - start.CpuCycles};ppuDots={end.PpuDots - start.PpuDots}");
             Console.Error.WriteLine(Read<TextBlock>(audio, "status").Text);
             Console.Error.WriteLine(Read<TextBlock>(window, "presentationLoss").Text);
             window.Close();
@@ -102,6 +108,10 @@ internal sealed class DesktopBenchmark : Application
         machine.Start();
         poll.Start();
     }
+
+    private (ulong Presented, ulong Dropped, ulong Omitted) ReadFrames() =>
+        (Read<ulong>(window, "presentedFrames"), Read<ulong>(window, "droppedVideoFrames"),
+            Read<ulong>(window, "omittedDisplayFrames"));
 
     private static T Read<T>(object target, string field) => (T)target.GetType().GetField(field, Private)!.GetValue(target)!;
     private static void Call(object target, string method, params object[] args) =>

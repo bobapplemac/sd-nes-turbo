@@ -246,3 +246,29 @@ runner throughput rose from 39.73 to 43.50 million transitions/s and the
 desktop median rose from 30.97 to 32.60 million/s. Desktop results overlapped
 and the individual-pixel channel still lost output under load. The headless
 runner used less than 0.01 managed bytes per transition with zero collections.
+
+### Complete-frame desktop delivery
+
+The desktop receives complete immutable frames of palette and emphasis
+values. The core still emits individually timestamped pixels for validation
+and headless readers when requested. The new frame test compares all 61,440
+pixels and both time boundaries against that stream. All 378 applicable
+Release cases passed with zero skips. The game defaults to native NTSC pacing
+and also offers half speed, quarter speed and uncapped execution.
+
+Over three paired 96-million-transition draws, live desktop allocation fell
+from 4.89 to 0.22 bytes per transition and collections from 21–23 to five
+per generation. Live throughput medians were 39.08 and 36.04 million
+transitions/s with overlapping samples. WAV throughput medians were 35.79
+and 32.95 million/s. Complete-frame buffering had zero transport drops in
+all candidate trials. Display omissions fell from 63–67 to 13–19 in live
+trials and from 67–69 to 11–15 with WAV.
+
+One native-target run advanced 30.01 simulated seconds in 29.62 wall
+seconds and generated 1,804 frames. The window handed 1,647 to its renderer
+and skipped 157 while catching up. Video transport dropped zero frames.
+The Windows device accepted 1,442,667 PCM samples including warmup and
+reported one queue overrun. The simulation worker used 26.50 CPU seconds.
+A separate short paced WAV run advanced at 42.13 million transitions/s,
+recorded 435,128 bytes, and omitted 30 of 269 rendered frames from the
+display. Audio and display completeness remain in the performance criteria.

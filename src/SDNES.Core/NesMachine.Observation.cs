@@ -3,6 +3,7 @@ using SDNES.Cartridges;
 using SDNES.Hardware;
 using SDNES.Hardware.Apu;
 using SDNES.Hardware.Cpu;
+using SDNES.Hardware.Ppu;
 using SDNES.Observation;
 
 namespace SDNES;
@@ -13,12 +14,16 @@ public sealed partial class NesMachine
     private readonly ulong?[] signalAcquiredAtEdge = new ulong?[SignalCatalog.Descriptions.Count];
     private readonly List<TraceCapture> traces = [];
     private readonly List<ObservationReader<VideoEvent>> videoReaders = [];
+    private readonly List<ObservationReader<VideoFrame>> videoFrameReaders = [];
     private readonly List<ObservationReader<AudioEvent>> audioReaders = [];
     private ReferenceConfiguration? referenceConfiguration;
     private ulong frameNumber;
     private ulong elapsedPpuDots;
     private ulong generatedVideoFrames;
     private AudioLevels settledAudioLevels;
+    private VideoPixel[]? videoFramePixels;
+    private int nextFramePixel;
+    private ulong videoFrameFirstEdge;
 
     public IReadOnlyList<SignalDescription> GetSignalDescriptions() => AdmitControl(() => SignalCatalog.Descriptions);
 
@@ -158,6 +163,15 @@ public sealed partial class NesMachine
         return reader;
     });
 
+    public ObservationReader<VideoFrame> OpenVideoFrameReader(int capacity) => AdmitControl(() =>
+    {
+        RequireOperationalBoard();
+        var reader = new ObservationReader<VideoFrame>(capacity);
+        videoFrameReaders.RemoveAll(reader => reader.Closed);
+        videoFrameReaders.Add(reader);
+        return reader;
+    });
+
     // A recording needs the settled stop edge even when the DAC levels were held.
     public void CloseAudioReader(ObservationReader<AudioEvent> reader) => AdmitControl(() =>
     {
@@ -196,9 +210,13 @@ public sealed partial class NesMachine
         }
         foreach (ObservationReader<AudioEvent> reader in audioReaders)
             reader.CloseAtEdge(settledClock.Edge);
+        foreach (ObservationReader<VideoFrame> reader in videoFrameReaders)
+            reader.CloseAtEdge(settledClock.Edge);
         traces.Clear();
         videoReaders.Clear();
         audioReaders.Clear();
+        videoFrameReaders.Clear();
+        videoFramePixels = null;
     }
 
     private void PublishSettledEdge(Motherboard board)
@@ -216,16 +234,24 @@ public sealed partial class NesMachine
             if (board.Ppu.Scanline == 0 && board.Ppu.Dot == 0)
             {
                 frameNumber++;
-                PublishVideo(new VideoEvent(sessionId, settledClock.Edge, frameNumber, VideoEventKind.FrameStart,
-                    0, 0, 0, 0, 0, 0));
+                if (videoReaders.Count != 0)
+                    PublishVideo(new VideoEvent(sessionId, settledClock.Edge, frameNumber, VideoEventKind.FrameStart,
+                        0, 0, 0, 0, 0, 0));
+                videoFrameReaders.RemoveAll(reader => reader.Closed);
+                videoFramePixels = videoFrameReaders.Count == 0 ? null : new VideoPixel[VideoFrame.Width * VideoFrame.Height];
+                nextFramePixel = 0;
+                videoFrameFirstEdge = settledClock.Edge;
             }
         }
         if (board.Ppu.PixelAtThisEdge is { } pixel)
         {
             if (pixel is { X: 255, Y: 239 })
                 generatedVideoFrames++;
-            PublishVideo(new VideoEvent(sessionId, settledClock.Edge, frameNumber, VideoEventKind.Pixel,
-                board.Ppu.Scanline, board.Ppu.Dot, pixel.X, pixel.Y, pixel.Color, pixel.Emphasis));
+            if (videoReaders.Count != 0)
+                PublishVideo(new VideoEvent(sessionId, settledClock.Edge, frameNumber, VideoEventKind.Pixel,
+                    board.Ppu.Scanline, board.Ppu.Dot, pixel.X, pixel.Y, pixel.Color, pixel.Emphasis));
+            if (videoFramePixels is not null)
+                StoreFramePixel(pixel);
         }
 
         // Register writes, DMC fetches, channel clocks and reset change the DACs at CPU closure.
@@ -255,6 +281,25 @@ public sealed partial class NesMachine
         videoReaders.RemoveAll(reader => reader.Closed);
         foreach (ObservationReader<VideoEvent> reader in videoReaders)
             reader.Publish(video);
+    }
+
+    private void StoreFramePixel(DigitalPixel pixel)
+    {
+        VideoPixel[] pixels = videoFramePixels!;
+        if (pixel.Y * VideoFrame.Width + pixel.X != nextFramePixel)
+        {
+            videoFramePixels = null;
+            return;
+        }
+
+        pixels[nextFramePixel++] = new VideoPixel(pixel.Color, pixel.Emphasis);
+        if (nextFramePixel == pixels.Length)
+        {
+            videoFramePixels = null;
+            var frame = new VideoFrame(sessionId, frameNumber, videoFrameFirstEdge, settledClock.Edge, pixels);
+            foreach (ObservationReader<VideoFrame> reader in videoFrameReaders)
+                reader.Publish(frame);
+        }
     }
 
     private Motherboard RequireOperationalBoard()
