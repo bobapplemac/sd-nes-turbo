@@ -94,12 +94,15 @@ internal sealed partial class Rp2A03G(
         return true;
     }
 
-    public void DriveCpuBusPinsForCurrentPhase()
+    public bool DriveCpuBusPinsForCurrentPhase()
     {
         // Address, R/W and OUT0–2 latch at cycle closure. M2 and write data
         // have separate strobes. The pins hold their levels between these phases.
-        if (CpuCycleBoundary || CpuCyclePhase is M2RisePhase or WriteDriveStartPhase)
-            DriveCpuBusPins();
+        if (!CpuCycleBoundary && CpuCyclePhase is not (M2RisePhase or WriteDriveStartPhase))
+            return false;
+
+        DriveCpuBusPins();
+        return true;
     }
 
     public void DriveCpuBusPins()

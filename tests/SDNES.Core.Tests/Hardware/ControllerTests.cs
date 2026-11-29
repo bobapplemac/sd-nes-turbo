@@ -106,6 +106,14 @@ public sealed class ControllerTests
         }
         Assert.IsTrue(board.Out0.Value && board.Out1.Value && board.Out2.Value);
         Assert.IsFalse(board.Cpu.DmaGetCycle);
+
+        board.Controller1!.PressedButtons = ControllerButtons.A;
+        board.Controller2!.PressedButtons = ControllerButtons.Right;
+        board.StepClockEdge();
+        // The parallel load remains live before the next CPU strobe.
+        Assert.AreEqual(1, board.Cpu.CpuCyclePhase);
+        Assert.AreEqual((byte)0xFE, board.Controller1.ShiftRegister);
+        Assert.AreEqual((byte)0x7F, board.Controller2.ShiftRegister);
     }
 
     private static void SeedCpuBus(DataBus8 bus)

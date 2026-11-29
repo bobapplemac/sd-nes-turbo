@@ -151,7 +151,8 @@ NROM or CIRAM driver holds the settled value.
 
 All 376 applicable Release cases, including the four held-address-phase
 fault cases, passed. The eight independent differential runs and the
-inherited video, WAV, trace and snapshot transcript matched.
+inherited video, WAV, trace and snapshot transcript matched. The native menu
+reported 147/147 with zero skips and the reference result-page digest.
 
 | Workload | Before | After | Change |
 | --- | ---: | ---: | ---: |
@@ -166,3 +167,29 @@ and submitted PCM or completed WAV output. Presentation omitted up to five
 of those display frames with live audio and two with WAV. To reproduce a
 pair, build each revision as in the baseline and pass both `-BuildPath` and
 `-ReferenceBuildPath` to `docs/Performance/Run-Benchmarks.ps1`.
+
+### CPU memory settling
+
+CPU memory selection, port sampling and bus resolution now follow the
+existing CPU strobes at phases 0, 9 and 12. A held OUT0 still lets the
+controller parallel inputs reload on the exact transition when their
+buttons change. Between strobes, PPU I/O latch retention still uses the
+absolute transition count. Live PPU status updates and reset retain their
+existing order and their immediate bus settlement.
+
+The controller test now checks input changes for both ports on phase 1
+during the held parallel load. All 376 applicable Release cases passed with
+zero skips. The eight normalized differential runs and the four-alignment
+inherited replay matched the reference.
+
+| Workload | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Bare board | 21.33M | 33.66M | +57.8% |
+| Headless | 18.41M | 25.09M | +36.3% |
+| Desktop live | 15.72M | 19.36M | +23.1% |
+
+The table reports median transitions/s over three interleaved 48-million
+transition trials. Desktop produced 67–68 measured frames and submitted
+PCM. Its presentation layer omitted 13–16 of those frames as execution
+got faster. This is about 45% of native throughput and still below the
+real-time gameplay target.

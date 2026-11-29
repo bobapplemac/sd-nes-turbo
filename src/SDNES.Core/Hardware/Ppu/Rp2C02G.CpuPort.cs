@@ -42,9 +42,11 @@ internal sealed partial class Rp2C02G
     public byte VramReadBuffer => vramReadBuffer;
     public byte CpuIoLatchValue => ReadCpuIoLatch();
 
+    public void AdvanceCpuPortTime(ulong masterTransition) => currentMasterTransition = masterTransition;
+
     public void SampleCpuPortPins(ulong masterTransition)
     {
-        currentMasterTransition = masterTransition;
+        AdvanceCpuPortTime(masterTransition);
         bool selected = resetN.Value && !cpuChipSelectN.Value;
         if (cpuAccessSelected && !selected && cpuAccessRead && startRenderingReadOnClose)
         {

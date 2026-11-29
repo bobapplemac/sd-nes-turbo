@@ -99,9 +99,12 @@ internal sealed class Motherboard
         if (Cpu.ExternalTransferCompleted)
             CpuData.RetainCompletedTransfer(selectedController?.DrivenValue ?? 0, selectedController?.KnownMask ?? 0);
 
-        Cpu.DriveCpuBusPinsForCurrentPhase();
         // /CS can start a PPU register access at the same timestamp as a raster dot.
-        SettleCpuMemoryPins();
+        // Held OUT0 can reload the controllers between CPU bus strobes.
+        if (Cpu.DriveCpuBusPinsForCurrentPhase() || Out0.Value)
+            SettleCpuMemoryPins();
+        else
+            Ppu.AdvanceCpuPortTime(Oscillator.MasterTransition);
         Ppu.AdvanceDot();
         if (Ppu.DriveLiveSpriteStatusBits())
             ResolveCpuDataPins();
