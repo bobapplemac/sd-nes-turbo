@@ -885,6 +885,36 @@ transfer traces and the video and WAV replays matched at all four
 startup alignments. Windows gamepad and audio controls and WSLg gamepad
 input passed their smoke tests.
 
+### Video observation at dot boundaries
+
+The machine counts raster dots and publishes pixels within the same
+settled PPU dot check. The PPU selects a pixel while advancing a dot and
+clears it if the same transition asserts reset. Frame start publication
+still precedes pixel publication, and DAC changes are sampled independently
+at CPU cycle closure.
+
+In three interleaved headless pairs of 192 million transitions, median
+uncapped runner throughput moved from 57.63 to 56.65 million transitions/s.
+In the pixel and audio reader workload the median moved from 49.18 to
+49.90 million/s. The ranges overlapped in both workloads.
+
+Two interleaved eight-second Windows local-game pairs measured
+40.22–40.24 million transitions/s before the change and 40.33–40.81
+million/s after it. Display omissions were 21–23 before and 20–21
+after. SDL shortfalls ranged from 64 to 68 before and 55 to 73 after.
+All four runs had zero video and DAC transport drops and zero audio
+queue overruns. The simpler publication path was retained. These
+trials leave sustained native speed and continuous audio open.
+
+All 381 fixture-enabled Release tests passed. The native AccuracyCoin
+result page matched the canonical reference. Rendering and transfer
+traces and public video and WAV digests matched at all four startup
+alignments, including the scheduled warm reset in the A/V replay.
+
+A separate scheduled-input trial removed a redundant queue lookup from
+transitions with no input due. Its uncapped runner median moved from
+56.28 to 56.34 million/s over three pairs. The trial was discarded.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and

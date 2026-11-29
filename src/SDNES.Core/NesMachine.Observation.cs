@@ -112,7 +112,7 @@ public sealed partial class NesMachine
 
     private void PublishSettledEdge(Motherboard board)
     {
-        if (board.Reset.ResetN.Value && board.Ppu.DotBoundary)
+        if (board.Ppu.DotBoundary && board.Reset.ResetN.Value)
         {
             elapsedPpuDots++;
             if (board.Ppu.Scanline == 0 && board.Ppu.Dot == 0)
@@ -126,16 +126,16 @@ public sealed partial class NesMachine
                 nextFramePixel = 0;
                 videoFrameFirstEdge = settledClock.Edge;
             }
-        }
-        if (board.Ppu.PixelAtThisEdge is { } pixel)
-        {
-            if (pixel is { X: 255, Y: 239 })
-                generatedVideoFrames++;
-            if (videoReaders.Count != 0)
-                PublishVideo(new VideoEvent(sessionId, settledClock.Edge, frameNumber, VideoEventKind.Pixel,
-                    board.Ppu.Scanline, board.Ppu.Dot, pixel.X, pixel.Y, pixel.Color, pixel.Emphasis));
-            if (videoFramePixels is not null)
-                StoreFramePixel(pixel);
+            if (board.Ppu.PixelAtThisEdge is { } pixel)
+            {
+                if (pixel is { X: 255, Y: 239 })
+                    generatedVideoFrames++;
+                if (videoReaders.Count != 0)
+                    PublishVideo(new VideoEvent(sessionId, settledClock.Edge, frameNumber, VideoEventKind.Pixel,
+                        board.Ppu.Scanline, board.Ppu.Dot, pixel.X, pixel.Y, pixel.Color, pixel.Emphasis));
+                if (videoFramePixels is not null)
+                    StoreFramePixel(pixel);
+            }
         }
 
         // Register writes, DMC fetches, channel clocks and reset change the DACs at CPU closure.
