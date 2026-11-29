@@ -49,25 +49,20 @@ public sealed class NromBoardTests
         Assert.AreEqual(largePrg ? (byte)0x3C : (byte)0xA5, board.CpuData.Value);
 
         DataBusDriver ppu = board.PpuAddressData.ConnectDriver();
-        board.PpuAle.Value = true;
         ppu.Drive(0xFF);
-        board.SettlePpuMemoryPins(0x1F00);
-        board.PpuAle.Value = false;
-        board.PpuReadN.Value = false;
+        board.SettlePpuMemoryPins(0x1F00, new(LatchAddress: true));
         ppu.Release();
-        board.SettlePpuMemoryPins(0x1F00);
+        board.SettlePpuMemoryPins(0x1F00, new(Read: true));
         Assert.AreEqual((byte)0x96, board.PpuAddressData.Value);
         Assert.AreEqual(byte.MaxValue, board.PpuAddressData.DrivenMask);
 
-        board.PpuReadN.Value = true;
-        board.SettlePpuMemoryPins(0x1F00);
+        board.SettlePpuMemoryPins(0x1F00, default);
         Assert.AreEqual((byte)0, board.PpuAddressData.DrivenMask);
 
         var addressLines = new List<bool>();
-        board.PpuReadN.Value = false;
         foreach (ushort upperAddress in new ushort[] { 0x2000, 0x2400, 0x2800, 0x2C00 })
         {
-            board.SettlePpuMemoryPins(upperAddress);
+            board.SettlePpuMemoryPins(upperAddress, new(Read: true));
             addressLines.Add((board.CiramAddress & 0x0400) != 0);
             Assert.AreEqual((byte)0, board.PpuAddressData.Value);
             Assert.AreEqual(byte.MaxValue, board.PpuAddressData.KnownMask);

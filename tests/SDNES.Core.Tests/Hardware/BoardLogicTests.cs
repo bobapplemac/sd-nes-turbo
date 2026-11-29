@@ -33,19 +33,16 @@ public sealed class BoardLogicTests
     {
         var board = new Motherboard();
         DataBusDriver ppu = board.PpuAddressData.ConnectDriver();
-        board.PpuAle.Value = true;
-
         ppu.Drive(0x3C);
-        board.SettlePpuMemoryPins();
+        board.SettlePpuMemoryPins(0, new(LatchAddress: true));
         Assert.AreEqual((byte)0x3C, board.LatchedPpuLowAddress);
 
         ppu.Drive(0x96);
-        board.SettlePpuMemoryPins();
+        board.SettlePpuMemoryPins(0, new(LatchAddress: true));
         Assert.AreEqual((byte)0x96, board.LatchedPpuLowAddress);
 
-        board.PpuAle.Value = false;
         ppu.Drive(0xC7);
-        board.SettlePpuMemoryPins();
+        board.SettlePpuMemoryPins(0, default);
         Assert.AreEqual((byte)0x96, board.LatchedPpuLowAddress);
     }
 }

@@ -33,13 +33,10 @@ public sealed class MotherboardTests
         cpuData.Drive(0x96);
         motherboard.SettleCpuMemoryPins(0x0810, read: false, accessSelected: true, controllerLoad: false);
 
-        motherboard.PpuAle.Value = true;
         ppuAddressData.Drive(0x27);
-        motherboard.SettlePpuMemoryPins(0x2000);
-        motherboard.PpuAle.Value = false;
-        motherboard.PpuWriteN.Value = false;
+        motherboard.SettlePpuMemoryPins(0x2000, new(LatchAddress: true));
         ppuAddressData.Drive(0xA5);
-        motherboard.SettlePpuMemoryPins(0x2000);
+        motherboard.SettlePpuMemoryPins(0x2000, new(Write: true));
 
         motherboard.Reset.RequestWarmReset();
         // Phase 0 naturally closes the WRAM access before reset forces the other strobes idle.
@@ -47,9 +44,8 @@ public sealed class MotherboardTests
         motherboard.SettleCpuMemoryPins(0x0810, read: false, accessSelected: false, controllerLoad: false);
         motherboard.AdvanceSharedResetAtCpuBoundary();
 
-        motherboard.PpuWriteN.Value = true;
         ppuAddressData.Release();
-        motherboard.SettlePpuMemoryPins(0x2000);
+        motherboard.SettlePpuMemoryPins(0x2000, default);
 
         Assert.IsFalse(motherboard.Reset.Released);
         Assert.IsFalse(motherboard.WramSelected);
@@ -68,19 +64,14 @@ public sealed class MotherboardTests
         var motherboard = CreateBoardWithVerticalMirroring();
         motherboard.AdvanceSharedResetAtCpuBoundary();
         DataBusDriver ppuAddressData = motherboard.PpuAddressData.ConnectDriver();
-        motherboard.PpuAle.Value = true;
         ppuAddressData.Drive(0x27);
-        motherboard.SettlePpuMemoryPins(0x2400);
+        motherboard.SettlePpuMemoryPins(0x2400, new(LatchAddress: true));
 
-        motherboard.PpuAle.Value = false;
-        motherboard.PpuWriteN.Value = false;
         ppuAddressData.Drive(0xA5);
-        motherboard.SettlePpuMemoryPins(0x2400);
+        motherboard.SettlePpuMemoryPins(0x2400, new(Write: true));
 
-        motherboard.PpuWriteN.Value = true;
-        motherboard.PpuAle.Value = true;
         ppuAddressData.Drive(0x28);
-        motherboard.SettlePpuMemoryPins(0x2400);
+        motherboard.SettlePpuMemoryPins(0x2400, new(LatchAddress: true));
 
         Assert.AreEqual((ushort)0x2428, motherboard.PpuMemoryAddress);
         Assert.AreEqual((byte)0x28, motherboard.PpuAddressData.Value);

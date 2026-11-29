@@ -31,9 +31,6 @@ internal sealed class Motherboard
     public bool NmiN => Ppu.NmiN;
 
     public DataBus8 PpuAddressData { get; } = new() { SignalId = PpuAddressDataSignalId };
-    public Signal PpuAle { get; } = new();
-    public Signal PpuReadN { get; } = new() { Value = true };
-    public Signal PpuWriteN { get; } = new() { Value = true };
     public bool CiramSelected => SelectsCiram(Ppu.UpperMemoryAddress);
     public byte LatchedPpuLowAddress { get; private set; }
     public ushort CiramAddress => Cartridge?.MapNametableAddress(PpuMemoryAddress) ?? (ushort)(PpuMemoryAddress & 0x03FF);
@@ -55,7 +52,7 @@ internal sealed class Motherboard
         bool resetReleaseStartsOnGet = true)
     {
         Cpu = new Rp2A03G(Reset, CpuData, resetReleaseStartsOnGet);
-        Ppu = new Rp2C02G(Reset, CpuData, PpuAddressData, PpuAle, PpuReadN, PpuWriteN, ppuStartupOffset);
+        Ppu = new Rp2C02G(Reset, CpuData, PpuAddressData, ppuStartupOffset);
         cpuMemoryDataDriver = CpuData.ConnectDriver();
 
         ppuMemoryDataDriver = PpuAddressData.ConnectDriver();
@@ -69,7 +66,7 @@ internal sealed class Motherboard
         controllerDataDriver = CpuData.ConnectDriver();
     }
 
-    public int TransitionsToNextAction => PpuAle.Value && PpuAddressData.ResolutionPending ? 1 :
+    public int TransitionsToNextAction => Ppu.MemoryStrobes.LatchAddress && PpuAddressData.ResolutionPending ? 1 :
         Math.Min(Cpu.TransitionsToNextStrobe, Ppu.TransitionsToNextDot);
 
     internal void AdvanceMasterTime(int transitions) => MasterTransition += (uint)transitions;
@@ -121,7 +118,7 @@ internal sealed class Motherboard
             Ppu.DriveMemoryPins();
             SettlePpuMemoryPins();
         }
-        else if (PpuAle.Value && PpuAddressData.ResolutionPending)
+        else if (Ppu.MemoryStrobes.LatchAddress && PpuAddressData.ResolutionPending)
         {
             // The transparent latch still follows any change to AD while ALE is held.
             SettlePpuMemoryPins();
@@ -201,58 +198,56 @@ internal sealed class Motherboard
 
     private bool SelectsCiram(ushort upperAddress) => Cartridge is not null && (upperAddress & 0x2000) != 0;
 
-    public void SettlePpuMemoryPins() => SettlePpuMemoryPins(Ppu.UpperMemoryAddress);
+    public void SettlePpuMemoryPins() => SettlePpuMemoryPins(Ppu.UpperMemoryAddress, Ppu.MemoryStrobes);
 
-    internal void SettlePpuMemoryPins(ushort upperAddress)
+    internal void SettlePpuMemoryPins(ushort upperAddress, PpuMemoryStrobes strobes)
     {
         bool ciramSelected = SelectsCiram(upperAddress);
         bool readWasAlreadyDrivingData = ppuReadWasActive;
-        ppuReadWasActive = !PpuReadN.Value;
-        if (PpuAle.Value && !PpuReadN.Value)
+        ppuReadWasActive = strobes.Read;
+        if (strobes.LatchAddress && strobes.Read)
         {
             if (ppuOverlapCaptureEdge != MasterTransition && Ppu.DotBoundary)
             {
                 // A newly asserted /RD drives AD from the old latched address before
                 // capturing the low address. An active /RD has settled that drive.
                 if (!readWasAlreadyDrivingData)
-                    SettlePpuDataDriveAtLatchedAddress(upperAddress, ciramSelected);
+                    SettlePpuDataDriveAtLatchedAddress(upperAddress, ciramSelected, strobes);
                 CapturePpuLowAddress();
                 ppuOverlapCaptureEdge = MasterTransition;
             }
 
-            SettlePpuDataDriveAtLatchedAddress(upperAddress, ciramSelected);
+            SettlePpuDataDriveAtLatchedAddress(upperAddress, ciramSelected, strobes);
             return;
         }
 
-        if (PpuAle.Value)
+        if (strobes.LatchAddress)
         {
             // A new address phase releases the previous memory drive. A closing write
             // still needs the old settled AD value before the address replaces it.
-            SettlePpuDataDrive(ciramSelected);
+            SettlePpuDataDrive(ciramSelected, strobes);
             CapturePpuLowAddress();
             UpdatePpuMemoryAddress(upperAddress);
             return;
         }
 
-        SettlePpuDataDriveAtLatchedAddress(upperAddress, ciramSelected);
+        SettlePpuDataDriveAtLatchedAddress(upperAddress, ciramSelected, strobes);
     }
 
-    private void SettlePpuDataDriveAtLatchedAddress(ushort upperAddress, bool ciramSelected)
+    private void SettlePpuDataDriveAtLatchedAddress(ushort upperAddress, bool ciramSelected, PpuMemoryStrobes strobes)
     {
         UpdatePpuMemoryAddress(upperAddress);
-        SettlePpuDataDrive(ciramSelected);
+        SettlePpuDataDrive(ciramSelected, strobes);
     }
 
-    private void SettlePpuDataDrive(bool ciramSelected)
+    private void SettlePpuDataDrive(bool ciramSelected, PpuMemoryStrobes strobes)
     {
         int address = ciramSelected ? CiramAddress : 0;
-        bool reading = !PpuReadN.Value;
-        bool writing = !PpuWriteN.Value;
-        Ciram.UpdateWriteWindow(address, ciramSelected && writing, PpuAddressData);
+        Ciram.UpdateWriteWindow(address, ciramSelected && strobes.Write, PpuAddressData);
         // NROM selects either CIRAM or CHR ROM from A13. Their drives cannot overlap.
-        if (ciramSelected && !writing && reading)
+        if (ciramSelected && !strobes.Write && strobes.Read)
             ppuMemoryDataDriver.Drive(Ciram.ReadPhysicalByte(address));
-        else if (reading && !ciramSelected && Cartridge is NromBoard cartridge)
+        else if (strobes.Read && !ciramSelected && Cartridge is NromBoard cartridge)
             ppuMemoryDataDriver.Drive(cartridge.ReadPatternByte(PpuMemoryAddress));
         else
             ppuMemoryDataDriver.Release();

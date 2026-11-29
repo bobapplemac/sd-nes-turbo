@@ -2133,6 +2133,50 @@ transport drops, audio overruns, and skipped PCM. The keyboard
 controller smoke test confirmed a Right press and release at
 the emulated port.
 
+### PPU-owned memory strobes
+
+The PPU publishes address-latch enable, read, and write as one set
+of asserted strobes. The motherboard takes that value at settlement.
+This removes the last three shared `Signal` objects from the core.
+The test fixtures can supply the same strobe values directly to
+exercise the memory path. Diagnostic fixtures still report the
+physical read and write signals as active low.
+
+Address-latch enable and read can still be asserted together. The
+motherboard retains the prior read state and applies the existing
+capture order. At an address phase that closes a CIRAM write, the
+write still consumes the old settled AD byte before the new low
+address is captured.
+
+All 383 fixture-enabled Release tests passed with zero skips.
+The accelerated render and transfer probes matched canonical SD-NES
+at all 392 checkpoints across four startup alignments. Digital video
+and WAV hashes matched at each alignment. Native AccuracyCoin
+matched the canonical 147/147 result page with zero skips.
+
+Across three interleaved 384-million-transition Windows Release JIT
+bare-board pairs, median throughput moved from 81.94 to 79.48 million
+transitions/s. The control ranged from 68.28 to 82.28 million/s and
+the candidate from 76.37 to 80.96 million/s. Each run allocated
+9,080 bytes and recorded zero garbage collections.
+
+In two 30-second local NROM pairs at native Windows pacing,
+throughput was flat at 42.30 million transitions/s in the first
+pair and fell from 42.24 to 41.83 million/s in the reverse pair.
+Estimated missing SDL input moved from 19,319 to 19,274 and from
+21,652 to 36,254 samples. Worker CPU time moved from 22.30 to
+23.22 and from 22.91 to 22.78 seconds. All four runs submitted
+every generated frame with zero transport drops, audio overruns,
+or skipped PCM. The candidate passed the keyboard controller
+smoke test.
+
+In two uncapped authored desktop pairs, throughput moved from
+60.96 to 59.51 and from 59.93 to 62.64 million transitions/s.
+Every run submitted every generated frame, with zero transport
+drops. The change was retained for clearer ownership of the
+three strobes. The performance comparisons do not show a
+consistent improvement.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -2140,13 +2184,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | CPU-owned address and direction |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | PPU-owned memory strobes |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,384** |
+| **Core total** | **5,983** | **5,417** | **5,368** |
 | CPU | 1,650 | 1,659 | 1,640 |
-| PPU | 1,366 | 1,362 | 1,334 |
+| PPU | 1,366 | 1,362 | 1,329 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 561 |
+| Board and bus code | 642 | 603 | 550 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |

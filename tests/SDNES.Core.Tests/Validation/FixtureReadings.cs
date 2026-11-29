@@ -71,9 +71,12 @@ internal static class FixtureReadings
         Bus(Motherboard.PpuAddressDataSignalId, board => board.PpuAddressData),
         Address("Rp2C02G.A8ToA13", 6, board => board.Ppu.UpperMemoryAddress, firstBit: 8),
         Address("Rp2C02G.MemoryAddress", 14, board => board.PpuMemoryAddress),
-        Wire("Rp2C02G.ALE", board => board.PpuAle),
-        Wire("Rp2C02G.ReadN", board => board.PpuReadN),
-        Wire("Rp2C02G.WriteN", board => board.PpuWriteN),
+        new(new SignalDescription("Rp2C02G.ALE", 1),
+            board => new SignalReading(board.Ppu.MemoryStrobes.LatchAddress ? 1U : 0U, 1, 1, 0)),
+        new(new SignalDescription("Rp2C02G.ReadN", 1),
+            board => new SignalReading(board.Ppu.MemoryStrobes.Read ? 0U : 1U, 1, 1, 0)),
+        new(new SignalDescription("Rp2C02G.WriteN", 1),
+            board => new SignalReading(board.Ppu.MemoryStrobes.Write ? 0U : 1U, 1, 1, 0)),
         Counter("Rp2C02G.PPUMASK", 8, board => board.Ppu.Mask),
         Counter("Rp2C02G.OamDataLatch", 8, board => board.Ppu.OamDataLatch),
         Counter("Rp2C02G.SecondaryOamEvaluationWriteIndex", 6, board => (uint)board.Ppu.SecondaryOamEvaluationWriteIndex),
@@ -206,10 +209,6 @@ internal static class FixtureReadings
     }
 
     public static SignalReading ReadSettledSignal(Motherboard board, int index) => Sources[index].Read(board);
-
-    private static SignalSource Wire(string id, Func<Motherboard, Signal?> source) =>
-        new(new SignalDescription(id, 1),
-            board => source(board) is Signal wire ? new SignalReading(wire.Value ? 1U : 0U, 1, 1, 0) : default);
 
     private static SignalSource Address(string id, int width, Func<Motherboard, ushort> source,
         int firstBit = 0)

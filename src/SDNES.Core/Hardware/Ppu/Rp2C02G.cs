@@ -10,9 +10,6 @@ internal sealed partial class Rp2C02G
     private readonly ConsoleReset reset;
     private readonly DataBus8 cpuData;
     private readonly DataBus8 addressDataBus;
-    private readonly Signal ale;
-    private readonly Signal memoryReadN;
-    private readonly Signal memoryWriteN;
     private readonly DataBusDriver addressDataDriver;
     private readonly int startupPhaseOffset;
 
@@ -42,9 +39,6 @@ internal sealed partial class Rp2C02G
         ConsoleReset reset,
         DataBus8 cpuData,
         DataBus8 addressDataBus,
-        Signal ale,
-        Signal memoryReadN,
-        Signal memoryWriteN,
         int startupPhaseOffset)
     {
         if (startupPhaseOffset is not (0 or 2 or 4 or 6))
@@ -53,9 +47,6 @@ internal sealed partial class Rp2C02G
         this.reset = reset;
         this.cpuData = cpuData;
         this.addressDataBus = addressDataBus;
-        this.ale = ale;
-        this.memoryReadN = memoryReadN;
-        this.memoryWriteN = memoryWriteN;
         this.startupPhaseOffset = startupPhaseOffset;
         addressDataDriver = addressDataBus.ConnectDriver();
         ResetSpritePipeline();

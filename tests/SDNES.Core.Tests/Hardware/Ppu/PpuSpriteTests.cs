@@ -159,7 +159,7 @@ public sealed partial class PpuRegisterAndTimingTests
         Assert.AreEqual((byte)0x05, fixture.ReadRegister(4));
         fixture.AdvanceDots(2);
         Assert.AreEqual((0, 261), (fixture.Ppu.Scanline, fixture.Ppu.Dot));
-        Assert.IsTrue(fixture.Board.PpuAle.Value);
+        Assert.IsTrue(fixture.Ppu.MemoryStrobes.LatchAddress);
         Assert.AreEqual(7, fixture.Board.PpuMemoryAddress & 7);
     }
 
@@ -369,7 +369,7 @@ public sealed partial class PpuRegisterAndTimingTests
         fixture.AdvanceDots(5);
 
         Assert.AreEqual((8, 261), (fixture.Ppu.Scanline, fixture.Ppu.Dot));
-        Assert.IsTrue(fixture.Board.PpuAle.Value);
+        Assert.IsTrue(fixture.Ppu.MemoryStrobes.LatchAddress);
         // The frozen byte supplies tile 1 and Y=1, so line 8 fetches row 7.
         Assert.AreEqual((ushort)0x0017, fixture.Board.PpuMemoryAddress);
     }
@@ -490,7 +490,7 @@ public sealed partial class PpuRegisterAndTimingTests
         Assert.AreEqual((byte)239, fixture.Ppu.ReadPhysicalSecondaryOam(0));
         Assert.AreEqual((byte)1, fixture.Ppu.ReadPhysicalSecondaryOam(1));
         Assert.AreEqual((byte)8, fixture.Ppu.ReadPhysicalSecondaryOam(3));
-        Assert.IsTrue(fixture.Board.PpuAle.Value);
+        Assert.IsTrue(fixture.Ppu.MemoryStrobes.LatchAddress);
 
         // The current model suppresses the pre-render slot and fetches tile $FF.
         Assert.AreEqual((ushort)0x0FF0, fixture.Board.PpuMemoryAddress);
@@ -592,7 +592,7 @@ public sealed partial class PpuRegisterAndTimingTests
 
         fixture.AdvanceDots(341 - fixture.Ppu.Dot + 261);
         Assert.AreEqual((ushort)0x1037, fixture.Board.PpuMemoryAddress);
-        Assert.IsTrue(fixture.Board.PpuAle.Value);
+        Assert.IsTrue(fixture.Ppu.MemoryStrobes.LatchAddress);
         fixture.AdvanceDots(2);
         Assert.AreEqual((ushort)0x103F, fixture.Board.PpuMemoryAddress);
 
@@ -639,12 +639,12 @@ public sealed partial class PpuRegisterAndTimingTests
         fixture.WriteRegister(1, 0x14);
 
         fixture.AdvanceDots(261 - fixture.Ppu.Dot);
-        Assert.IsTrue(fixture.Board.PpuAle.Value);
+        Assert.IsTrue(fixture.Ppu.MemoryStrobes.LatchAddress);
         // D43's Y comparison path uses secondary OAM. The earlier primary-byte
         // assumption predicted $0FF0/$0FF8 and no pixels on the same-dot resume.
         Assert.AreEqual((ushort)0x0015, fixture.Board.PpuMemoryAddress);
         fixture.AdvanceDots(1);
-        Assert.IsFalse(fixture.Board.PpuReadN.Value);
+        Assert.IsTrue(fixture.Ppu.MemoryStrobes.Read);
         Assert.AreEqual((byte)0xC0, fixture.Board.PpuAddressData.Value);
         fixture.AdvanceDots(1);
         Assert.AreEqual((ushort)0x001D, fixture.Board.PpuMemoryAddress);
@@ -674,7 +674,7 @@ public sealed partial class PpuRegisterAndTimingTests
 
         fixture.AdvanceDots(1);
         Assert.AreEqual(257, fixture.Ppu.Dot);
-        Assert.IsTrue(fixture.Board.PpuAle.Value);
+        Assert.IsTrue(fixture.Ppu.MemoryStrobes.LatchAddress);
         if (abortFetch)
             fixture.WriteRegister(1, 0);
 

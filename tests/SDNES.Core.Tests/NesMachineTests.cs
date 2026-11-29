@@ -273,7 +273,7 @@ public sealed class NesMachineTests
 
         Motherboard board = ReadFixtureBoard(machine);
         MachineState settled = machine.StepEdges(1);
-        while (settled.Edge < 1_000 && (!board.PpuAle.Value || !board.PpuReadN.Value || board.Ppu.DotPhase != 0
+        while (settled.Edge < 1_000 && (!board.Ppu.MemoryStrobes.LatchAddress || board.Ppu.MemoryStrobes.Read || board.Ppu.DotPhase != 0
             || board.Cpu.CpuCyclePhase >= 22))
             settled = machine.StepEdges(1);
         Assert.IsTrue(settled.Edge < 1_000);
@@ -285,7 +285,7 @@ public sealed class NesMachineTests
         Assert.AreEqual(settled.Edge + 1, nextSubDot.Edge);
         Assert.IsFalse(board.Ppu.DotBoundary);
         Assert.IsFalse(board.Cpu.CpuCycleBoundary);
-        Assert.IsTrue(board.PpuAle.Value);
+        Assert.IsTrue(board.Ppu.MemoryStrobes.LatchAddress);
         Assert.AreEqual(heldAddress, board.PpuMemoryAddress);
         Assert.AreEqual(heldAddressData, board.PpuAddressData.ReadFaultSample());
 

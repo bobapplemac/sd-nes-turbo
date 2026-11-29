@@ -179,10 +179,9 @@ internal readonly record struct SettledBehavior(
         var core = cpu.Core;
         var ppu = board.Ppu;
         var apu = cpu.Apu;
-        bool ppuRead = !board.PpuReadN.Value;
-        bool ppuWrite = !board.PpuWriteN.Value;
-        bool ppuMemoryActive = ppuRead || ppuWrite;
 #if TURBO_SCHEDULER
+        bool ppuRead = ppu.MemoryStrobes.Read;
+        bool ppuWrite = ppu.MemoryStrobes.Write;
         ushort ppuAddress = board.PpuMemoryAddress;
         byte controllerOutputs = cpu.ControllerOutputs;
         bool nmiAsserted = !board.NmiN;
@@ -194,6 +193,8 @@ internal readonly record struct SettledBehavior(
         bool programRomSelected = board.ProgramRomSelected;
         bool ppuRegistersSelected = board.PpuRegistersSelected;
 #else
+        bool ppuRead = !board.PpuReadN.Value;
+        bool ppuWrite = !board.PpuWriteN.Value;
         ushort ppuAddress = board.PpuMemoryAddress.Value;
         byte controllerOutputs = (byte)((board.Out0.Value ? 1 : 0)
             | (board.Out1.Value ? 2 : 0) | (board.Out2.Value ? 4 : 0));
@@ -206,6 +207,7 @@ internal readonly record struct SettledBehavior(
         bool programRomSelected = !board.CartridgeRomSelectN.Value;
         bool ppuRegistersSelected = !board.PpuCpuChipSelectN.Value;
 #endif
+        bool ppuMemoryActive = ppuRead || ppuWrite;
         return new(
             new(cpuAddress, cpuRead, m2High,
                 wramSelected, programRomSelected, ppuRegistersSelected,
