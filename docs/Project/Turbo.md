@@ -553,3 +553,25 @@ on this workload. A final run using the generated runtime configuration
 recorded 10/1/0 collections, 31 omissions, zero overruns and 118
 shortfalls, illustrating the variability in audio delivery.
 [Runtime configuration](https://learn.microsoft.com/en-us/dotnet/core/runtime-config/garbage-collector#large-object-heap-threshold)
+
+### Pacing recovery and frame delivery
+
+Keeping 25 ms of catch-up time after a host stall raised the three
+local-ROM stream shortfall counts from 86, 89 and 75 to 109, 115 and 92.
+Median equivalent throughput moved from 40.77 to 40.47 million
+transitions/s. The authored pair favored retaining time, with 46
+shortfalls versus 133, and both policies had zero overruns in all trials.
+The current runner discards the accumulated lag after crossing 50 ms.
+
+The game display owns the reusable bitmap and palette conversion. The
+benchmark now counts distinct submitted frames that Avalonia records
+into its draw list. In four timer trials, the draw-list count was within
+one of the submission count. The earlier stage, which keeps only the
+newest complete frame available at each drain, accounted for 25–30
+omissions per run of about 722 frames. Moving that drain to Avalonia's
+animation callback raised omissions to 148–165 and was rejected. Both
+policies reported zero transport drops. The draw-list count covers
+Avalonia recording. Compositor and physical display cadence still
+require separate measurements.
+[Avalonia image contract](https://api-docs.avaloniaui.net/docs/T_Avalonia_Media_IImage) ·
+[Avalonia animation callback](https://api-docs.avaloniaui.net/docs/M_Avalonia_Controls_TopLevel_RequestAnimationFrame)

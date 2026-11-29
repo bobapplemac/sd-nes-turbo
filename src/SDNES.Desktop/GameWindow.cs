@@ -4,8 +4,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using SDNES.Cartridges;
@@ -17,7 +15,7 @@ namespace SDNES.Desktop;
 internal sealed class GameWindow : Window
 {
     private readonly NesMachine machine = new();
-    private readonly Image display = new() { Stretch = Stretch.Uniform, Focusable = true };
+    private readonly GameDisplay display = new();
     private readonly TextBlock cartridgeLabel = new() { Text = "No cartridge loaded" };
     private readonly TextBlock machineStatus = new();
     private readonly GameAudioControls audioControls;
@@ -39,13 +37,10 @@ internal sealed class GameWindow : Window
         SelectedIndex = 1
     };
     private readonly GamePaletteControls paletteControls;
-    private WriteableBitmap? bitmap;
-    private VideoFrame? displayedFrame;
     private ObservationReader<VideoFrame>? video;
     private GameControllerInput? controller;
     private ulong droppedVideoFrames;
     private ulong omittedDisplayFrames;
-    private ulong presentedFrames;
     private (MachinePowerState Power, bool Cartridge, double? Pacing)? displayedControls;
     private (ulong Video, ulong Omitted, ulong Dac, ulong Pcm, ulong Queue, ulong Shortfalls) displayedLoss;
     private bool showingPacing;
@@ -84,13 +79,12 @@ internal sealed class GameWindow : Window
         foreach (Control control in new Control[] { load, power, run, reset, stepCpu, stepDot, speed })
             toolbar.Children.Add(control);
 
-        RenderOptions.SetBitmapInterpolationMode(display, BitmapInterpolationMode.None);
         var page = new DockPanel { Margin = new Thickness(16) };
         var header = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 0, 12) };
         header.Children.Add(cartridgeLabel);
         header.Children.Add(toolbar);
         paletteControls = new GamePaletteControls(this, message);
-        paletteControls.PaletteChanged += RedrawDisplayedFrame;
+        paletteControls.PaletteChanged += () => display.Recolor(paletteControls.SelectedPalette);
         paletteControls.GotFocus += (_, _) => ReleaseController();
         header.Children.Add(paletteControls);
         DockPanel.SetDock(header, Dock.Top);
@@ -108,8 +102,8 @@ internal sealed class GameWindow : Window
         footer.Children.Add(message);
         DockPanel.SetDock(footer, Dock.Bottom);
         page.Children.Add(footer);
-        var screen = new Border { Background = Brushes.Black, Child = display };
-        screen.PointerPressed += (_, _) => display.Focus();
+        var screen = new Border { Background = Brushes.Black, Child = display.View };
+        screen.PointerPressed += (_, _) => display.View.Focus();
         page.Children.Add(screen);
         Content = page;
 
@@ -232,9 +226,7 @@ internal sealed class GameWindow : Window
             if (frames.Count != 0)
             {
                 omittedDisplayFrames += (ulong)(frames.Count - 1);
-                displayedFrame = frames[^1];
-                RedrawDisplayedFrame();
-                presentedFrames++;
+                display.SubmitFrame(frames[^1], paletteControls.SelectedPalette);
             }
         }
 
@@ -266,29 +258,6 @@ internal sealed class GameWindow : Window
             losses.Add($"Audio stream shortfalls {audioControls.AudioStreamShortfalls:N0}");
         presentationLoss.Text = string.Join(" · ", losses);
         presentationLoss.IsVisible = losses.Count != 0;
-    }
-
-    private unsafe void RedrawDisplayedFrame()
-    {
-        if (displayedFrame is not VideoFrame frame)
-            return;
-
-        ReadOnlySpan<VideoPixel> pixels = frame.Pixels;
-        NesRgbPalette palette = paletteControls.SelectedPalette;
-        bitmap ??= new WriteableBitmap(new PixelSize(VideoFrame.Width, VideoFrame.Height),
-            new Vector(96, 96), PixelFormats.Bgra8888, AlphaFormat.Opaque);
-        using (ILockedFramebuffer framebuffer = bitmap.Lock())
-        {
-            for (int y = 0; y < VideoFrame.Height; y++)
-            {
-                var row = new Span<uint>((byte*)framebuffer.Address + y * framebuffer.RowBytes, VideoFrame.Width);
-                ReadOnlySpan<VideoPixel> source = pixels.Slice(y * VideoFrame.Width, VideoFrame.Width);
-                for (int x = 0; x < row.Length; x++)
-                    row[x] = palette.ToOpaqueArgb(source[x].PaletteCode, source[x].Emphasis);
-            }
-        }
-        display.Source = bitmap;
-        display.InvalidateVisual();
     }
 
     private void ShowMachineState(MachineControlSnapshot snapshot)
@@ -376,13 +345,10 @@ internal sealed class GameWindow : Window
         controller = null;
         video?.Dispose();
         video = null;
-        displayedFrame = null;
         audioControls.CloseSession();
-        droppedVideoFrames = omittedDisplayFrames = presentedFrames = 0;
+        droppedVideoFrames = omittedDisplayFrames = 0;
         ShowPresentationLoss();
-        display.Source = null;
-        bitmap?.Dispose();
-        bitmap = null;
+        display.Clear();
     }
 
     private void ShowControllerInput(ScheduledInput input, string transition)

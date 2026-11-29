@@ -24,7 +24,7 @@ internal sealed class DesktopBenchmark : Application
     private Window window = null!;
     private NesMachine machine = null!;
     private MachinePerformanceSnapshot start;
-    private (ulong Submitted, ulong Dropped, ulong Omitted) startFrames;
+    private (ulong Submitted, ulong Recorded, ulong Dropped, ulong Omitted) startFrames;
     private (long Samples, ulong DacDrops, ulong SkippedSamples, ulong Overruns, ulong Shortfalls) startAudio;
     private Trial? trial;
     private ulong controllerPressEdge;
@@ -137,6 +137,7 @@ internal sealed class DesktopBenchmark : Application
             var endAudio = ReadAudio(audio);
             trial.Report(scenario, end.MasterTransitions - start.MasterTransitions,
                 $"frames={end.GeneratedFrames - start.GeneratedFrames};submitted={endFrames.Submitted - startFrames.Submitted}"
+                + $";drawLists={endFrames.Recorded - startFrames.Recorded}"
                 + $";videoDrops={endFrames.Dropped - startFrames.Dropped};omitted={endFrames.Omitted - startFrames.Omitted}"
                 + $";cpuCycles={end.CpuCycles - start.CpuCycles};ppuDots={end.PpuDots - start.PpuDots}"
                 + $";pcm={endAudio.Samples - startAudio.Samples};dacDrops={endAudio.DacDrops - startAudio.DacDrops}"
@@ -152,9 +153,14 @@ internal sealed class DesktopBenchmark : Application
         poll.Start();
     }
 
-    private (ulong Submitted, ulong Dropped, ulong Omitted) ReadFrames() =>
-        (Read<ulong>(window, "presentedFrames"), Read<ulong>(window, "droppedVideoFrames"),
-            Read<ulong>(window, "omittedDisplayFrames"));
+    private (ulong Submitted, ulong Recorded, ulong Dropped, ulong Omitted) ReadFrames()
+    {
+        object display = Read<object>(window, "display");
+        Type type = display.GetType();
+        return ((ulong)type.GetProperty("SubmittedFrames")!.GetValue(display)!,
+            (ulong)type.GetProperty("RecordedFrames")!.GetValue(display)!,
+            Read<ulong>(window, "droppedVideoFrames"), Read<ulong>(window, "omittedDisplayFrames"));
+    }
 
     private static (long Samples, ulong DacDrops, ulong SkippedSamples, ulong Overruns, ulong Shortfalls) ReadAudio(object audio)
     {
