@@ -7,6 +7,7 @@ namespace SDNES;
 
 public sealed partial class NesMachine : IDisposable
 {
+    private const int RunnerBatchTransitions = 8 * Rp2A03G.MasterTransitionsPerCpuCycle;
     private readonly object executionLock = new();
     private readonly int ppuStartupOffset;
     private readonly PriorityQueue<ScheduledInput, (ulong TargetEdge, ulong AdmissionOrder)> pendingInputs = new();
@@ -277,7 +278,7 @@ public sealed partial class NesMachine : IDisposable
                     continue;
                 }
 
-                int limit = Rp2A03G.MasterTransitionsPerCpuCycle;
+                int limit = RunnerBatchTransitions;
                 if (masterEdgesPerSecond is double rate)
                 {
                     double available = Stopwatch.GetElapsedTime(pacingStartTimestamp).TotalSeconds * rate
@@ -292,8 +293,15 @@ public sealed partial class NesMachine : IDisposable
                     limit = (int)Math.Min(limit, Math.Floor(available));
                 }
 
-                if (!Advance(limit, out _))
-                    return;
+                // Check admission at every settled action while sharing one
+                // lock acquisition and pacing calculation across the batch.
+                do
+                {
+                    if (!Advance(limit, out int advanced))
+                        return;
+                    limit -= advanced;
+                }
+                while (limit > 0 && nextAdmission > Volatile.Read(ref requestedAdmission));
             }
         }
     }

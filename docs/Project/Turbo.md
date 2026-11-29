@@ -216,6 +216,8 @@ Turbo replay used the new scheduler. All eight workload and alignment pairs
 matched. The four accelerated video and WAV digests and the inherited
 diagnostic replay matched independently. The inherited signal capture uses
 individual transitions until it is retired.
+The complete native menu matched 147/147 with zero skips and the reference
+result-page digest.
 
 | Workload | Before | After | Change |
 | --- | ---: | ---: | ---: |
@@ -230,3 +232,17 @@ reached 99.5% of native throughput and live desktop reached 77.9%. One
 desktop trial with native pacing set reached 27.07 million/s and generated
 69 frames, with 34 omitted by presentation. The next bottlenecks are runner
 admission and delivery of individual pixels to the game window.
+
+### Continuous runner
+
+The continuous runner shares a lock acquisition and pacing calculation across
+at most 192 transitions. It checks for waiting controls at every scheduled
+action so input admission, pause and power changes retain their boundary.
+The pacer bounds each batch by wall time already elapsed.
+
+All 377 applicable Release cases passed, including paced input, concurrent
+control and bounded A/V reader tests. In three paired runs, median headless
+runner throughput rose from 39.73 to 43.50 million transitions/s and the
+desktop median rose from 30.97 to 32.60 million/s. Desktop results overlapped
+and the individual-pixel channel still lost output under load. The headless
+runner used less than 0.01 managed bytes per transition with zero collections.
