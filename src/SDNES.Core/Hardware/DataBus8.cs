@@ -59,13 +59,15 @@ internal sealed class DataBus8
         if (!resolutionPending && resolvedLowDominantConflictMask == lowDominantConflictMask)
             return;
 
-        // The PPU address/data bus normally has just one active source.
-        if (!retainsUndrivenBits && InjectedDrives is null && controllerDrive == Released
+        // With at most one full-byte source, the entire byte is driven or open.
+        if (controllerDrive == Released && InjectedDrives is null
             && (chipDrive == Released || externalDrive == Released))
         {
             int data = Math.Max(chipDrive, externalDrive);
-            DrivenMask = KnownMask = data == Released ? (byte)0 : byte.MaxValue;
-            Value = (byte)Math.Max(data, 0);
+            bool driven = data != Released;
+            DrivenMask = driven ? byte.MaxValue : (byte)0;
+            KnownMask = driven || retainsUndrivenBits ? byte.MaxValue : (byte)0;
+            Value = driven ? (byte)data : retainedValue;
             ConflictMask = 0;
             resolvedLowDominantConflictMask = lowDominantConflictMask;
             resolutionPending = false;

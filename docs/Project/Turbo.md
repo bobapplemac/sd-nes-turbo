@@ -3453,6 +3453,60 @@ The conditional version was retained for one external publication and
 similar warmed core and desktop results. In this desktop pair it used
 0.66 more worker CPU seconds.
 
+### Direct resolution for a lone full-byte source
+
+The earlier single-driver CPU trial walked a collection of driver
+objects. Both buses now expose their full-byte sources directly. When
+there is at most one full-byte source and there are no controller or
+injected drives, the bus settles the byte directly. A released CPU bus
+retains the previous byte. A released PPU bus has no known bits.
+Contention and partial drives still use the bitwise resolver. Focused
+tests cover both retention rules and a driven zero byte.
+
+All 392 fixture-enabled Release tests passed. The render, transfer and
+rendering-time `$2007` workloads matched all 588 canonical checkpoints.
+Digital video and WAV hashes matched at four startup alignments, and
+native AccuracyCoin matched 147/147 with zero skips.
+
+#### Warmed headless execution
+
+Two pairs per workload at the default alignment ran in opposite order
+using the same harness binary. Each warmed up for 768 million
+transitions and measured 384 million.
+
+| Workload | Median throughput, control to candidate (million transitions/s) | Median calling-thread CPU, control to candidate (seconds) |
+| --- | ---: | ---: |
+| Bare board | 90.24 to 91.86 | 4.273 to 4.195 |
+| Complete machine, controller polling | 74.14 to 74.41 | 5.195 to 5.156 |
+
+Both bare-board pairs favored direct settlement. The polling-machine
+CPU and throughput results went in opposite directions across orders.
+Allocation and collection counts matched within each workload.
+
+#### Cold desktop startup
+
+In the Windows local NROM pair, opening throughput was 40.89 and 40.93
+million transitions/s. Readiness was 1,114 and 1,140 ms after managed
+entry. The first frame was observed 346 and 338 ms after readiness.
+Both launches reported zero SDL input shortfalls and transport drops.
+
+#### Sustained desktop delivery
+
+Both Windows runs held native speed after 12 simulated seconds of
+warmup. Each recorded one frame omission and zero SDL input shortfalls,
+PCM skips, queue overruns, and video transport drops.
+
+| Build | Wall seconds | Worker CPU seconds | Process CPU seconds | Generated / submitted frames | Sampled queued PCM range | Worst poll deficit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 60.067 | 41.22 | 46.50 | 3,610 / 3,609 | 1,464–2,843 | 2.03 ms |
+| Candidate | 60.040 | 42.11 | 46.97 | 3,608 / 3,608 | 1,512–2,846 | 2.22 ms |
+
+The candidate delivered all 80 warmed input changes. Key to updated
+draw list was 9.42 ms at the median and 15.46 ms at the 95th percentile.
+Direct settlement was retained for the shared resolution rule and the
+repeatable bare-board improvement. The Windows pair used 0.89 more
+worker CPU seconds with the candidate.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -3460,13 +3514,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | CPU memory routing |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Direct single-source bus settlement |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,359** |
+| **Core total** | **5,983** | **5,417** | **5,361** |
 | CPU | 1,650 | 1,659 | 1,639 |
 | PPU | 1,366 | 1,362 | 1,321 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 550 |
+| Board and bus code | 642 | 603 | 552 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |

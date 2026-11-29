@@ -129,6 +129,31 @@ public sealed class DataBus8Tests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void LoneFullByteDriveAndReleasePreserveTheBusRetentionRule(bool retainsData)
+    {
+        var bus = retainsData ? new DataBus8(initialRetainedValue: 0xA5) : new DataBus8();
+        bus.SetExternalDrive(0);
+        bus.Resolve();
+        Assert.AreEqual((byte)0, bus.Value);
+        Assert.AreEqual(byte.MaxValue, bus.DrivenMask);
+        Assert.AreEqual(byte.MaxValue, bus.KnownMask);
+
+        bus.SetExternalDrive(null);
+        bus.SetChipDrive(0x96);
+        bus.Resolve();
+        if (retainsData)
+            bus.RetainCompletedTransfer();
+        bus.SetChipDrive(null);
+        bus.Resolve();
+        Assert.AreEqual(retainsData ? (byte)0x96 : (byte)0, bus.Value);
+        Assert.AreEqual((byte)0, bus.DrivenMask);
+        Assert.AreEqual(retainsData ? byte.MaxValue : (byte)0, bus.KnownMask);
+        Assert.AreEqual((byte)0, bus.ConflictMask);
+    }
+
+    [TestMethod]
     public void FullByteDrivesAndMaskedSourcesShareOneSettledSample()
     {
         var bus = new DataBus8(initialRetainedValue: 0x04);
