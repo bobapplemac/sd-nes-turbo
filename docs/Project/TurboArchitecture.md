@@ -271,6 +271,8 @@ to an updated Avalonia draw list after synthetic keyboard input.
 
 ## Owner review
 
+- Use the [component VAL-012 review](#component-val-012-source-review) to
+  trace the qualified source and record your disposition for each component.
 - Apply [VAL-012](../Validation/ValidationStrategy.md#source-review-val-012)
   to the board, CPU and DMA, PPU, APU, reset, controllers and cartridge
   boundaries. Review ordering and diagnostic assumptions alongside the
@@ -282,3 +284,267 @@ to an updated Avalonia draw list after synthetic keyboard input.
   Verify perceived presentation and audio quality on target devices. The
   current telemetry ends at application frame and SDL stream delivery.
   [Inherited owner review](../Planning/OwnerReview.md#review-queue)
+
+## Component VAL-012 source review
+
+This reading review applies to `fd725488d68a2502f33c74cf2c236d9412741b72`.
+Paths below point to files whose production and test contents match that
+revision. Each trace starts from a named source method so it can be followed
+without building the emulator. The hardware contracts describe the inherited
+board. Turbo's wiring is expressed by construction, method arguments, bus
+drivers and settlement order. The functional evidence below comes from the
+[recorded Release qualification](#final-release-qualification). This review
+adds source analysis and uses the existing test results. Owner disposition is
+open for every component. [VAL-012 criteria](../Validation/ValidationStrategy.md#source-review-val-012)
+
+### Motherboard, clock and reset
+
+**Source trace.** The `Motherboard` constructor gives the CPU and PPU the same
+`ConsoleReset` and constructs the two settled buses. The board owns the
+master timestamp. `TransitionsToNextAction` chooses the next CPU strobe or PPU
+dot and checks for unsettled AD while ALE is held. In `StepClockEdge`, the CPU
+samples NMI before any publication on that timestamp. CPU closure and PPU
+sampling see the old bus samples. CPU strobes then settle the CPU port before
+raster and PPU memory publication. Finally the shared reset can change at a
+CPU boundary. The board completes natural writes first and cancels any
+remaining windows on assertion. The chips apply the same reset change and
+the board republishes their interfaces. [Motherboard](../../src/SDNES.Core/Hardware/Motherboard.cs) ·
+[ConsoleReset](../../src/SDNES.Core/Hardware/ConsoleReset.cs) ·
+[Same-edge contract](../Architecture/ExecutionBaseline.md#what-the-same-edge-rules-protect)
+
+**Evidence and disposition.** `ResetReleaseEstablishesTheSelectedCpuAndPpuClockRelationship`
+covers startup offsets 0, 2, 4 and 6. The warm-reset `STA $00` case shows
+that the closing byte reaches WRAM. The scripted board case independently
+checks unfinished CIRAM cancellation. `StepClockEdge` can advance several
+master transitions to a scheduled action. That input contract is worth
+making explicit at its declaration in a future naming pass. Owner review
+should confirm the same-timestamp order and the scoped deterministic reset
+baseline. [VAL-003/008](../Validation/ValidationStrategy.md) ·
+[Reference board tests](../../tests/SDNES.Core.Tests/Hardware/ReferenceBoardTests.cs) ·
+[Motherboard tests](../../tests/SDNES.Core.Tests/Hardware/MotherboardTests.cs)
+
+### Data buses, WRAM and CIRAM
+
+**Source trace.** `SettleCpuMemoryPins` folds the U3 selects into an M2-gated
+address range. A WRAM write opens a window at the mirrored physical index.
+At deselection or a change to read, `CloseRamWrite` consumes that index and
+checks the previous `KnownMask` before storing the previous byte. The board
+publishes and resolves the new drivers afterward. A CIRAM write closes by the
+same rule before a new PPU low address can replace the old AD sample. `Ram`
+owns the storage and pending index. `DataBus8` owns pending driver values,
+the settled byte and masks, and CPU retention. Setters leave the settled
+sample intact until `Resolve`. The board qualifies low dominance from the
+selected drivers. The bus applies it only on the specified conflicting bits.
+`RetainCompletedTransfer` refreshes known driven bits at CPU closure.
+[Motherboard](../../src/SDNES.Core/Hardware/Motherboard.cs) ·
+[Ram](../../src/SDNES.Core/Hardware/Ram.cs) ·
+[DataBus8](../../src/SDNES.Core/Hardware/DataBus8.cs) ·
+[SRAM contract](../Architecture/ExecutionBaseline.md#sram-follows-pins)
+
+**Evidence and disposition.** The tests check a `$96` store from the old
+sample, one store per window, unknown-data failure without a store, reset
+cancellation, and `$E5` to `$55` per-bit retention. The nullable full-byte
+drives and the fixture-only injected mask aggregate have distinct purposes.
+`SignalId` identifies a bus in fault output and fixture evidence. Keep the
+identifier consistent with that evidence. The owner decision is whether the
+two settled buses and board-owned closure make the digital contract clear.
+[VAL-SRAM-001–004 and VAL-BUS-001](../Validation/ValidationStrategy.md) ·
+[Memory tests](../../tests/SDNES.Core.Tests/Hardware/MemoryAccessTests.cs) ·
+[Bus tests](../../tests/SDNES.Core.Tests/Hardware/DataBus8Tests.cs)
+
+### CPU instruction core
+
+**Source trace.** `CpuCore` owns registers, opcode/mode state, effective
+address and the prepared bus cycle. Follow an absolute-X load from
+`LatchAbsoluteAddressHigh` through `PrepareIndexedAccess`. The low-byte adder
+publishes a tentative address with the old page and the core retains the
+corrected address separately. `CompleteTentativeIndexedRead` chooses the
+corrected read when required or consumes the coincident byte. The tentative
+access can reach and affect a PPU register. For a read-modify-write, follow
+`CompleteMemoryOperandRead` to `WriteOriginalOperand` and the subsequent
+result write. Interrupt recognition and vector selection are separate from
+stack and bus-cycle sequencing. Names distinguish preparing, latching and
+completing, and the page-carry comment explains the extra access.
+[CPU core](../../src/SDNES.Core/Hardware/Cpu/CpuCore.cs) ·
+[Bus cycles](../../src/SDNES.Core/Hardware/Cpu/CpuCore.BusCycles.cs) ·
+[Interrupts](../../src/SDNES.Core/Hardware/Cpu/CpuCore.Interrupts.cs) ·
+[CPU contract](../Hardware/CpuCorePlan.md)
+
+**Evidence and disposition.** The pinned vectors exercise 2,560,000 CPU
+cases. Directed cases show the tentative read reaching `$2002` and clearing
+the write toggle, a dummy read on a store with no carry, and IRQ polling on
+branch paths. The partial files correspond to separate operations in the
+single CPU state machine. Owner review should trace the tentative access and
+an interrupt entry before accepting the cycle organization. Undocumented
+operations remain bounded by their documented digital model and fixtures.
+[VAL-004](../Validation/ValidationStrategy.md) ·
+[CPU cycle tests](../../tests/SDNES.Core.Tests/Hardware/Cpu/CpuBusCycleTests.cs) ·
+[Interrupt tests](../../tests/SDNES.Core.Tests/Hardware/Cpu/CpuInterruptAndUndocumentedTests.cs) ·
+[Reference board tests](../../tests/SDNES.Core.Tests/Hardware/ReferenceBoardTests.cs)
+
+### RP2A03G bus interface and DMA
+
+**Source trace.** `Rp2A03G` owns M2 phase, external address and direction,
+GET/PUT, DMA arbitration and the internal retained byte. Cycle closure
+consumes the old sample and returns whether the board should retain an
+external transfer. An ordinary or held `$4015` read acknowledges the APU and
+uses the internal retained bit 5. The DMA paths can still complete external
+traffic while sharing that internal read. `SelectCpuBusOwner` leaves writes
+unheld, then considers DMC halt/dummy/fetch and OAM GET/PUT. An OAM GET saves
+a buffered byte. The matching PUT publishes `$2004`, consumes the byte and
+advances the offset. A DMC fetch can take a GET and leave OAM to retry its
+offset. `InternalReadAddress` combines the held CPU high bits and DMA low
+bits on DMA reads, explaining controller and `$4015` overlap.
+[CPU interface](../../src/SDNES.Core/Hardware/Cpu/Rp2A03G.cs) ·
+[DMA](../../src/SDNES.Core/Hardware/Cpu/Rp2A03G.Dma.cs) ·
+[RP2A03 contract](../Hardware/Rp2A03Plan.md)
+
+**Evidence and disposition.** The `$4015` test holds an outside drive across
+cycle close and then releases it to check the prior external retention. DMA
+tests cover DMC insertion, controller-address overlap, the held APU read,
+and reset during an OAM PUT. `CompleteCoreRead(..., held: true)` services
+the read and its side effects without completing core progress. The method
+name understates that distinction. `PublishCpuBusStrobe` also signals an M2
+settle point when there is no write byte. Both naming findings are optional
+cleanup. The owner should confirm the split between servicing a held read,
+advancing the CPU, and refreshing external retention. [VAL-005](../Validation/ValidationStrategy.md) ·
+[RP2A03G tests](../../tests/SDNES.Core.Tests/Hardware/Cpu/Rp2A03GTests.cs) ·
+[DMA tests](../../tests/SDNES.Core.Tests/Hardware/Cpu/DmaTests.cs)
+
+### RP2C02G CPU port, raster and memory bus
+
+**Source trace.** `Rp2C02G` owns CPU register state, the I/O latch, VRAM read
+buffer, scroll registers `v` and `t`, raster, OAM, palette and rendering
+pipelines. At a `$2002` select, `SettleCpuPort` samples status, clears vblank
+and the write toggle, and can suppress an imminent vblank set. `AdvanceDot`
+latches the pending sprite result and returns updated sprite bits for a held
+read. The board resolves that byte before publishing PPU memory. For a
+rendering `$2007` read, follow the selected read closing, the port restart,
+`PublishMemoryPhase`, and `SettlePpuMemoryPins`. A newly asserted read can
+drive from the old low address before ALE captures AD once at that dot. An
+ALE-only phase can follow settled AD while transparent. The following data
+phase is sampled before the raster publishes its new drives. For sprites,
+follow evaluation into secondary OAM, pattern returns into the output units,
+then sprite selection and the pending sprite-zero comparison. Independent
+strobes and retained latches expose ordering that a single address-only
+operation would hide. [Raster](../../src/SDNES.Core/Hardware/Ppu/Rp2C02G.cs) ·
+[CPU port](../../src/SDNES.Core/Hardware/Ppu/Rp2C02G.CpuPort.cs) ·
+[Memory port](../../src/SDNES.Core/Hardware/Ppu/Rp2C02G.MemoryPort.cs) ·
+[Background](../../src/SDNES.Core/Hardware/Ppu/Rp2C02G.Background.cs) ·
+[Sprites](../../src/SDNES.Core/Hardware/Ppu/Rp2C02G.Sprites.cs) ·
+[PPU contract](../Hardware/PpuPlan.md)
+
+**Evidence and disposition.** Directed cases exercise vblank suppression,
+held sprite status, transparent ALE, and rendering `$2007` overlap. The
+`rendering-read` differential covers all four startup offsets. Names such
+as `v`, `t`, ALE and AD preserve correspondence with the hardware references.
+`ppuReadWasActive` denotes prior **memory** read activity in a class with
+both PPU ports. A more specific name would help a reader distinguish it from
+the CPU-port read. Owner review should confirm the selected settle order.
+Exact coincident OAM strobes remain unqualified. D34 immediate row copy is an
+inherited limitation. D43 uses the previously approved selected-secondary Y
+convention. The tests assert that convention, and the physical transition
+still needs independent evidence. [PPU timing tests](../../tests/SDNES.Core.Tests/Hardware/Ppu/PpuRegisterAndTimingTests.cs) ·
+[Background tests](../../tests/SDNES.Core.Tests/Hardware/Ppu/PpuBackgroundTests.cs) ·
+[Sprite tests](../../tests/SDNES.Core.Tests/Hardware/Ppu/PpuSpriteTests.cs) ·
+[OAM qualification limits](../Validation/AccuracyCoinOamData.md#correction-scope-and-evidence) ·
+[D43 evidence](../Validation/ValidationStrategy.md#first-sprite-load-after-resuming-rendering)
+
+### APU and DMC output
+
+**Source trace.** `AudioProcessingUnit` owns register decode and frame
+sequencing. Follow `$4017` through `LatchRegisterWrite` and the parity-dependent
+delay to `RestartFrameSequence`. The active mode can differ from the programmed
+mode during that interval. At a coincident half-frame clock, the old length
+control is applied before pending register writes. The frame clock inhibit
+window prevents an overlapping restart from clocking units twice. `ApuStatusPort`
+clears the CPU IRQ request when `$4015` is sampled and can leave the readable
+flag until GET. Each channel owns its timer and output state. A pulse reload
+advances its duty index, while length, envelope and sweep govern its digital
+level. The DMC separates reader buffer and output shifter. Its request and
+returned byte cross the CPU DMA boundary, while the timer advances DAC state.
+[APU](../../src/SDNES.Core/Hardware/Apu/AudioProcessingUnit.cs) ·
+[Status port](../../src/SDNES.Core/Hardware/Apu/ApuStatusPort.cs) ·
+[Pulse](../../src/SDNES.Core/Hardware/Apu/PulseChannel.cs) ·
+[DMC](../../src/SDNES.Core/Hardware/Apu/DeltaModulationChannel.cs) ·
+[APU contract](../Hardware/ApuPlan.md)
+
+**Evidence and disposition.** Directed cases cover both `$4017` write
+parities, the shared half-frame window, readable status versus IRQ request,
+pulse sweep and triangle DAC holding. DMC edge tests cover timer and direct
+DAC writes, terminal fetch and rate reload. `ProgrammedFiveStepMode` and
+`FiveStepMode` refer to different state. The latter could be named
+`ActiveFiveStepMode` for symmetry. Owner review should confirm the delayed
+effects and the digital DMC rate rule. The physical latch phase and analog
+output are outside this qualification. [APU tests](../../tests/SDNES.Core.Tests/Hardware/Apu/AudioProcessingUnitTests.cs) ·
+[DMC tests](../../tests/SDNES.Core.Tests/Hardware/Apu/DeltaModulationChannelTests.cs) ·
+[Cross-boundary observations](../../tests/SDNES.Core.Tests/ObservationTests.cs)
+
+### NROM cartridge
+
+**Source trace.** The loader validates the supported image subset and creates
+the ROM image. `NromBoard` maps PRG by its address mask and CHR by the pattern
+index. The board uses PPU A13 to select CHR or CIRAM, then `MapNametableAddress`
+selects CIRAM A10 from A10 or A11 according to mirroring. Selected PRG can
+drive during a CPU write. The motherboard resolves contention and ROM storage
+remains read-only. `ReadMappedProgramByte` follows a CPU address, while
+`ReadProgramByte` reads a physical index for inspection. This distinction
+keeps mirrored access and physical image reads understandable.
+[Loader](../../src/SDNES.Core/Cartridges/CartridgeImageLoader.cs) ·
+[NROM board](../../src/SDNES.Core/Hardware/NromBoard.cs) ·
+[NROM wiring contract](../Hardware/CartridgeScope.md#nrom-board-wiring)
+
+**Evidence and disposition.** Directed cases cover all four PRG-size and
+mirroring combinations and PRG contention without mutation. The local
+fixtures cover equivalent iNES and NES 2.0 images and mapper-1 rejection.
+Owner review should confirm direct NROM decoding and fixed mirroring as the
+boundary for this revision. [NROM tests](../../tests/SDNES.Core.Tests/Hardware/NromBoardTests.cs) ·
+[Local image tests](../../tests/SDNES.Core.Tests/Validation/LocalNromDemonstrations.cs)
+
+### Standard controllers
+
+**Source trace.** On `$4016`, the CPU publishes OUT0 on PUT. `SettleControllerPorts`
+applies parallel load even between CPU strobes. The controller owns the
+active-low shift register, loads while the strobe is held and shifts on
+read-select release. The board inverts the serial input onto D0 and handles
+the D0–D4 drive and disconnected-port behavior. [Motherboard](../../src/SDNES.Core/Hardware/Motherboard.cs) ·
+[Controller](../../src/SDNES.Core/Hardware/StandardController.cs) ·
+[Controller contract](../Hardware/CartridgeScope.md#standard-controllers)
+
+**Evidence and disposition.** Directed cases cover held controller load,
+contiguous select, and disconnected pads with retained upper bits.
+`StandardController.Update` obscures the fact that it applies port levels
+and detects read release. `ApplyPortLevels` is a possible name. Owner review
+should confirm the polarity, clock rules and board-owned DMA overlap.
+[Controller tests](../../tests/SDNES.Core.Tests/Hardware/ControllerTests.cs) ·
+[DMA overlap tests](../../tests/SDNES.Core.Tests/Hardware/Cpu/DmaTests.cs)
+
+### Machine and observation boundary
+
+**Source trace.** `NesMachine` owns control admission, session, queued input
+and reset, and the execution loop. The motherboard owns hardware state. At
+a settled action the observation code publishes digital pixels at PPU dot
+boundaries and DAC changes at CPU boundaries. Physical inspection reads
+arrays through the owning device. Presentation and host pacing sit beyond
+these observations. This is the supporting boundary for traceability and
+determinism under VAL-009. [Machine](../../src/SDNES.Core/NesMachine.cs) ·
+[Observation](../../src/SDNES.Core/NesMachine.Observation.cs) ·
+[Machine API](../Architecture/MachineApi.md)
+
+**Evidence and disposition.** Machine and observation tests exercise
+session/reset boundaries, physical inspection and samples at retained bus
+boundaries. The independent A/V replay and directed coverage support the
+digital observation boundary. Practical audio, physical presentation and
+input responsiveness remain separate [desktop review items](#remaining-presentation-audio-and-usability-limits).
+[Machine tests](../../tests/SDNES.Core.Tests/NesMachineTests.cs) ·
+[Observation tests](../../tests/SDNES.Core.Tests/ObservationTests.cs)
+
+### Owner decisions to record
+
+| Decision | Disposition in this review |
+| --- | --- |
+| Record component source acceptance | Open for each hardware component above. Use the representative trace and its corresponding functional evidence. |
+| Request any naming refinement before acceptance | `StepClockEdge`, `CompleteCoreRead`, `PublishCpuBusStrobe`, `ppuReadWasActive`, `FiveStepMode`, and `StandardController.Update` are readability findings. The traces identify their current behavior. The qualified source has no edits from this review. |
+| Choose whether to seek additional hardware evidence | Carry forward the inherited OAM coincidence, D34 row-copy and D43 pre-render limits, plus the documented boundaries of the digital reset, NROM and APU models. |
+| Record desktop hands-on disposition | Review display cadence, audible delivery, and controls on the target setup. |
+| Decide on a release | Separate owner decision. |
