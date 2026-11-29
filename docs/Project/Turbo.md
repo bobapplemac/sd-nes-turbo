@@ -2226,6 +2226,36 @@ throughput and higher estimated missing SDL input.
 The restored build passed all 383 Release cases and the
 keyboard controller smoke test.
 
+### Exact PCM sample clock trials
+
+Two trials replaced the resampler's absolute sample-edge division.
+One carried a fractional master edge from sample to sample. The
+other divided a batch-relative 64-bit numerator for each sample.
+Both kept the original integer rounding. Three interleaved Windows
+Release JIT pairs per interval produced identical float-bit digests
+for 48,275,000 samples per run. The table reports median wall time.
+
+| Transitions between DAC changes | Original, first comparison | Fractional carry | Original, second comparison | Batch-relative division |
+| ---: | ---: | ---: | ---: | ---: |
+| 360,000 | 89 ms | 196 ms | 86 ms | 205 ms |
+| 3,072 | 188 ms | 200 ms | 189 ms | 216 ms |
+| 384 | 477 ms | 491 ms | 479 ms | 464 ms |
+
+The fractional-carry trial's two 30-second native-paced local NROM
+pairs moved from 41.08 to 41.09 and from 41.89 to 42.30 million
+transitions/s. Estimated missing SDL input changed from 60,936 to
+61,748 and from 34,922 to 20,673 samples. One candidate run omitted
+two frames before submission. All four had zero video transport
+drops, skipped PCM, or audio overruns. The audio controls smoke
+test passed, and video and WAV hashes matched canonical SD-NES at
+each startup alignment.
+
+Both sample clock changes were discarded after the isolated trials.
+The retained regression cases check DAC changes just before, on,
+and after each sample boundary at 8, 44.1, 48, and 192 kHz. They check
+both single-sample drains and a multi-sample batch at a large absolute
+master timestamp.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and

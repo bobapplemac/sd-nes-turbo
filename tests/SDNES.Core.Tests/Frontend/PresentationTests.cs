@@ -139,6 +139,37 @@ public sealed class PresentationTests
     }
 
     [TestMethod]
+    [DataRow(8000)]
+    [DataRow(44100)]
+    [DataRow(48000)]
+    [DataRow(192000)]
+    public void ResamplingKeepsExactDacBoundaryAtEachSampleRate(int rate)
+    {
+        AudioEvent initial = new(Guid.Empty, ulong.MaxValue - 1_000_000, 0, 0, 0, 0, 0);
+        var resampler = new NtscAudioResampler(initial, rate);
+        Assert.AreEqual(0f, resampler.ResampleThrough(initial.Edge, []).Single());
+        var allChanges = new List<AudioEvent>();
+        var expected = new List<float> { 0 };
+
+        for (ulong sample = 1; sample <= 100; sample++)
+        {
+            ulong sampleEdge = initial.Edge + sample * 472_500_000 / (11 * (ulong)rate);
+            AudioEvent atSample = initial with { Edge = sampleEdge, Dmc = (sample & 1) == 0 ? (byte)15 : (byte)50 };
+            AudioEvent beforeSample = atSample with { Edge = sampleEdge - 1, Dmc = 100 };
+            AudioEvent afterSample = atSample with { Edge = sampleEdge + 1, Dmc = 1 };
+            AudioEvent[] changes = [beforeSample, atSample, afterSample];
+            float current = (float)NesAudioMixer.Mix(atSample);
+            Assert.AreEqual(current, resampler.ResampleThrough(afterSample.Edge, changes).Single());
+            allChanges.AddRange(changes);
+            expected.Add(current);
+        }
+
+        var oneBatch = new NtscAudioResampler(initial, rate);
+        CollectionAssert.AreEqual(expected.ToArray(),
+            oneBatch.ResampleThrough(allChanges[^1].Edge, allChanges.ToArray()).ToArray());
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public void AudioPlaybackRestartsAtTheFirstSurvivingLevelAndClosesWithItsSession(bool useSharedState)
