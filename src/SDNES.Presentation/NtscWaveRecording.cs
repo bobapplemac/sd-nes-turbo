@@ -57,7 +57,7 @@ public sealed class NtscWaveRecording : IDisposable
             return;
         }
 
-        AudioEvent[] changes = batch.Records.ToArray();
+        ReadOnlySpan<AudioEvent> changes = batch.AsSpan();
         int nextChange = 0;
         if (resampler is null)
         {
@@ -80,7 +80,7 @@ public sealed class NtscWaveRecording : IDisposable
                 int firstChange = nextChange;
                 while (nextChange < changes.Length && changes[nextChange].Edge <= chunkEnd)
                     nextChange++;
-                wave.WriteSamples(resampler.ResampleThrough(chunkEnd, changes.AsSpan(firstChange, nextChange - firstChange)));
+                wave.WriteSamples(resampler.ResampleThrough(chunkEnd, changes[firstChange..nextChange]));
                 recordedThroughEdge = chunkEnd;
             }
         }

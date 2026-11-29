@@ -742,3 +742,94 @@ The final 30.78-second Windows local-ROM run advanced 41.92 million
 equivalent transitions per second. Avalonia recorded 1,740 draw lists
 for 1,741 submitted frames out of 1,805 generated. SDL reported
 104 shortfall requests and zero queue overruns.
+
+### Audio and video drain order
+
+Draining audio before the bitmap update failed to reduce SDL shortfalls
+in the three native-paced local-ROM pairs. The median estimated missing
+input rose from 33,795 to 35,572 samples, even though both variants
+had zero overruns. The two authored pairs split directions. Local-ROM
+PCM submission averaged 44,721–45,655 samples per wall second across
+both orders. At a nominal 48 kHz device rate, even the player's 3%
+slowdown would consume about 46,560 input samples per second. During
+these runs emulation fell behind the playback clock. The test provides
+no evidence for changing the drain order.
+
+### Full CPU bus strobe trial
+
+The trial settled the CPU cycle's address, direction, and controller
+selection at its boundary. The phase-nine strobe raised M2 and the
+phase-twelve strobe drove write data. Both still requested motherboard
+settlement at those timestamps so RAM, cartridge and PPU-port timing
+retained their established ordering. Reset still republished the full
+bus after the reset-line transition.
+
+All 379 fixture-enabled Release cases passed. The native AccuracyCoin
+run matched the canonical 147/147 result page. Both normalized
+differential workloads and the independently built public video and
+WAV replays matched at all four startup alignments. The Windows and
+Linux desktop publishes launched with a local ROM. The Windows
+fullscreen and WSLg audio-control smoke tests also passed.
+
+Three interleaved 96-million-transition Release pairs put the
+bare-board median at 63.15 million equivalent transitions/s before
+the split and 66.22 million/s after it. Manual machine and uncapped
+runner medians moved from 56.10 to 55.39 and from 53.95 to 53.46
+million/s, respectively. Each workload's observed ranges overlapped.
+Windows gameplay was slower and had more estimated missing audio
+input in five of six local-ROM pairs. The 30-second pair moved from
+42.05 to 41.45 million transitions/s and from 26,521 to 48,702
+estimated missing samples. The full split was rejected.
+
+Moving only the M2 publication raised the Windows local-ROM median
+from 40.41 to 40.63 million transitions/s. The corresponding
+bare-board median fell from 69.44 to 65.21 million/s and the runner
+median fell from 53.01 to 52.28 million/s. The M2-only trial passed the
+fixture suite and independent comparisons. The measured system
+tradeoff favored keeping the existing strobe implementation.
+
+### Audio observation snapshots
+
+Live playback and WAV recording walk each drained DAC batch as a
+`ReadOnlySpan<AudioEvent>`. The reader snapshots the queue under its
+lock and both consumers reuse that array. The existing read-only
+list remains available. A span over a caller-supplied list uses a
+snapshot of that list.
+
+In three interleaved Windows local-ROM pairs of eight simulated seconds, median
+managed allocation fell from 68.61 MB to 67.66 MB. The throughput
+ranges overlapped. Both builds allocated about 112.74 MB in the
+headless A/V workload, whose authored ROM produces few DAC changes.
+All 380 fixture-enabled Release tests passed, including the new
+test for retained snapshots and caller-supplied records. Fullscreen
+input passed on Windows, and live audio controls passed on WSLg.
+The Windows and Linux x64 packages launched with a local ROM.
+Normalized traces, public video and WAV matched the reference at all
+four startup alignments. AccuracyCoin matched the complete canonical
+result page.
+
+### Production source size
+
+Counts cover tracked C# source under `src`, including comments and
+blank lines. Build output and tests are outside that scope. Machine
+API counts the files at the core project root. Board and bus code
+counts `Hardware` outside the CPU, PPU, and APU directories.
+
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Audio snapshot package |
+| --- | ---: | ---: | ---: |
+| **Core total** | **5,983** | **5,417** | **5,401** |
+| CPU | 1,650 | 1,659 | 1,653 |
+| PPU | 1,366 | 1,362 | 1,362 |
+| APU | 789 | 789 | 789 |
+| Board and bus code | 642 | 603 | 572 |
+| Machine API | 706 | 645 | 655 |
+| Cartridge | 215 | 215 | 215 |
+| Observation | 615 | 144 | 155 |
+| Desktop | 1,628 | 1,015 | 1,232 |
+| Presentation | 1,255 | 746 | 746 |
+| CLI | 251 | 187 | 187 |
+
+The continuation shrank the board and bus code through direct memory
+addressing and controller state. Desktop source grew as live audio,
+fullscreen and playback controls gained functionality. Core source
+review and final acceptance remain with the owner.

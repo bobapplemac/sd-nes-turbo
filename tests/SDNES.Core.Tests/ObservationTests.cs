@@ -8,6 +8,28 @@ namespace SDNES.Core.Tests;
 public sealed class ObservationTests
 {
     [TestMethod]
+    public void BatchSpanUsesTheRetainedRecordsAcrossLaterDrains()
+    {
+        using var reader = new ObservationReader<int>(capacity: 2);
+        reader.Publish([1, 2, 3]);
+        ObservationBatch<int> batch = reader.ReadAvailable();
+        ReadOnlySpan<int> snapshot = batch.AsSpan();
+        Assert.AreEqual(1UL, batch.DroppedCount);
+        Assert.IsTrue(snapshot.SequenceEqual([2, 3]));
+
+        reader.Publish(4);
+        Assert.IsTrue(reader.ReadAvailable().AsSpan().SequenceEqual([4]));
+        Assert.IsTrue(snapshot.SequenceEqual([2, 3]));
+
+        int[] replacement = [10, 20];
+        ObservationBatch<int> replaced = batch with { Records = replacement };
+        ReadOnlySpan<int> replacementSnapshot = replaced.AsSpan();
+        replacement[0] = 100;
+        Assert.IsTrue(replacementSnapshot.SequenceEqual([10, 20]));
+        Assert.IsTrue(replaced.AsSpan().SequenceEqual([100, 20]));
+    }
+
+    [TestMethod]
     public void DecoderTraceSeparatesCpuBusValidityFromM2AndWramSelect()
     {
         using var machine = StartMachine([0xEA]);

@@ -1,8 +1,19 @@
+using System.Collections.ObjectModel;
+
 namespace SDNES.Observation;
 
 public sealed record ObservationBatch<T>(IReadOnlyList<T> Records, ulong DroppedCount, bool Closed)
 {
     public ulong? FinalEdge { get; init; }
+
+    // Reader batches own a stable array. Caller-supplied lists are copied.
+    public ReadOnlySpan<T> AsSpan() =>
+        Records is ObservationSnapshot<T> snapshot ? snapshot.AsSpan() : Records.ToArray();
+}
+
+internal sealed class ObservationSnapshot<T>(T[] records) : ReadOnlyCollection<T>(records)
+{
+    public ReadOnlySpan<T> AsSpan() => (T[])Items;
 }
 
 public sealed class ObservationReader<T> : IDisposable
@@ -66,7 +77,7 @@ public sealed class ObservationReader<T> : IDisposable
         {
             T[] snapshot = records.ToArray();
             records.Clear();
-            return new ObservationBatch<T>(Array.AsReadOnly(snapshot), droppedCount, closed) { FinalEdge = finalEdge };
+            return new ObservationBatch<T>(new ObservationSnapshot<T>(snapshot), droppedCount, closed) { FinalEdge = finalEdge };
         }
     }
 

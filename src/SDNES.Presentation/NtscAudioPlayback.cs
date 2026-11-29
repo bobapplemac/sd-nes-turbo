@@ -54,7 +54,7 @@ public sealed class NtscAudioPlayback : IDisposable
         if (discontinuity)
             resampler = null;
 
-        AudioEvent[] changes = batch.Records.ToArray();
+        ReadOnlySpan<AudioEvent> changes = batch.AsSpan();
         int firstChange = 0;
         if (resampler is null)
         {
@@ -78,7 +78,7 @@ public sealed class NtscAudioPlayback : IDisposable
                 Discontinuity: true, Closed: false) { SkippedBacklogSamples = pendingSamples };
         }
 
-        IReadOnlyList<float> samples = resampler.ResampleThrough(endEdge, changes.AsSpan(firstChange));
+        IReadOnlyList<float> samples = resampler.ResampleThrough(endEdge, changes[firstChange..]);
         return new AudioPlaybackBatch(samples, droppedRecords, discontinuity, false);
     }
 
