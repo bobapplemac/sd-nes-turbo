@@ -10,6 +10,7 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args) => AppBuilder.Configure<DesktopApplication>()
         .UsePlatformDetect()
+        .With(new X11PlatformOptions { UseRetainedFramebuffer = true })
         .StartWithClassicDesktopLifetime(args);
 }
 

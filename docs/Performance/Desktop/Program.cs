@@ -65,6 +65,7 @@ internal sealed class DesktopBenchmark : Application
         if (measuredEdges <= 0 || scenario is not ("game" or "wav"))
             throw new ArgumentException("Use game or wav and a positive edge count.");
         AppBuilder.Configure<DesktopBenchmark>().UsePlatformDetect()
+            .With(new X11PlatformOptions { UseRetainedFramebuffer = true })
             .StartWithClassicDesktopLifetime([], ShutdownMode.OnMainWindowClose);
     }
 

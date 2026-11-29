@@ -11,6 +11,7 @@ bool InsideTrial(TraceEvent e) => e.TimeStamp.ToUniversalTime() >= start && e.Ti
 using var source = new EventPipeEventSource(args[0]);
 var allocations = new Dictionary<string, (long Bytes, int Ticks)>();
 var collections = new int[3];
+var collectionReasons = new Dictionary<(int Depth, string Reason), int>();
 double? suspension = null;
 double gcPauseMs = 0;
 int processContentions = 0;
@@ -28,7 +29,11 @@ source.Clr.GCAllocationTick += e =>
 source.Clr.GCStart += e =>
 {
     if (InsideTrial(e) && e.Depth is >= 0 and <= 2)
+    {
         collections[e.Depth]++;
+        var key = (e.Depth, e.Reason.ToString());
+        collectionReasons[key] = collectionReasons.GetValueOrDefault(key) + 1;
+    }
 };
 source.Clr.GCSuspendEEStart += e =>
 {
@@ -55,6 +60,8 @@ source.Clr.ContentionStop += e =>
 };
 source.Process();
 Console.WriteLine($"GC collections by depth: {string.Join(", ", collections)}. Complete GC suspension intervals: {gcPauseMs:F3} ms.");
+foreach (var (key, count) in collectionReasons.OrderBy(entry => entry.Key.Depth).ThenByDescending(entry => entry.Value))
+    Console.WriteLine($"GC reason, generation {key.Depth}: {key.Reason} ({count})");
 Console.WriteLine($"Managed monitor contention: process {processContentions} / {processContentionMs:F3} ms, worker {workerContentions} / {workerContentionMs:F3} ms.");
 Console.WriteLine("Sampled allocation tick weight (bytes) and tick count by type:");
 foreach (var allocation in allocations.OrderByDescending(entry => entry.Value.Bytes).Take(12))

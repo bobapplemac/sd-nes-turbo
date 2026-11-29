@@ -680,3 +680,31 @@ and 35,073 estimated missing input samples. The benchmark reported
 128 KiB heap threshold and generation-zero allocation of the frame-sized
 array. The source of the full collections and physical A/V timing remain
 unmeasured. Bare-metal Linux and macOS still need platform runs.
+
+### X11 software framebuffer retention
+
+EventPipe attributed all 246 full collections in an eight-second WSLg
+run to `InducedNotForced`. Avalonia reports that its X11 software
+renderer reallocates the window framebuffer when retention is off.
+The application and desktop benchmark now enable
+`X11PlatformOptions.UseRetainedFramebuffer`, which keeps one backing
+buffer per window. The matched trace recorded zero full collections and
+13 ms of GC suspension, down from 668 ms.
+[Avalonia issue](https://github.com/AvaloniaUI/Avalonia/issues/22800) ·
+[Framebuffer option](https://docs.avaloniaui.net/api/avalonia/x11platformoptions#useretainedframebuffer-property)
+
+In a paired 30-second local-ROM trial, full collections fell from 934
+to one. Process CPU time fell from 36.69 to 32.86 seconds. The control
+and retained runs submitted all 1,803 and 1,805 generated frames,
+respectively. Avalonia recorded 1,772 and 1,775 draw lists. Both runs
+had zero audio queue overruns. SDL shortfall requests were 56 and 67,
+respectively. Full-screen, keyboard input and audio transitions passed
+with retention enabled.
+
+To reproduce the GC measurement, launch the desktop benchmark with
+`DOTNET_EnableEventPipe=1`,
+`DOTNET_EventPipeConfig=Microsoft-Windows-DotNETRuntime:1:5` and
+`DOTNET_EventPipeOutputPath` set to a writable trace path. Use the CSV
+start and end timestamps with the `TraceReport` project to report
+collection reasons and suspension time for that interval.
+[EventPipe tracing](https://learn.microsoft.com/dotnet/core/diagnostics/eventpipe#trace-using-environment-variables)
