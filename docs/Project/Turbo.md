@@ -3318,6 +3318,61 @@ percentile. The change was retained for direct RAM operations and one
 owner for bus validation. The bare-board tradeoff and single-pair
 desktop comparison are recorded separately.
 
+### Cartridge selection during PPU memory settlement
+
+PPU data settlement uses the current A13 level to select CIRAM through
+the cartridge's nametable mapping. A CIRAM write holds the mapped
+address. The other paths close the pending write before sampling CIRAM
+or CHR ROM. Each path publishes one optional read byte to the bus.
+CIRAM mapping uses the cartridge that selected it. The diagnostic
+CIRAM address remains available when observing an empty cartridge slot.
+Address capture and the two reads on a newly asserted overlap retain
+their order.
+
+All 390 fixture-enabled Release tests passed, including the four NROM
+wirings and the held-read overlap. The render, transfer and
+rendering-time `$2007` workloads matched all 588 canonical checkpoints
+across four startup alignments. Digital video and WAV hashes matched at
+each alignment, and native AccuracyCoin matched 147/147 with zero skips.
+
+#### Warmed headless execution
+
+Two pairs per workload used opposite orders and the same harness binary
+at the default startup alignment. Each run warmed up for 768 million
+transitions and measured 384 million.
+
+| Workload | Median throughput, control to candidate (million transitions/s) | Median calling-thread CPU, control to candidate (seconds) |
+| --- | ---: | ---: |
+| Bare board | 87.10 to 88.01 | 4.438 to 4.367 |
+| Complete machine, controller polling | 71.79 to 73.36 | 5.336 to 5.250 |
+
+Both bare-board pairs used less calling-thread CPU. One complete-machine
+pair used less CPU and the other tied. Allocation and collection counts
+matched within each workload.
+
+#### Cold desktop startup
+
+The Windows local NROM pair opened at 40.92 and 40.90 million
+transitions/s. Readiness was 1,119 and 1,132 ms after managed entry.
+The first frame was observed 342 and 348 ms after readiness. Both
+runs reported zero SDL stream input shortfalls and transport drops.
+
+#### Sustained desktop delivery
+
+Both builds held native speed after 12 simulated seconds of warmup.
+Both reported zero SDL input shortfalls, PCM skips, queue overruns,
+video transport drops, and frame omissions.
+
+| Build | Wall seconds | Worker CPU seconds | Process CPU seconds | Generated / submitted frames | Sampled queued PCM range | Worst poll deficit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 60.091 | 42.22 | 47.36 | 3,612 / 3,611 | 1,354–2,838 | 1.95 ms |
+| Candidate | 60.016 | 42.14 | 46.97 | 3,607 / 3,607 | 1,269–2,881 | 3.44 ms |
+
+The candidate delivered all 80 warmed input changes. Key to updated
+draw-list timing was 9.11 ms at the median and 16.37 ms at the 95th
+percentile. The change was retained for the unified read drive and
+lower warmed CPU time. The desktop comparison covers one pair.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -3325,13 +3380,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | RAM closure sample |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | PPU memory routing |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,359** |
+| **Core total** | **5,983** | **5,417** | **5,360** |
 | CPU | 1,650 | 1,659 | 1,639 |
 | PPU | 1,366 | 1,362 | 1,321 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 550 |
+| Board and bus code | 642 | 603 | 551 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |
