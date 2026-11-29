@@ -44,7 +44,7 @@ internal sealed partial class Rp2C02G
 
     public void AdvanceCpuPortTime(ulong masterTransition) => currentMasterTransition = masterTransition;
 
-    public void SettleCpuPort(bool selected, ushort address, bool read, ulong masterTransition)
+    public byte? SettleCpuPort(bool selected, ushort address, bool read, ulong masterTransition)
     {
         AdvanceCpuPortTime(masterTransition);
         bool resetReleased = reset.Released;
@@ -75,10 +75,7 @@ internal sealed partial class Rp2C02G
         }
 
         cpuAccessSelected = selected;
-        if (selected && cpuAccessRead)
-            cpuDataDriver.Drive(cpuReadData);
-        else
-            cpuDataDriver.Release();
+        return selected && cpuAccessRead ? cpuReadData : null;
     }
 
     public void LatchSelectedControlWrite()
@@ -91,20 +88,19 @@ internal sealed partial class Rp2C02G
         }
     }
 
-    public bool DriveLiveSpriteStatusBits()
+    public byte? RefreshLiveSpriteStatusBits()
     {
         if (!cpuAccessSelected || !cpuAccessRead || selectedRegister != 2)
-            return false;
+            return null;
 
         // Only the sprite status bits track the raster while the access stays selected.
         byte liveStatusData = (byte)((cpuReadData & ~SpriteStatusMask) | ReadSpriteStatusBits());
         if (liveStatusData == cpuReadData)
-            return false;
+            return null;
 
         cpuReadData = liveStatusData;
         RefreshCpuIoLatch(liveStatusData, SpriteStatusMask);
-        cpuDataDriver.Drive(liveStatusData);
-        return true;
+        return liveStatusData;
     }
 
     private byte ReadSpriteStatusBits() =>

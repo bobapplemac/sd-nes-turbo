@@ -13,7 +13,6 @@ internal sealed partial class Rp2C02G
     private readonly Signal ale;
     private readonly Signal memoryReadN;
     private readonly Signal memoryWriteN;
-    private readonly DataBusDriver cpuDataDriver;
     private readonly DataBusDriver addressDataDriver;
     private readonly int startupPhaseOffset;
 
@@ -58,7 +57,6 @@ internal sealed partial class Rp2C02G
         this.memoryReadN = memoryReadN;
         this.memoryWriteN = memoryWriteN;
         this.startupPhaseOffset = startupPhaseOffset;
-        cpuDataDriver = cpuData.ConnectDriver();
         addressDataDriver = addressDataBus.ConnectDriver();
         ResetSpritePipeline();
     }

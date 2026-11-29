@@ -351,6 +351,7 @@ public sealed partial class PpuRegisterAndTimingTests
     private sealed class PpuFixture
     {
         private readonly DataBusDriver cpuDataDriver;
+        private readonly DataBusDriver ppuReadDriver;
         public Motherboard Board { get; }
         public Rp2C02G Ppu => Board.Ppu;
 
@@ -360,6 +361,7 @@ public sealed partial class PpuRegisterAndTimingTests
                 NromVariant.Nrom128, mirroring, prgRom ?? new byte[16384], chrRom ?? new byte[8192]);
             Board = new Motherboard(cartridge, ppuStartupOffset: startupOffset);
             cpuDataDriver = Board.CpuData.ConnectDriver();
+            ppuReadDriver = Board.CpuData.ConnectDriver();
             Board.AdvanceSharedResetAtCpuBoundary();
             Ppu.ApplyResetLineChange();
             for (int transition = 0; transition < startupOffset; transition++)
@@ -478,14 +480,18 @@ public sealed partial class PpuRegisterAndTimingTests
 
         private void SelectRegister(byte register, bool read, ulong? sampleTransition = null)
         {
-            Ppu.SettleCpuPort(selected: true, (ushort)(0x2000 | register), read,
-                sampleTransition ?? Board.MasterTransition);
+            if (Ppu.SettleCpuPort(selected: true, (ushort)(0x2000 | register), read,
+                sampleTransition ?? Board.MasterTransition) is byte data)
+                ppuReadDriver.Drive(data);
+            else
+                ppuReadDriver.Release();
         }
 
         private void DeselectRegister(ulong? sampleTransition = null)
         {
             Ppu.SettleCpuPort(selected: false, address: 0, read: false,
                 sampleTransition ?? Board.MasterTransition);
+            ppuReadDriver.Release();
         }
     }
 }

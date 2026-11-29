@@ -111,8 +111,11 @@ internal sealed class Motherboard
             // A held $2002 read only needs a new sprite status drive
             // when the raster can change those bits.
             Ppu.AdvanceDot();
-            if (Ppu.DriveLiveSpriteStatusBits())
+            if (Ppu.RefreshLiveSpriteStatusBits() is byte liveStatus)
+            {
+                cpuMemoryDataDriver.Drive(liveStatus);
                 ResolveCpuDataPins();
+            }
         }
         // A CPU /CS release can restart the PPUDATA read strobe between raster dots.
         if (Ppu.DotBoundary || Cpu.CpuCycleBoundary)
@@ -158,13 +161,15 @@ internal sealed class Motherboard
         bool read = CpuRead.Value;
         int wramAddress = address & (Ram.Capacity - 1);
         Wram.UpdateWriteWindow(wramAddress, WramSelected && !read, CpuData);
+        byte? registerRead = Ppu.SettleCpuPort(PpuRegistersSelected, address, read, MasterTransition);
         if (WramSelected && read)
             cpuMemoryDataDriver.Drive(Wram.ReadPhysicalByte(wramAddress));
         else if (ProgramRomSelected && Cartridge is NromBoard cartridge)
             cpuMemoryDataDriver.Drive(cartridge.ReadMappedProgramByte(address));
+        else if (registerRead is byte data)
+            cpuMemoryDataDriver.Drive(data);
         else
             cpuMemoryDataDriver.Release();
-        Ppu.SettleCpuPort(PpuRegistersSelected, address, read, MasterTransition);
         SettleControllerPorts(Cpu.ControllerReadPort, controllerLoad);
 
         ResolveCpuDataPins();

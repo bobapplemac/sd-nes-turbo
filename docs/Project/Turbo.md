@@ -2018,6 +2018,49 @@ frame before submission. All runs had zero video transport drops,
 skipped PCM, and audio overruns. The keyboard controller smoke
 test confirmed a Right press and release at the emulated port.
 
+### PPU register reads on the shared CPU bus drive
+
+The PPU CPU port now returns its full-byte read contribution to the
+motherboard. The settled selection lets PPU register reads use the
+driver already shared by WRAM and NROM program ROM. CPU writes and
+controller overlap keep their separate contributions.
+
+The PPU still samples the closing write before the next bus value
+resolves. The early PPUCTRL write still samples after resolution.
+When a held status read changes the live sprite bits, the PPU returns
+the updated byte and the motherboard resolves it at the same dot.
+
+All 383 fixture-enabled Release tests passed with zero skips.
+The accelerated render and transfer probes matched canonical
+SD-NES at all 392 checkpoints across the four startup alignments.
+Digital video and WAV hashes matched at all alignments. Native
+AccuracyCoin matched the canonical 147/147 result page with zero
+skips.
+
+Across three interleaved 384-million-transition Windows Release JIT
+bare-board pairs, median throughput moved from 80.54 to 78.90 million
+transitions/s. The trial ranges overlapped. Each run allocated
+9,080 bytes and recorded zero garbage collections.
+
+In three interleaved uncapped Windows desktop pairs using the
+authored NROM workload, median throughput moved from 62.45 to
+63.10 million transitions/s. The candidate was slower in the first
+pair, close in the reverse pair, and faster in the third. Two
+candidate runs each omitted a frame before submission. All six
+runs had zero video transport drops.
+
+In the two 30-second native-paced local NROM pairs, throughput
+moved from 41.83 to 42.23 and from 42.02 to 42.09 million
+transitions/s. Estimated missing SDL input fell from 35,202 to
+23,484 and from 28,778 to 26,685 samples. Runner CPU time moved
+from 23.09 to 23.50 and from 23.31 to 22.81 seconds. The candidate
+ran at 98.0–98.3% of native speed, advancing about 1.76 million
+CPU cycles and 5.26–5.28 million PPU dots per wall second and
+generating 58.9–59.1 frames/s. Each run allocated about 256 MB with
+16 Gen 0, two Gen 1, and one Gen 2 collection. All runs submitted
+every generated frame with zero transport drops, skipped PCM,
+or audio overruns. The keyboard controller smoke test passed.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -2025,13 +2068,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Shared CPU memory data drive |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Shared PPU register read drive |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,395** |
+| **Core total** | **5,983** | **5,417** | **5,394** |
 | CPU | 1,650 | 1,659 | 1,641 |
-| PPU | 1,366 | 1,362 | 1,340 |
+| PPU | 1,366 | 1,362 | 1,334 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 565 |
+| Board and bus code | 642 | 603 | 570 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |
