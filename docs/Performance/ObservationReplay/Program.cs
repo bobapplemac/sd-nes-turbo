@@ -4,14 +4,15 @@ using SDNES.Observation;
 using SDNES.Performance;
 using SDNES.Presentation;
 
+bool audioVideoOnly = args is ["--av-only"];
 foreach (int offset in new[] { 0, 2, 4, 6 })
 {
     using var machine = new NesMachine(ppuStartupOffset: offset);
     machine.InsertCartridge(BenchmarkFixture.Cartridge());
     machine.PowerOn();
-    using TraceCapture pins = machine.CreateTraceCapture(
+    using TraceCapture? pins = audioVideoOnly ? null : machine.CreateTraceCapture(
         ["Board.CpuData", "Board.CpuAddress", "Rp2C02G.AddressData", "Rp2C02G.ALE"], 8_192);
-    using TraceCapture trigger = machine.CreateTraceCapture(["Board.CpuData", "Board.MasterClock"], 512,
+    using TraceCapture? trigger = audioVideoOnly ? null : machine.CreateTraceCapture(["Board.CpuData", "Board.MasterClock"], 512,
         new TraceTrigger("Board.ResetN", TraceTriggerKind.Rising, 1));
     using var video = machine.OpenVideoReader(8_192);
     using var audio = new MemoryStream();
@@ -34,7 +35,7 @@ foreach (int offset in new[] { 0, 2, 4, 6 })
             if (state.Fault is not null)
                 throw new InvalidOperationException(state.Fault.ToString());
         }
-        if (batch % 13 == 0)
+        if (!audioVideoOnly && batch % 13 == 0)
         {
             MachineSnapshot snapshot = machine.GetSnapshot();
             snapshotWriter.Write(snapshot.State.Edge);
@@ -49,8 +50,10 @@ foreach (int offset in new[] { 0, 2, 4, 6 })
                 WriteReading(snapshotWriter, reading);
             }
         }
-        foreach (TraceCapture capture in new[] { pins, trigger })
+        foreach (TraceCapture? capture in new[] { pins, trigger })
         {
+            if (capture is null)
+                continue;
             ObservationBatch<TraceRecord> observations = capture.ReadAvailable();
             traceWriter.Write(observations.DroppedCount);
             traceWriter.Write(observations.Records.Count);
@@ -81,8 +84,9 @@ foreach (int offset in new[] { 0, 2, 4, 6 })
         throw new InvalidOperationException(recorder.IncompleteReason);
 
     // Session IDs are random and intentionally absent. Timing, values, masks and ordering are compared exactly.
-    Console.WriteLine($"{offset} snapshot={Hash(snapshotEvidence)} trace={Hash(traceEvidence)} "
-        + $"video={Hash(videoEvidence)} wav={Hash(audio)}");
+    string audioVideo = $"video={Hash(videoEvidence)} wav={Hash(audio)}";
+    Console.WriteLine(audioVideoOnly ? $"{offset} {audioVideo}" :
+        $"{offset} snapshot={Hash(snapshotEvidence)} trace={Hash(traceEvidence)} {audioVideo}");
 }
 
 static void WriteReading(BinaryWriter writer, SignalReading reading)

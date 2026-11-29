@@ -62,10 +62,10 @@ internal sealed class Motherboard
         bool resetReleaseStartsOnGet = true)
     {
         var ground = new Signal();
-        Cpu = new Rp2A03G(Oscillator.Clock, Reset.ResetN, NmiN, CartridgeIrqN, CpuAddress,
+        Cpu = new Rp2A03G(Reset.ResetN, NmiN, CartridgeIrqN, CpuAddress,
             CpuData, CpuRead, M2, M2Driven, CpuBusValid, ControllerRead1N, ControllerRead2N, Out0, Out1, Out2,
             resetReleaseStartsOnGet);
-        Ppu = new Rp2C02G(Oscillator.Clock, Reset.ResetN, NmiN, CpuAddress, CpuData, CpuRead,
+        Ppu = new Rp2C02G(Reset.ResetN, NmiN, CpuAddress, CpuData, CpuRead,
             PpuCpuChipSelectN, PpuUpperAddress, PpuAddressData, PpuAle, PpuReadN, PpuWriteN, ppuStartupOffset);
         Wram = new Mb8416A(CpuAddress, CpuData, WramChipEnableN, outputEnableN: ground, writeEnableN: CpuRead);
 
@@ -85,17 +85,20 @@ internal sealed class Motherboard
         controller2ReadBuffer = new ControllerReadBuffer(ControllerRead2N, ControllerSerial2N, CpuData);
     }
 
-    public void StepClockEdge()
+    public int TransitionsToNextAction => PpuAle.Value && PpuAddressData.ResolutionPending ? 1 :
+        Math.Min(Cpu.TransitionsToNextStrobe, Ppu.TransitionsToNextDot);
+
+    public void StepClockEdge(int transitions = 1)
     {
-        Oscillator.AdvanceMasterTransition();
+        Oscillator.AdvanceMasterTransition(transitions);
         // These selects still describe the closing CPU cycle. The resolved pins
         // feed the external DMA read. Only qualified controller bits can override retention.
         bool wramDrivingOamRead = !WramChipEnableN.Value && Cpu.OamDmaReading;
         bool retainControllerBits = Cartridge is not null && !CartridgeRomSelectN.Value && Cpu.DmaControllerReadOverlap;
         ControllerReadBuffer? selectedController = retainControllerBits
             ? ControllerRead1N.Value ? controller2ReadBuffer : controller1ReadBuffer : null;
-        Cpu.ClockCpuOnMasterEdge(wramDrivingOamRead);
-        Ppu.ClockPpuOnMasterEdge();
+        Cpu.AdvanceClock(transitions, wramDrivingOamRead);
+        Ppu.AdvanceClock(transitions);
         if (Cpu.ExternalTransferCompleted)
             CpuData.RetainCompletedTransfer(selectedController?.DrivenValue ?? 0, selectedController?.KnownMask ?? 0);
 
@@ -114,10 +117,9 @@ internal sealed class Motherboard
             Ppu.DriveMemoryPins();
             SettlePpuMemoryPins();
         }
-        else if (PpuAle.Value)
+        else if (PpuAle.Value && PpuAddressData.ResolutionPending)
         {
-            // The transparent latch still follows AD while ALE is held. With ALE
-            // low, these memories have no new address, strobe or data to settle.
+            // The transparent latch still follows any change to AD while ALE is held.
             SettlePpuMemoryPins();
         }
 

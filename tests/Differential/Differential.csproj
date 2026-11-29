@@ -5,6 +5,7 @@
     <AssemblyName>SDNES.Core.Tests</AssemblyName>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <DefineConstants Condition="'$(CoreProject)' == ''">$(DefineConstants);TURBO_SCHEDULER</DefineConstants>
     <CoreProject Condition="'$(CoreProject)' == ''">../../src/SDNES.Core/SDNES.Core.csproj</CoreProject>
   </PropertyGroup>
   <ItemGroup>

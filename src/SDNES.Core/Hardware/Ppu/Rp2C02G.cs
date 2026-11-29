@@ -7,7 +7,6 @@ internal sealed partial class Rp2C02G
     private const int VblankStartLine = 241;
     private const int PreRenderLine = 261;
 
-    private readonly Signal masterClock;
     private readonly Signal resetN;
     private readonly Signal nmiN;
     private readonly AddressBus16 cpuAddress;
@@ -23,7 +22,6 @@ internal sealed partial class Rp2C02G
     private readonly DataBusDriver addressDataDriver;
     private readonly int startupPhaseOffset;
 
-    private bool previousMasterClockLevel;
     private bool previousResetN;
     private int dotPhase;
     private int transitionsUntilInitialDot;
@@ -43,9 +41,10 @@ internal sealed partial class Rp2C02G
     private bool cpuVisibleSpriteOverflow;
 
     public bool RenderingEnabled { get; private set; }
+    public int TransitionsToNextDot => !resetN.Value ? int.MaxValue :
+        transitionsUntilInitialDot > 0 ? transitionsUntilInitialDot : MasterTransitionsPerDot - dotPhase;
 
     public Rp2C02G(
-        Signal masterClock,
         Signal resetN,
         Signal nmiN,
         AddressBus16 cpuAddress,
@@ -62,7 +61,6 @@ internal sealed partial class Rp2C02G
         if (startupPhaseOffset is not (0 or 2 or 4 or 6))
             throw new ArgumentOutOfRangeException(nameof(startupPhaseOffset));
 
-        this.masterClock = masterClock;
         this.resetN = resetN;
         this.nmiN = nmiN;
         this.cpuAddress = cpuAddress;
@@ -77,19 +75,14 @@ internal sealed partial class Rp2C02G
         this.startupPhaseOffset = startupPhaseOffset;
         cpuDataDriver = cpuData.ConnectDriver();
         addressDataDriver = addressDataBus.ConnectDriver();
-        previousMasterClockLevel = masterClock.Value;
         previousResetN = resetN.Value;
         ResetSpritePipeline();
     }
 
     private byte? horizontalCopyCpuD0;
 
-    public void ClockPpuOnMasterEdge()
+    public void AdvanceClock(int transitions)
     {
-        if (masterClock.Value == previousMasterClockLevel)
-            return;
-
-        previousMasterClockLevel = masterClock.Value;
         PixelAtThisEdge = null;
         DotBoundary = false;
         firstDotBoundary = false;
@@ -98,12 +91,13 @@ internal sealed partial class Rp2C02G
 
         if (transitionsUntilInitialDot > 0)
         {
-            firstDotBoundary = --transitionsUntilInitialDot == 0;
+            transitionsUntilInitialDot -= transitions;
+            firstDotBoundary = transitionsUntilInitialDot == 0;
             DotBoundary = firstDotBoundary;
         }
         else
         {
-            dotPhase = (dotPhase + 1) % MasterTransitionsPerDot;
+            dotPhase = (dotPhase + transitions) % MasterTransitionsPerDot;
             DotBoundary = dotPhase == 0;
         }
 

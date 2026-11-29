@@ -24,9 +24,11 @@ if (scenario is "board" or "catalog")
 
     void StepBoard(int edges)
     {
-        for (int edge = 0; edge < edges; edge++)
+        while (edges > 0)
         {
-            board.StepClockEdge();
+            int transitions = sampleCatalog ? 1 : Math.Min(edges, board.TransitionsToNextAction);
+            board.StepClockEdge(transitions);
+            edges -= transitions;
             if (sampleCatalog)
                 SignalCatalog.SampleSettledSignals(board, signals);
         }

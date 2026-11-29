@@ -181,6 +181,8 @@ The controller test now checks input changes for both ports on phase 1
 during the held parallel load. All 376 applicable Release cases passed with
 zero skips. The eight normalized differential runs and the four-alignment
 inherited replay matched the reference.
+The complete native menu matched 147/147 with zero skips and the reference
+result-page digest.
 
 | Workload | Before | After | Change |
 | --- | ---: | ---: | ---: |
@@ -193,3 +195,38 @@ transition trials. Desktop produced 67–68 measured frames and submitted
 PCM. Its presentation layer omitted 13–16 of those frames as execution
 got faster. This is about 45% of native throughput and still below the
 real-time gameplay target.
+
+### Fixed-phase scheduling
+
+The machine now advances by an elapsed transition count to the next CPU
+strobe, PPU dot, input, requested stop, or pacing limit. The CPU phase
+counter uses strobes at 0, 9, 12 and 17. The PPU tracks the next dot from
+reset offset and then its eight-transition phase. The oscillator no longer
+drives these dividers. Its legacy observation level is derived from elapsed
+time. The board retains its order of sampling old data, publishing CPU
+strobes, advancing the raster, settling memory and sampling reset. A pending
+AD change while ALE is held forces a one-transition interval, preserving
+transparent address capture. An exception reports the attempted strobe and
+the prior logical transition even when the intervening time advanced
+arithmetically.
+
+All 377 applicable cases passed with zero skips, including a directed fault
+after a quiet interval. Canonical replay used individual transitions and
+Turbo replay used the new scheduler. All eight workload and alignment pairs
+matched. The four accelerated video and WAV digests and the inherited
+diagnostic replay matched independently. The inherited signal capture uses
+individual transitions until it is retired.
+
+| Workload | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Bare board | 30.16M | 51.48M | +70.7% |
+| Headless | 25.20M | 42.73M | +69.6% |
+| Desktop live | 19.45M | 33.46M | +72.0% |
+| Desktop WAV | 15.88M | 31.73M | +99.8% |
+
+These are median equivalent transitions/s over three interleaved trials.
+The bare-board workload uses the scheduler after this change. Headless
+reached 99.5% of native throughput and live desktop reached 77.9%. One
+desktop trial with native pacing set reached 27.07 million/s and generated
+69 frames, with 34 omitted by presentation. The next bottlenecks are runner
+admission and delivery of individual pixels to the game window.

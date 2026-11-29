@@ -12,6 +12,9 @@ int offset = int.Parse(args[0]);
 int end = int.Parse(args[1]);
 int detailStart = int.Parse(args[2]);
 const int checkpointInterval = 65_536;
+const int pressEdge = 123;
+const int resetEdge = 2_601_233;
+const int releaseEdge = 2_601_407;
 byte[] image = args[3] switch
 {
     "render" => BenchmarkFixture.MakeNromImage(),
@@ -23,24 +26,39 @@ using var buffer = new MemoryStream();
 using var records = new StreamWriter(buffer, leaveOpen: true);
 SettledBehavior previous = SettledBehavior.Read(board);
 Record(0, "Power", previous);
-for (int edge = 1; edge <= end; edge++)
+int edge = 0;
+while (edge < end)
 {
+#if TURBO_SCHEDULER
+    int nextInput = edge < pressEdge ? pressEdge :
+        edge < resetEdge ? resetEdge : edge < releaseEdge ? releaseEdge : end;
+    int untilCheckpoint = checkpointInterval - edge % checkpointInterval;
+    int advance = Math.Min(board.TransitionsToNextAction,
+        Math.Min(untilCheckpoint, Math.Min(end - edge, nextInput - edge)));
+#else
+    int advance = 1;
+#endif
+    edge += advance;
     switch (edge)
     {
-        case 123:
+        case pressEdge:
             board.Controller1!.PressedButtons = ControllerButtons.A | ControllerButtons.Right;
             break;
-        case 2_601_233:
+        case resetEdge:
             board.Reset.RequestWarmReset();
             break;
-        case 2_601_407:
+        case releaseEdge:
             board.Controller1!.PressedButtons = ControllerButtons.None;
             break;
     }
 
     try
     {
+#if TURBO_SCHEDULER
+        board.StepClockEdge(advance);
+#else
         board.StepClockEdge();
+#endif
     }
     catch (UndefinedHardwareSampleException exception)
     {

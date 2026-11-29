@@ -7,9 +7,9 @@ internal sealed class MasterOscillator
     public Signal Clock { get; } = new() { Value = true };
     public ulong MasterTransition { get; private set; }
 
-    public void AdvanceMasterTransition()
+    public void AdvanceMasterTransition(int transitions = 1)
     {
-        Clock.Value = !Clock.Value;
-        MasterTransition++;
+        MasterTransition += (uint)transitions;
+        Clock.Value = (MasterTransition & 1) == 0;
     }
 }

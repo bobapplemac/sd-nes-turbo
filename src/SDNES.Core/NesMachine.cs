@@ -113,8 +113,9 @@ public sealed partial class NesMachine : IDisposable
         RequirePowerState(MachinePowerState.Paused);
         return MeasureManualStep(() =>
         {
-            for (int edge = 0; edge < count && AdvanceOneEdge(); edge++)
+            while (count > 0 && Advance(count, out int advanced))
             {
+                count -= advanced;
             }
         });
     });
@@ -124,7 +125,7 @@ public sealed partial class NesMachine : IDisposable
         RequirePowerState(MachinePowerState.Paused);
         return MeasureManualStep(() =>
         {
-            while (AdvanceOneEdge() && !motherboard!.Cpu.CpuCycleBoundary)
+            while (Advance(Rp2A03G.MasterTransitionsPerCpuCycle, out _) && !motherboard!.Cpu.CpuCycleBoundary)
             {
             }
         });
@@ -135,7 +136,7 @@ public sealed partial class NesMachine : IDisposable
         RequirePowerState(MachinePowerState.Paused);
         return MeasureManualStep(() =>
         {
-            while (AdvanceOneEdge() && !motherboard!.Ppu.DotBoundary)
+            while (Advance(Rp2A03G.MasterTransitionsPerCpuCycle, out _) && !motherboard!.Ppu.DotBoundary)
             {
             }
         });
@@ -169,7 +170,7 @@ public sealed partial class NesMachine : IDisposable
     public MachinePerformanceSnapshot GetPerformanceSnapshot() => AdmitControl(() =>
     {
         long runningTicks = runningSince is long started ? Stopwatch.GetTimestamp() - started : 0;
-        // The RP2A03G divider advances on every master edge, including reset and DMA.
+        // Count equivalent RP2A03G cycles, including reset and DMA.
         return new MachinePerformanceSnapshot(sessionId, powerState, settledClock.Edge,
             settledClock.Edge / Rp2A03G.MasterTransitionsPerCpuCycle, elapsedPpuDots, generatedVideoFrames,
             Stopwatch.GetElapsedTime(0, activeExecutionTicks + runningTicks), masterEdgesPerSecond);
@@ -205,10 +206,16 @@ public sealed partial class NesMachine : IDisposable
         return input;
     }
 
-    private bool AdvanceOneEdge()
+    private bool Advance(int limit, out int advanced)
     {
         Motherboard board = motherboard!;
-        ulong attemptedEdge = checked(settledClock.Edge + 1);
+        advanced = traces.Count == 0 ? Math.Min(limit, board.TransitionsToNextAction) : 1;
+        // Inputs can land between hardware strobes and must be applied before
+        // the machine settles that timestamp.
+        if (pendingInputs.TryPeek(out _, out var next))
+            advanced = (int)Math.Min((ulong)advanced, next.TargetEdge - settledClock.Edge);
+
+        ulong attemptedEdge = checked(settledClock.Edge + (uint)advanced);
         while (pendingInputs.TryPeek(out ScheduledInput? scheduled, out var priority) && priority.TargetEdge == attemptedEdge)
         {
             pendingInputs.Dequeue();
@@ -223,10 +230,17 @@ public sealed partial class NesMachine : IDisposable
 
         try
         {
-            board.StepClockEdge();
+            board.StepClockEdge(advanced);
         }
         catch (UndefinedHardwareSampleException exception)
         {
+            int quietTransitions = advanced - 1;
+            settledClock = settledClock with
+            {
+                Edge = attemptedEdge - 1,
+                MasterClock = ((attemptedEdge - 1) & 1) == 0,
+                CpuCyclePhase = settledClock.CpuCyclePhase + quietTransitions
+            };
             StopMeasuringRun();
             powerState = MachinePowerState.Faulted;
             fault = new MachineFault(sessionId, attemptedEdge, settledClock.Edge, exception.Access,
@@ -263,19 +277,22 @@ public sealed partial class NesMachine : IDisposable
                     continue;
                 }
 
+                int limit = Rp2A03G.MasterTransitionsPerCpuCycle;
                 if (masterEdgesPerSecond is double rate)
                 {
-                    double dueInSeconds = (settledClock.Edge - pacingStartEdge + 1) / rate
-                        - Stopwatch.GetElapsedTime(pacingStartTimestamp).TotalSeconds;
-                    if (dueInSeconds > 0)
+                    double available = Stopwatch.GetElapsedTime(pacingStartTimestamp).TotalSeconds * rate
+                        - (settledClock.Edge - pacingStartEdge);
+                    if (available < 1)
                     {
+                        double dueInSeconds = (1 - available) / rate;
                         int waitMilliseconds = (int)Math.Clamp(Math.Ceiling(dueInSeconds * 1_000), 1, 1_000);
                         Monitor.Wait(executionLock, waitMilliseconds);
                         continue;
                     }
+                    limit = (int)Math.Min(limit, Math.Floor(available));
                 }
 
-                if (!AdvanceOneEdge())
+                if (!Advance(limit, out _))
                     return;
             }
         }

@@ -232,6 +232,29 @@ public sealed class NesMachineTests
     }
 
     [TestMethod]
+    public void ScheduledFaultReportsTheLastQuietTransitionBeforeTheCpuStrobe()
+    {
+        using var machine = new NesMachine();
+        machine.InsertCartridge(CreateCartridge());
+        machine.PowerOn();
+        MachineState before = machine.StepEdges(41);
+        Motherboard board = ReadFixtureBoard(machine);
+        board.CpuData.ConnectDriver().DriveWithKnownMask(0, byte.MaxValue, 0);
+        board.CpuData.Resolve();
+
+        MachineState failed = machine.StepEdges(7);
+        Assert.AreEqual(before with
+        {
+            Edge = 47,
+            CpuCyclePhase = 23,
+            PowerState = MachinePowerState.Faulted,
+            Fault = failed.Fault
+        }, failed);
+        Assert.AreEqual(48UL, failed.Fault!.AttemptedEdge);
+        Assert.AreEqual(47UL, failed.Fault.LastCompletedEdge);
+    }
+
+    [TestMethod]
     [DataRow(0)]
     [DataRow(2)]
     [DataRow(4)]

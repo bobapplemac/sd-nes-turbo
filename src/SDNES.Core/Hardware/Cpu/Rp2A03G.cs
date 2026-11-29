@@ -3,7 +3,6 @@ using SDNES.Hardware.Apu;
 namespace SDNES.Hardware.Cpu;
 
 internal sealed partial class Rp2A03G(
-    Signal masterClock,
     Signal resetN,
     Signal nmiN,
     Signal cartridgeIrqN,
@@ -23,13 +22,13 @@ internal sealed partial class Rp2A03G(
     internal const int MasterTransitionsPerCpuCycle = 24;
     private const int M2RisePhase = 9;
     private const int WriteDriveStartPhase = 12;
+    private const int NmiSamplePhase = 17;
     private const ushort ApuStatusAddress = 0x4015;
     private const ushort OamDmaAddress = 0x4014;
     private const ushort Controller1Address = 0x4016;
     private const ushort Controller2Address = 0x4017;
 
     private readonly DataBusDriver dataDriver = dataBus.ConnectDriver();
-    private bool previousMasterClockLevel = masterClock.Value;
     private bool previousResetN = resetN.Value;
     private byte internalRetainedData;
     private byte controllerOutputLatch;
@@ -43,17 +42,23 @@ internal sealed partial class Rp2A03G(
     public bool DmaGetCycle { get; private set; } = true;
     public byte InternalRetainedData => internalRetainedData;
 
-    public void ClockCpuOnMasterEdge(bool wramDrivingOamRead = false)
+    public int TransitionsToNextStrobe => CpuCyclePhase switch
     {
-        if (masterClock.Value == previousMasterClockLevel)
-            return;
+        < M2RisePhase => M2RisePhase - CpuCyclePhase,
+        < WriteDriveStartPhase => WriteDriveStartPhase - CpuCyclePhase,
+        < NmiSamplePhase => NmiSamplePhase - CpuCyclePhase,
+        _ => MasterTransitionsPerCpuCycle - CpuCyclePhase
+    };
 
-        previousMasterClockLevel = masterClock.Value;
-        CpuCyclePhase = (CpuCyclePhase + 1) % MasterTransitionsPerCpuCycle;
+    // The board stops at or before the next strobe, so at most one can be due.
+    public void AdvanceClock(int transitions, bool wramDrivingOamRead)
+    {
+        int phase = CpuCyclePhase + transitions;
+        CpuCyclePhase = phase == MasterTransitionsPerCpuCycle ? 0 : phase;
         CpuCycleBoundary = CpuCyclePhase == 0;
         ExternalTransferCompleted = false;
 
-        if (resetN.Value && CpuCyclePhase == 17)
+        if (resetN.Value && CpuCyclePhase == NmiSamplePhase)
             Core.SampleNmiPin(nmiN.Value);
 
         if (!CpuCycleBoundary || !resetN.Value)
