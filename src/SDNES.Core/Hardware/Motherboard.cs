@@ -154,7 +154,10 @@ internal sealed class Motherboard
             _ => CpuMemorySelection.None
         };
         int wramAddress = address & (Ram.Capacity - 1);
-        Wram.UpdateWriteWindow(wramAddress, WramSelected && !read, CpuData);
+        if (WramSelected && !read)
+            Wram.HoldWriteWindow(wramAddress);
+        else
+            Wram.CloseWriteWindow(CpuData);
         byte? registerRead = Ppu.SettleCpuPort(PpuRegistersSelected, address, read, MasterTransition);
         if (WramSelected && read)
             cpuMemoryDataDriver.Drive(Wram.ReadPhysicalByte(wramAddress));
@@ -233,11 +236,13 @@ internal sealed class Motherboard
 
     private void SettlePpuDataDrive(bool ciramSelected, PpuMemoryStrobes strobes)
     {
-        int address = ciramSelected ? CiramAddress : 0;
-        Ciram.UpdateWriteWindow(address, ciramSelected && strobes.Write, PpuAddressData);
+        if (ciramSelected && strobes.Write)
+            Ciram.HoldWriteWindow(CiramAddress);
+        else
+            Ciram.CloseWriteWindow(PpuAddressData);
         // NROM selects either CIRAM or CHR ROM from A13. Their drives cannot overlap.
         if (ciramSelected && !strobes.Write && strobes.Read)
-            ppuMemoryDataDriver.Drive(Ciram.ReadPhysicalByte(address));
+            ppuMemoryDataDriver.Drive(Ciram.ReadPhysicalByte(CiramAddress));
         else if (strobes.Read && !ciramSelected && Cartridge is NromBoard cartridge)
             ppuMemoryDataDriver.Drive(cartridge.ReadPatternByte(PpuMemoryAddress));
         else

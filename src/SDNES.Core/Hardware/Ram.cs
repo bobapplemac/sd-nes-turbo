@@ -7,14 +7,10 @@ internal sealed class Ram
     private readonly byte[] storage = new byte[Capacity];
     private int? pendingWriteAddress;
 
-    public void UpdateWriteWindow(int address, bool writing, DataBus8 settledData)
-    {
-        if (writing)
-        {
-            pendingWriteAddress = address;
-            return;
-        }
+    public void HoldWriteWindow(int address) => pendingWriteAddress = address;
 
+    public void CloseWriteWindow(DataBus8 settledData)
+    {
         if (pendingWriteAddress is not int previousAddress)
             return;
 
