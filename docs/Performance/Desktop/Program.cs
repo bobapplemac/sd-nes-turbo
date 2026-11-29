@@ -78,7 +78,7 @@ internal sealed class DesktopBenchmark : Application
                     localRom = Path.GetFullPath(path);
                     break;
                 default:
-                    throw new ArgumentException("After the pacing target, use controller, gamepad, fullscreen, integer-scaling, audio-controls, input-latency [refresh-ms], or --rom <local NROM file>.");
+                    throw new ArgumentException("After the pacing target, use controller, gamepad, fullscreen, integer-scaling, audio-controls, input-latency [video-refresh-ms], or --rom <local NROM file>.");
             }
         }
         if (measuredEdges <= 0 || scenario is not ("game" or "wav"))
@@ -150,10 +150,10 @@ internal sealed class DesktopBenchmark : Application
         {
             try
             {
-                DispatcherTimer refresh = Read<DispatcherTimer>(window, "refresh");
+                DispatcherTimer refresh = Read<DispatcherTimer>(window, "videoRefresh");
                 if (inputLatencyRefreshMilliseconds is int milliseconds)
                     refresh.Interval = TimeSpan.FromMilliseconds(milliseconds);
-                Console.Error.WriteLine($"Presentation refresh interval {refresh.Interval.TotalMilliseconds:N0} ms.");
+                Console.Error.WriteLine($"Video refresh interval {refresh.Interval.TotalMilliseconds:N0} ms.");
                 machine.SetPacing(pacedControl);
                 machine.Start();
                 await InputLatencyProbe.Measure(window, machine, Read<object>(window, "display"));
@@ -197,6 +197,7 @@ internal sealed class DesktopBenchmark : Application
             machine.Pause();
             if (controllerSmoke)
                 VerifyController();
+            Call(window, "RefreshVideo");
             Call(window, "RefreshPresentation");
             var end = machine.GetPerformanceSnapshot();
             var endFrames = ReadFrames();
@@ -410,6 +411,7 @@ internal sealed class DesktopBenchmark : Application
             throw new InvalidOperationException("Integer scaling should center the largest whole scale in display pixels and fall back below 1×.");
 
         machine.StepEdges(WarmupEdges);
+        Call(window, "RefreshVideo");
         Call(window, "RefreshPresentation");
         await ExpectViewportScale(integerScaling: false);
         toggle.IsChecked = true;
@@ -518,7 +520,12 @@ internal sealed class DesktopBenchmark : Application
             Call(window, "TogglePower");
             if (machine.GetState().PowerState != MachinePowerState.Off || Read<object?>(audio, "audioOutput") is not null)
                 throw new InvalidOperationException("Power-off should close the SDL stream.");
+            DispatcherTimer videoRefresh = Read<DispatcherTimer>(window, "videoRefresh");
+            if (videoRefresh.IsEnabled)
+                throw new InvalidOperationException("Power-off should stop the video timer.");
             Call(window, "TogglePower");
+            if (!videoRefresh.IsEnabled)
+                throw new InvalidOperationException("A fresh session should restart the video timer.");
             ExpectGain(0.65f);
             Console.Error.WriteLine("Native audio, volume, mute, pause, half speed, resume, warm reset and power cycle verified.");
             window.Close();

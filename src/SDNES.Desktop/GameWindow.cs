@@ -24,6 +24,7 @@ internal sealed class GameWindow : Window
     private readonly TextBlock controllerStatus = new() { Text = "Player 1 · No buttons held" };
     private readonly TextBlock message = new() { TextWrapping = TextWrapping.Wrap };
     private readonly DispatcherTimer refresh = new() { Interval = TimeSpan.FromMilliseconds(8) };
+    private readonly DispatcherTimer videoRefresh = new() { Interval = TimeSpan.FromMilliseconds(4) };
     private readonly Button load = new() { Content = "Load cartridge…" };
     private readonly Button power;
     private readonly Button run;
@@ -151,6 +152,7 @@ internal sealed class GameWindow : Window
             refresh.Start();
         };
         refresh.Tick += (_, _) => RefreshPresentation();
+        videoRefresh.Tick += (_, _) => RefreshVideo();
         Closed += (_, _) =>
         {
             closed = true;
@@ -225,6 +227,7 @@ internal sealed class GameWindow : Window
     {
         machine.PowerOn();
         video = machine.OpenVideoFrameReader(3);
+        videoRefresh.Start();
         controller = new GameControllerInput(machine, 1);
         audioControls.OpenSession();
     }
@@ -252,6 +255,14 @@ internal sealed class GameWindow : Window
         if (gamepad is not null && IsActive
             && snapshot.State.PowerState is MachinePowerState.Running or MachinePowerState.Paused)
             UpdateController(keyboardButtons, gamepad.Poll(), "Gamepad");
+
+        audioControls.Refresh(snapshot);
+        ShowPresentationLoss();
+        ShowMachineState(snapshot);
+    }
+
+    private void RefreshVideo()
+    {
         if (video is not null)
         {
             ObservationBatch<VideoFrame> batch = video.ReadAvailable();
@@ -263,10 +274,6 @@ internal sealed class GameWindow : Window
                 display.SubmitFrame(frames[^1], paletteControls.SelectedPalette);
             }
         }
-
-        audioControls.Refresh(snapshot);
-        ShowPresentationLoss();
-        ShowMachineState(snapshot);
     }
 
     private void ShowPresentationLoss()
@@ -414,6 +421,7 @@ internal sealed class GameWindow : Window
 
     private void ClosePresentation()
     {
+        videoRefresh.Stop();
         keyboardButtons = gamepadButtons = ControllerButtons.None;
         controllerStatus.Text = "Player 1 · No buttons held";
         controller = null;

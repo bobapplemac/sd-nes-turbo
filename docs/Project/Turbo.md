@@ -985,6 +985,9 @@ This measures the routed key event through Avalonia draw-list recording.
 Physical keyboard latency, compositor presentation, scanout and panel
 response are outside this measurement.
 
+At `f2fbbd8` the optional interval changed the shared timer for video,
+audio and controls. In the split-timer build it changes only video.
+
 ```powershell
 dotnet run -c Release --project docs/Performance/Desktop -- game 185000000 42954545.4545 input-latency 8
 dotnet run -c Release --project docs/Performance/Desktop -- game 185000000 42954545.4545 input-latency 4
@@ -1016,6 +1019,44 @@ combined video and audio test.
 All 381 fixture-enabled Release tests passed. The fullscreen smoke
 passed on Windows and the virtual gamepad smoke passed on WSLg.
 
+### Independent video refresh
+
+The desktop refreshes video on a 4 ms timer while audio, controls and
+status updates run on the 8 ms timer. The video timer follows the
+powered cartridge session so paused stepping can still display frames.
+Each refresh submits the latest available frame and counts earlier
+frames it omitted.
+
+In three interleaved Windows local-NROM pairs of eight simulated
+seconds, the median equivalent transition rate rose from 38.78 to
+39.98 million/s. Median display omissions fell from 20 to 13, and
+median estimated missing input fell from 37,813 to 24,195 samples.
+Every trial had zero video and DAC transport drops, skipped PCM
+and audio queue overruns.
+
+In two paired input-latency runs per platform, key-to-draw medians
+fell from 18.02–19.23 to 12.96–14.67 ms on Windows and from
+19.06–24.76 to 18.34–18.83 ms on WSLg. The WSLg p95 values
+overlapped, while both Windows p95 measurements were lower with
+the split timer. These are draw-list measurements.
+
+In separate 30-second local-ROM trials with the split timer, Windows
+advanced 41.83 million transitions/s and WSLg advanced 42.29 million/s.
+Both remained below the native target of 42.95 million/s.
+
+| Platform | Frames generated / submitted / recorded | SDL shortfalls / estimated missing samples |
+| --- | ---: | ---: |
+| Windows | 1,805 / 1,757 / 1,756 | 108 / 33,802 |
+| WSLg | 1,803 / 1,803 / 1,786 | 41 / 14,576 |
+
+Both trials had zero transport drops and audio queue overruns.
+Sustained native throughput and uninterrupted audio remain open.
+
+All 381 fixture-enabled Release tests passed. Windows scaling and
+virtual gamepad smoke tests passed. The audio controls smoke verified
+that powering off stops the video timer and restarting reopens it on
+Windows and WSLg.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -1023,7 +1064,7 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Input latency package |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Video refresh package |
 | --- | ---: | ---: | ---: |
 | **Core total** | **5,983** | **5,417** | **5,404** |
 | CPU | 1,650 | 1,659 | 1,653 |
@@ -1033,7 +1074,7 @@ counts `Hardware` outside the CPU, PPU, and APU directories.
 | Machine API | 706 | 645 | 658 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 155 |
-| Desktop | 1,628 | 1,015 | 1,405 |
+| Desktop | 1,628 | 1,015 | 1,413 |
 | Presentation | 1,255 | 746 | 756 |
 | CLI | 251 | 187 | 187 |
 
