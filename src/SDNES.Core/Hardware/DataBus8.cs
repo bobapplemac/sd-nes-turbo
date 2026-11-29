@@ -2,7 +2,10 @@ namespace SDNES.Hardware;
 
 internal sealed class DataBus8
 {
-    private DataBusDriver[] drivers = [];
+    private const int Released = -1;
+    private int chipDrive = Released;
+    private int externalDrive = Released;
+    private DataBusDriver[] maskedDrivers = [];
     private readonly bool retainsUndrivenBits;
     private byte retainedValue;
     private bool resolutionPending = true;
@@ -29,10 +32,23 @@ internal sealed class DataBus8
 
     public HardwareFaultSample ReadFaultSample() => new(SignalId, Value, DrivenMask, KnownMask, ConflictMask);
 
+    public void SetChipDrive(byte? value) => SetFullByteDrive(ref chipDrive, value);
+
+    public void SetExternalDrive(byte? value) => SetFullByteDrive(ref externalDrive, value);
+
+    private void SetFullByteDrive(ref int drive, byte? value)
+    {
+        int nextDrive = value is byte data ? data : Released;
+        if (drive == nextDrive)
+            return;
+        drive = nextDrive;
+        resolutionPending = true;
+    }
+
     public DataBusDriver ConnectDriver()
     {
         var driver = new DataBusDriver(this);
-        drivers = [.. drivers, driver];
+        maskedDrivers = [.. maskedDrivers, driver];
         return driver;
     }
 
@@ -43,28 +59,23 @@ internal sealed class DataBus8
             return;
 
         // The PPU address/data bus normally has just one active source.
-        if (!retainsUndrivenBits && drivers.Length == 2)
+        if (!retainsUndrivenBits && maskedDrivers.Length == 0 && (chipDrive == Released || externalDrive == Released))
         {
-            DataBusDriver first = drivers[0];
-            DataBusDriver second = drivers[1];
-            if (first.DriveMask == 0 || second.DriveMask == 0)
-            {
-                DataBusDriver source = first.DriveMask == 0 ? second : first;
-                DrivenMask = source.DriveMask;
-                KnownMask = source.KnownMask;
-                Value = (byte)(source.DrivenValue & KnownMask);
-                ConflictMask = 0;
-                resolvedLowDominantConflictMask = lowDominantConflictMask;
-                resolutionPending = false;
-                return;
-            }
+            int data = Math.Max(chipDrive, externalDrive);
+            DrivenMask = KnownMask = data == Released ? (byte)0 : byte.MaxValue;
+            Value = (byte)Math.Max(data, 0);
+            ConflictMask = 0;
+            resolvedLowDominantConflictMask = lowDominantConflictMask;
+            resolutionPending = false;
+            return;
         }
 
-        int drivenHigh = 0;
-        int drivenLow = 0;
+        int drivenHigh = Math.Max(chipDrive, 0) | Math.Max(externalDrive, 0);
+        int drivenLow = (chipDrive == Released ? 0 : chipDrive ^ 0xFF)
+            | (externalDrive == Released ? 0 : externalDrive ^ 0xFF);
         int undefinedDrive = 0;
 
-        foreach (DataBusDriver driver in drivers)
+        foreach (DataBusDriver driver in maskedDrivers)
         {
             drivenHigh |= driver.KnownMask & driver.DrivenValue;
             drivenLow |= driver.KnownMask & ~driver.DrivenValue;

@@ -17,10 +17,6 @@ internal sealed class Motherboard
     internal const string CpuDataSignalId = "Board.CpuData";
     internal const string PpuAddressDataSignalId = "Rp2C02G.AddressData";
     private readonly DataBusDriver controllerDataDriver;
-    private readonly DataBusDriver cpuDataDriver;
-    private readonly DataBusDriver cpuMemoryDataDriver;
-    private readonly DataBusDriver ppuAddressDataDriver;
-    private readonly DataBusDriver ppuMemoryDataDriver;
     private CpuMemorySelection cpuMemorySelection;
 
     public ulong MasterTransition { get; private set; }
@@ -55,11 +51,6 @@ internal sealed class Motherboard
     {
         Cpu = new Rp2A03G(Reset, resetReleaseStartsOnGet);
         Ppu = new Rp2C02G(Reset, ppuStartupOffset);
-        cpuDataDriver = CpuData.ConnectDriver();
-        cpuMemoryDataDriver = CpuData.ConnectDriver();
-
-        ppuAddressDataDriver = PpuAddressData.ConnectDriver();
-        ppuMemoryDataDriver = PpuAddressData.ConnectDriver();
         if (cartridge is not null)
             Cartridge = new NromBoard(cartridge);
 
@@ -103,7 +94,7 @@ internal sealed class Motherboard
         bool restartedRenderingRead = false;
         if (Cpu.PublishCpuBusStrobe(out byte? cpuDataDrive))
         {
-            ApplyCpuDataDrive(cpuDataDrive);
+            CpuData.SetChipDrive(cpuDataDrive);
             restartedRenderingRead = SettleCpuMemoryPins(controllerLoad);
         }
         else
@@ -122,7 +113,7 @@ internal sealed class Motherboard
             Ppu.AdvanceDot();
             if (Ppu.RefreshLiveSpriteStatusBits() is byte liveStatus)
             {
-                cpuMemoryDataDriver.Drive(liveStatus);
+                CpuData.SetExternalDrive(liveStatus);
                 ResolveCpuDataPins(Cpu.ExternalRead);
             }
         }
@@ -147,15 +138,7 @@ internal sealed class Motherboard
 
     private bool ControllerParallelLoad => (Cpu.ControllerOutputs & 1) != 0;
 
-    internal void PublishCpuBusCycle() => ApplyCpuDataDrive(Cpu.PublishCpuBusCycle());
-
-    private void ApplyCpuDataDrive(byte? dataDrive)
-    {
-        if (dataDrive is byte data)
-            cpuDataDriver.Drive(data);
-        else
-            cpuDataDriver.Release();
-    }
+    internal void PublishCpuBusCycle() => CpuData.SetChipDrive(Cpu.PublishCpuBusCycle());
 
     public void SettleCpuMemoryPins() => SettleCpuMemoryPins(ControllerParallelLoad);
 
@@ -181,13 +164,11 @@ internal sealed class Motherboard
         var (registerRead, restartedRenderingRead) = Ppu.SettleCpuPort(
             PpuRegistersSelected, address, read, MasterTransition, CpuData);
         if (WramSelected && read)
-            cpuMemoryDataDriver.Drive(Wram.ReadPhysicalByte(wramAddress));
+            CpuData.SetExternalDrive(Wram.ReadPhysicalByte(wramAddress));
         else if (ProgramRomSelected && Cartridge is NromBoard cartridge)
-            cpuMemoryDataDriver.Drive(cartridge.ReadMappedProgramByte(address));
-        else if (registerRead is byte data)
-            cpuMemoryDataDriver.Drive(data);
+            CpuData.SetExternalDrive(cartridge.ReadMappedProgramByte(address));
         else
-            cpuMemoryDataDriver.Release();
+            CpuData.SetExternalDrive(registerRead);
         SettleControllerPorts(Cpu.ControllerReadPort, controllerLoad);
 
         ResolveCpuDataPins(read);
@@ -225,10 +206,7 @@ internal sealed class Motherboard
 
     internal void PublishPpuMemoryPhase()
     {
-        if (Ppu.PublishMemoryPhase() is byte addressOrData)
-            ppuAddressDataDriver.Drive(addressOrData);
-        else
-            ppuAddressDataDriver.Release();
+        PpuAddressData.SetChipDrive(Ppu.PublishMemoryPhase());
         SettlePpuMemoryPins();
     }
 
@@ -273,11 +251,11 @@ internal sealed class Motherboard
             Ciram.CloseWriteWindow(PpuAddressData);
         // NROM selects either CIRAM or CHR ROM from A13. Their drives cannot overlap.
         if (ciramSelected && !strobes.Write && strobes.Read)
-            ppuMemoryDataDriver.Drive(Ciram.ReadPhysicalByte(CiramAddress));
+            PpuAddressData.SetExternalDrive(Ciram.ReadPhysicalByte(CiramAddress));
         else if (strobes.Read && !ciramSelected && Cartridge is NromBoard cartridge)
-            ppuMemoryDataDriver.Drive(cartridge.ReadPatternByte(PpuMemoryAddress));
+            PpuAddressData.SetExternalDrive(cartridge.ReadPatternByte(PpuMemoryAddress));
         else
-            ppuMemoryDataDriver.Release();
+            PpuAddressData.SetExternalDrive(null);
         PpuAddressData.Resolve();
     }
 

@@ -3060,6 +3060,94 @@ SDL shortfalls and video drops in its separate 60-second pair. It used
 43.39 worker CPU seconds against 42.98 for its control. The retained
 source rebuilt to the same core binary hash used in qualification.
 
+### Full-byte drives as bus values
+
+Each data bus stores the chip drive and the external full-byte drive
+as optional bytes. A missing byte represents release. This replaces
+four connected driver objects and leaves a single production driver
+for the controller's D0–D4 output. Masked fixture drives still enter
+the same resolution rules as the full-byte sources. A mask change or
+byte change leaves the old settled sample available until resolution.
+
+The PPU can settle directly when at most one full-byte source is
+active and there are no masked sources. The general resolution path
+combines the full bytes with masked drives, including unknown bits and
+qualified low-dominant contention. A focused test exercises both full
+bytes with a masked unknown bit and checks subsequent open-bus
+retention.
+
+All 390 fixture-enabled Release tests passed. Canonical comparison
+matched 588 render, transfer, and rendering-time `$2007` checkpoints.
+Digital video and WAV hashes matched at every startup alignment, and
+native AccuracyCoin matched 147/147 with zero skips.
+
+The first trial stored both drives as nullable bytes. At the default
+alignment, two interleaved bare-board pairs moved from 89.53 to 83.66
+million transitions/s at the median. Calling-thread CPU went from
+4.29 to 4.59 seconds. The complete-machine median moved from 75.25
+to 71.48 million/s, with calling-thread CPU rising from 5.11 to 5.39
+seconds. A second version kept the optional-byte interface and stored
+release as a named value outside the byte range.
+
+The nullable trial's cold Windows pair opened at 40.94 million
+transitions/s in both builds. The candidate reached readiness 33 ms
+later. Both runs reported zero SDL shortfalls. The separate sustained
+windows lasted 60.019 and 60.023 seconds after 12 simulated seconds
+of warmup. Both held native pacing and submitted all 3,607 generated
+frames with zero SDL shortfalls, audio queue overruns, or video
+transport drops. Worker CPU time was 45.03 and 44.83 seconds. Sampled
+PCM depth was 1,431–2,859 and 1,327–2,835. The worst poll deficit
+was 1.90 and 3.29 ms.
+
+#### Warmed headless execution
+
+The follow-up used a byte-identical harness for all three cores. Each
+run warmed up for 768 million transitions and measured 384 million.
+The two rounds per workload used opposite run orders at the default
+alignment.
+
+| Bare-board build | Median throughput (million transitions/s) | Median calling-thread CPU (seconds) |
+| --- | ---: | ---: |
+| Control | 85.83 | 4.469 |
+| Nullable storage | 83.45 | 4.625 |
+| Named release value | 87.30 | 4.414 |
+
+| Complete-machine build | Median throughput (million transitions/s) | Median calling-thread CPU (seconds) |
+| --- | ---: | ---: |
+| Control | 75.60 | 5.094 |
+| Nullable storage | 72.40 | 5.320 |
+| Named release value | 77.10 | 4.992 |
+
+The named release value used less calling-thread CPU in both orders
+for both workloads. Allocation and collection counts matched within
+each workload.
+
+#### Cold desktop startup
+
+In the Windows pair for the named release value, the control opened at
+40.94 and the candidate at 41.36 million transitions/s. Readiness was
+1,128 and 1,176 ms after managed entry. The first frame was observed
+339 and 352 ms after readiness. Both runs reported zero SDL input
+shortfalls and zero video transport drops. The SDL measure describes
+the stream's input.
+
+#### Sustained desktop delivery
+
+The named release value and control held native pacing in the Windows
+pair after 12 simulated seconds of warmup. Both runs reported zero SDL
+input shortfalls, skipped PCM, queue overruns, and video transport drops.
+
+| Build | Wall seconds | Worker CPU seconds | Process CPU seconds | Generated / submitted frames | Sampled queued PCM range | Worst poll deficit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 60.001 | 45.14 | 50.55 | 3,606 / 3,605 | 1,372–2,858 | 2.24 ms |
+| Named release value | 60.098 | 42.80 | 48.16 | 3,611 / 3,611 | 1,433–2,837 | 2.12 ms |
+
+The candidate delivered all 80 warmed input changes. Key to updated
+draw list was 9.43 ms at the median and 15.62 ms at the 95th percentile.
+The named release value was retained for direct source ownership and
+the repeated warmed headless improvement. The desktop measurements
+cover one pair for this representation.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -3067,13 +3155,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | CPU bus handoff |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Full-byte bus drives |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,382** |
+| **Core total** | **5,983** | **5,417** | **5,371** |
 | CPU | 1,650 | 1,659 | 1,639 |
 | PPU | 1,366 | 1,362 | 1,321 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 573 |
+| Board and bus code | 642 | 603 | 562 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |

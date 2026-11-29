@@ -130,6 +130,30 @@ public sealed class DataBus8Tests
     }
 
     [TestMethod]
+    public void FullByteDrivesAndMaskedSourcesShareOneSettledSample()
+    {
+        var bus = new DataBus8(initialRetainedValue: 0x04);
+        bus.SetChipDrive(0xA5);
+        bus.SetExternalDrive(0x3C);
+        bus.ConnectDriver().DriveWithKnownMask(0, driveMask: 0x04, knownMask: 0);
+
+        Assert.AreEqual((byte)0x04, bus.Value);
+        bus.Resolve(lowDominantConflictMask: byte.MaxValue);
+        Assert.AreEqual((byte)0x20, bus.Value);
+        Assert.AreEqual((byte)0x99, bus.ConflictMask);
+        Assert.AreEqual((byte)0xFB, bus.KnownMask);
+
+        bus.RetainCompletedTransfer();
+        bus.SetChipDrive(null);
+        bus.SetExternalDrive(null);
+        bus.Resolve();
+
+        Assert.AreEqual((byte)0x20, bus.Value);
+        Assert.AreEqual((byte)0x04, bus.DrivenMask);
+        Assert.AreEqual((byte)0xFB, bus.KnownMask);
+    }
+
+    [TestMethod]
     public void LowDominanceOnlyResolvesKnownOpposingDriversOnQualifiedLines()
     {
         var bus = new DataBus8();
