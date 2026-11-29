@@ -93,7 +93,7 @@ internal sealed partial class Rp2C02G
         }
     }
 
-    public byte? RefreshLiveSpriteStatusBits()
+    private byte? RefreshLiveSpriteStatusBits()
     {
         if (!cpuAccessSelected || !cpuAccessRead || selectedRegister != 2)
             return null;

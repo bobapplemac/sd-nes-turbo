@@ -378,7 +378,11 @@ public sealed partial class PpuRegisterAndTimingTests
         {
             Board.AdvanceMasterTime(1);
             Ppu.AdvanceClock(1, Board.CpuData, Board.PpuAddressData);
-            Ppu.AdvanceDot();
+            if (Ppu.AdvanceDot() is byte liveStatus)
+            {
+                ppuReadDriver.Drive(liveStatus);
+                Board.CpuData.Resolve();
+            }
             Board.PublishPpuMemoryPhase();
         }
 
@@ -454,14 +458,14 @@ public sealed partial class PpuRegisterAndTimingTests
             Board.CpuData.Resolve();
         }
 
-        public byte ReadRegisterAcrossDots(byte register, int dots)
+        public byte ReadRegisterAcrossDots(byte register, int dots, byte newlySetBits = 0)
         {
             SelectRegister(register, read: true);
             Board.CpuData.Resolve();
             byte openingSample = Board.CpuData.Value;
             AdvanceDots(dots);
             Board.CpuData.Resolve();
-            Assert.AreEqual(openingSample, Board.CpuData.Value);
+            Assert.AreEqual((byte)(openingSample | newlySetBits), Board.CpuData.Value);
             DeselectRegister();
             Board.CpuData.Resolve();
             return openingSample;

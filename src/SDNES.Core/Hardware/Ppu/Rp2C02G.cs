@@ -77,10 +77,10 @@ internal sealed partial class Rp2C02G
         SamplePreviousMemoryDataPhase(previousMemoryData);
     }
 
-    public void AdvanceDot()
+    public byte? AdvanceDot()
     {
         if (!dotAdvancePending)
-            return;
+            return null;
 
         dotAdvancePending = false;
         if (!firstDotBoundary)
@@ -124,6 +124,7 @@ internal sealed partial class Rp2C02G
         AdvanceMemoryPort(nametableAddressBeforeScrollClock);
         if (RenderingCpuRead)
             incrementVramAddressPending = true;
+        return RefreshLiveSpriteStatusBits();
     }
 
     public void ApplyResetLineChange()

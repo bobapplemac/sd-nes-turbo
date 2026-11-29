@@ -563,6 +563,19 @@ public sealed partial class PpuRegisterAndTimingTests
     }
 
     [TestMethod]
+    public void HeldStatusReadPublishesSpriteZeroHitOnTheFollowingDot()
+    {
+        var fixture = SpriteFixture(x: 0, attributes: 0, mask: 0x1E);
+        fixture.AdvanceDots(341 - fixture.Ppu.Dot + 341 + 1);
+        Assert.IsFalse(fixture.Ppu.SpriteZeroHit);
+
+        byte openingStatus = fixture.ReadRegisterAcrossDots(2, dots: 1, newlySetBits: 0x40);
+
+        Assert.AreEqual(0, openingStatus & 0x40);
+        Assert.IsTrue(fixture.Ppu.SpriteZeroHit);
+    }
+
+    [TestMethod]
     public void HigherPriorityBehindBackgroundSpriteStillHidesTheNextSprite()
     {
         var fixture = SpriteFixture(x: 8, attributes: 0x20, mask: 0x1E, overlap: true);

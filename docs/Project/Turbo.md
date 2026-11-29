@@ -3615,6 +3615,65 @@ across the operations that depend on it. The headless results varied
 by run order, and the single desktop pair used 0.36 more worker CPU
 seconds with the candidate.
 
+### Live CPU status from PPU dot advancement
+
+A PPU dot returns an optional updated CPU status byte. The PPU owns
+the held `$2002` check and the sprite-bit refresh at the end of the dot.
+The motherboard publishes the returned byte before settling PPU memory.
+The focused test holds `$2002` across a sprite-zero comparison and
+checks that the hit bit appears on the following dot. The dot fixture
+applies this returned byte in the same order as the board.
+
+All 394 fixture-enabled Release tests passed. The three differential
+workloads matched all 588 canonical checkpoints across four startup
+alignments. Digital video and WAV hashes matched at each alignment,
+and native AccuracyCoin matched 147/147 with zero skips.
+
+#### Warmed headless execution
+
+Each process warmed up for 768 million transitions and measured 384
+million at the default startup alignment. Both builds used the same
+harness binary. The two bare-board pairs used opposite orders and had
+median throughput of 89.04 and 90.23 million transitions/s. Median
+calling-thread CPU time was 4.31 and 4.28 seconds. One pair favored
+each build.
+
+The first two polling-machine pairs measured control CPU times of 5.39
+and 5.41 seconds and candidate times of 6.08 and 5.34 seconds. In the
+repeat with opposite orders, median CPU time was 5.42 seconds for
+control and 5.37 seconds for the candidate. The slower candidate result
+did not recur. Throughput changed direction with run order.
+
+#### Cold desktop startup
+
+The Windows local NROM pair opened at 40.48 and 40.45 million
+transitions/s. Readiness was 1,120 and 1,123 ms after managed entry.
+The first frame was observed 337 and 344 ms after readiness. Both
+reported zero SDL input shortfalls and transport drops. Peak sampled
+PCM depth in the opening window was 4,138 and 4,893 samples.
+
+#### Sustained Windows desktop delivery
+
+The same local NROM ran at native pace. Each measurement began after
+12 simulated seconds of warmup.
+
+| Measure | Control | Dot status publication |
+| --- | ---: | ---: |
+| Measured elapsed time (s) | 60.050 | 60.097 |
+| Equivalent transitions/s (millions) | 42.954 | 42.954 |
+| Emulation-thread CPU (s) | 41.234 | 40.984 |
+| Process CPU (s) | 46.844 | 47.453 |
+| Frames generated / submitted | 3,609 / 3,608 | 3,612 / 3,611 |
+| Video omission counter | 1 | 0 |
+| Sampled PCM depth (samples) | 1,377–2,861 | 1,483–2,854 |
+| Worst poll pacing deficit (ms) | 2.80 | 2.24 |
+
+Both runs reported zero video transport drops, skipped PCM, queue
+overruns and SDL-estimated input shortfalls. Audible underruns require
+independent observation. A separate warmed input trial delivered 80
+keyboard events with 8.77 ms median and 16.14 ms p95 from key to draw-list
+submission. The evidence supports keeping the ownership change.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -3622,13 +3681,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Board clock phase handoff |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Dot status publication |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,356** |
+| **Core total** | **5,983** | **5,417** | **5,351** |
 | CPU | 1,650 | 1,659 | 1,638 |
-| PPU | 1,366 | 1,362 | 1,321 |
+| PPU | 1,366 | 1,362 | 1,322 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 548 |
+| Board and bus code | 642 | 603 | 542 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |

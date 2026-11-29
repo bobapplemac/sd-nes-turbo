@@ -104,16 +104,10 @@ internal sealed class Motherboard
             }
         }
         bool ppuDotBoundary = Ppu.DotBoundary;
-        if (ppuDotBoundary)
+        if (ppuDotBoundary && Ppu.AdvanceDot() is byte liveStatus)
         {
-            // A held $2002 read only needs a new sprite status drive
-            // when the raster can change those bits.
-            Ppu.AdvanceDot();
-            if (Ppu.RefreshLiveSpriteStatusBits() is byte liveStatus)
-            {
-                CpuData.SetExternalDrive(liveStatus);
-                ResolveCpuDataPins(Cpu.ExternalRead);
-            }
+            CpuData.SetExternalDrive(liveStatus);
+            ResolveCpuDataPins(Cpu.ExternalRead);
         }
         // A CPU /CS release can restart the PPUDATA read strobe between raster dots.
         if (ppuDotBoundary || restartedRenderingRead)
