@@ -80,7 +80,7 @@ internal sealed class Motherboard
         // The CPU samples the settled level before this transition changes the PPU or reset.
         if (Cpu.SamplesNmiAtPhase(cpuPhase))
             Cpu.SampleNmi(testNmiLevel ?? NmiN);
-        Cpu.AdvanceClock(transitions, CpuData, wramDrivingOamRead);
+        Cpu.AdvanceClockToPhase(cpuPhase, CpuData, wramDrivingOamRead);
         Ppu.AdvanceClock(transitions, CpuData, PpuAddressData);
         if (Cpu.ExternalTransferCompleted)
             CpuData.RetainCompletedTransfer(retainControllerBits);
@@ -103,7 +103,8 @@ internal sealed class Motherboard
                 ResolveCpuDataPins(Cpu.ExternalRead);
             }
         }
-        if (Ppu.DotBoundary)
+        bool ppuDotBoundary = Ppu.DotBoundary;
+        if (ppuDotBoundary)
         {
             // A held $2002 read only needs a new sprite status drive
             // when the raster can change those bits.
@@ -115,7 +116,7 @@ internal sealed class Motherboard
             }
         }
         // A CPU /CS release can restart the PPUDATA read strobe between raster dots.
-        if (Ppu.DotBoundary || restartedRenderingRead)
+        if (ppuDotBoundary || restartedRenderingRead)
             PublishPpuMemoryPhase();
         else if (Ppu.MemoryStrobes.LatchAddress && PpuAddressData.ResolutionPending)
         {

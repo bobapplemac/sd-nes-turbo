@@ -3562,6 +3562,59 @@ percentile. The update was retained for the explicit separation of
 retention from settlement. The headless and desktop comparisons show
 small differences.
 
+### Shared phase values during board clock advancement
+
+The board calculates the ending CPU phase once. Closing-transfer
+qualification, NMI sampling, and CPU clock advancement use that value.
+CPU cycle closure still advances DMA and the APU before publishing the
+next bus cycle. The board reads the PPU dot boundary once for both
+raster advancement and memory publication. A CPU-port read restart
+can still publish PPU memory between dots.
+
+All 393 fixture-enabled Release tests passed. All 588 canonical
+render, transfer, and rendering-time `$2007` checkpoints matched. Digital
+video and WAV hashes matched across four startup alignments, and native
+AccuracyCoin matched 147/147 with zero skips.
+
+#### Warmed headless execution
+
+Two pairs per workload ran in opposite order with the same harness
+binary at the default startup alignment. Each warmed up for 768 million
+transitions and measured 384 million.
+
+| Workload | Median throughput, control to candidate (million transitions/s) | Median calling-thread CPU, control to candidate (seconds) |
+| --- | ---: | ---: |
+| Bare board | 92.25 to 90.53 | 4.180 to 4.250 |
+| Complete machine, controller polling | 73.98 to 73.84 | 5.188 to 5.203 |
+
+Each workload favored the candidate in one order and the control in the
+other. Allocation and collection counts matched within each workload.
+
+#### Cold desktop startup
+
+The Windows local NROM pair opened at 40.90 and 40.93 million
+transitions/s. Readiness was 1,105 and 1,128 ms after managed entry. The
+first frame was observed 358 and 346 ms after readiness. Both reported
+zero SDL input shortfalls and video transport drops.
+
+#### Sustained desktop delivery
+
+Both runs held native speed after 12 simulated seconds of warmup. Both
+reported zero SDL input shortfalls, PCM skips, queue overruns, and video
+transport drops.
+
+| Build | Wall seconds | Worker CPU seconds | Process CPU seconds | Generated / submitted frames | Sampled queued PCM range | Worst poll deficit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 60.097 | 41.81 | 47.25 | 3,612 / 3,611 | 1,318–2,845 | 2.26 ms |
+| Candidate | 60.030 | 42.17 | 47.55 | 3,608 / 3,607 | 1,548–2,884 | 2.17 ms |
+
+The candidate delivered all 80 warmed input changes. Key to updated
+draw-list timing was 8.40 ms at the median and 16.74 ms at the 95th
+percentile. The phase handoff was retained for using one ending phase
+across the operations that depend on it. The headless results varied
+by run order, and the single desktop pair used 0.36 more worker CPU
+seconds with the candidate.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -3569,13 +3622,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Bus retention update |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Board clock phase handoff |
 | --- | ---: | ---: | ---: |
 | **Core total** | **5,983** | **5,417** | **5,356** |
-| CPU | 1,650 | 1,659 | 1,639 |
+| CPU | 1,650 | 1,659 | 1,638 |
 | PPU | 1,366 | 1,362 | 1,321 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 547 |
+| Board and bus code | 642 | 603 | 548 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |

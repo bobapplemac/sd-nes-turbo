@@ -44,9 +44,8 @@ internal sealed partial class Rp2A03G(
     public void SampleNmi(bool nmiN) => Core.SampleNmiPin(nmiN);
 
     // The board stops at or before the next strobe, so at most one can be due.
-    public void AdvanceClock(int transitions, DataBus8 previousCpuData, bool wramDrivingOamRead)
+    public void AdvanceClockToPhase(int phase, DataBus8 previousCpuData, bool wramDrivingOamRead)
     {
-        int phase = CpuCyclePhase + transitions;
         CpuCyclePhase = phase == MasterTransitionsPerCpuCycle ? 0 : phase;
         CpuCycleBoundary = CpuCyclePhase == 0;
         ExternalTransferCompleted = false;
