@@ -12,7 +12,7 @@ internal sealed class Motherboard
     private readonly ControllerReadBuffer controller1ReadBuffer;
     private readonly ControllerReadBuffer controller2ReadBuffer;
 
-    public MasterOscillator Oscillator { get; } = new();
+    public ulong MasterTransition { get; private set; }
     public ConsoleReset Reset { get; } = new();
 
     public AddressBus16 CpuAddress { get; } = new();
@@ -88,9 +88,11 @@ internal sealed class Motherboard
     public int TransitionsToNextAction => PpuAle.Value && PpuAddressData.ResolutionPending ? 1 :
         Math.Min(Cpu.TransitionsToNextStrobe, Ppu.TransitionsToNextDot);
 
+    internal void AdvanceMasterTime(int transitions) => MasterTransition += (uint)transitions;
+
     public void StepClockEdge(int transitions = 1)
     {
-        Oscillator.AdvanceMasterTransition(transitions);
+        AdvanceMasterTime(transitions);
         // These selects still describe the closing CPU cycle. The resolved pins
         // feed the external DMA read. Only qualified controller bits can override retention.
         bool wramDrivingOamRead = !WramChipEnableN.Value && Cpu.OamDmaReading;
@@ -107,7 +109,7 @@ internal sealed class Motherboard
         if (Cpu.DriveCpuBusPinsForCurrentPhase() || Out0.Value)
             SettleCpuMemoryPins();
         else
-            Ppu.AdvanceCpuPortTime(Oscillator.MasterTransition);
+            Ppu.AdvanceCpuPortTime(MasterTransition);
         Ppu.AdvanceDot();
         if (Ppu.DriveLiveSpriteStatusBits())
             ResolveCpuDataPins();
@@ -150,7 +152,7 @@ internal sealed class Motherboard
         PpuCpuChipSelectN.Value = !accessSelected || (address & 0xE000) != 0x2000;
         CartridgeRomSelectN.Value = !accessSelected || address < 0x8000;
         Wram.EvaluatePins();
-        Ppu.SampleCpuPortPins(Oscillator.MasterTransition);
+        Ppu.SampleCpuPortPins(MasterTransition);
         Cartridge?.DriveProgramData(address, !CartridgeRomSelectN.Value);
         Controller1?.SampleLoadAndClock();
         Controller2?.SampleLoadAndClock();
@@ -179,14 +181,14 @@ internal sealed class Motherboard
         ppuReadWasActive = !PpuReadN.Value;
         if (PpuAle.Value && !PpuReadN.Value)
         {
-            if (ppuOverlapCaptureEdge != Oscillator.MasterTransition && Ppu.DotBoundary)
+            if (ppuOverlapCaptureEdge != MasterTransition && Ppu.DotBoundary)
             {
                 // A newly asserted /RD drives AD from the old latched address before
                 // U2 samples the shared AD pins. An active /RD has settled that drive.
                 if (!readWasAlreadyDrivingData)
                     SettlePpuDataDriveAtLatchedAddress();
                 ppuAddressLatch.LatchLowAddress();
-                ppuOverlapCaptureEdge = Oscillator.MasterTransition;
+                ppuOverlapCaptureEdge = MasterTransition;
             }
 
             SettlePpuDataDriveAtLatchedAddress();

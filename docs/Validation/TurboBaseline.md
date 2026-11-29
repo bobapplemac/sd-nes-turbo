@@ -58,6 +58,13 @@ without a corresponding observed transaction can only be localized to the
 observation boundary. Equivalent hashes depend on the workloads exercising the
 affected behavior. `-Workloads` also accepts local NROM file paths.
 
+To compare the public video and WAV streams independently of internal
+readings, build and run `docs/Performance/ObservationReplay/ObservationReplay.csproj`.
+The project accepts `-p:SourceRoot=<exported canonical tree>` to compile
+against the pinned source. Use separate build output directories for the two
+executables. Compare the four lines exactly. Historical pin and snapshot
+digests can still be reproduced at the reference revision.
+
 ## Performance
 
 Three fresh processes per uncapped workload measured at least 24 million

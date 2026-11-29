@@ -1,7 +1,7 @@
 param(
     [int]$Repeats = 3,
     [int]$Edges = 2400000,
-    [string[]]$Scenarios = @('board','catalog','machine','video','av','runner','game','wav'),
+    [string[]]$Scenarios = @('board','machine','video','av','runner','game','wav'),
     [string]$Output = 'artifacts/performance/raw/jit.csv',
     [string]$BuildPath = 'artifacts/performance/jit-build',
     [string]$ReferenceBuildPath,

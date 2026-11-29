@@ -10,6 +10,7 @@ public sealed partial class NesMachine : IDisposable
     private const int RunnerBatchTransitions = 8 * Rp2A03G.MasterTransitionsPerCpuCycle;
     private readonly object executionLock = new();
     private readonly int ppuStartupOffset;
+    private readonly Action<Motherboard>? validationObserver;
     private readonly PriorityQueue<ScheduledInput, (ulong TargetEdge, ulong AdmissionOrder)> pendingInputs = new();
     private readonly List<ScheduledInput> inputSchedule = [];
     private NromCartridge? insertedCartridge;
@@ -28,12 +29,19 @@ public sealed partial class NesMachine : IDisposable
     private long? runningSince;
     private bool disposed;
 
-    public NesMachine(int ppuStartupOffset = 0)
+    public NesMachine(int ppuStartupOffset = 0) : this(ppuStartupOffset, null)
+    {
+    }
+
+    internal NesMachine(int ppuStartupOffset, Action<Motherboard>? validationObserver)
     {
         if (ppuStartupOffset is not (0 or 2 or 4 or 6))
             throw new ArgumentOutOfRangeException(nameof(ppuStartupOffset));
         this.ppuStartupOffset = ppuStartupOffset;
+        this.validationObserver = validationObserver;
     }
+
+    internal Motherboard GetValidationBoard() => AdmitControl(RequireOperationalBoard);
 
     public void InsertCartridge(NromCartridge cartridge) => AdmitControl(() =>
     {
@@ -62,7 +70,7 @@ public sealed partial class NesMachine : IDisposable
         powerState = MachinePowerState.Paused;
         fault = null;
         settledClock = ReadSettledClock(motherboard);
-        BeginObservationSession(insertedCartridge);
+        BeginObservationSession();
     });
 
     public void PowerOff() => AdmitControl(() =>
@@ -72,11 +80,11 @@ public sealed partial class NesMachine : IDisposable
 
         runnerGeneration++;
         StopMeasuringRun();
-        CloseObservationSession();
+        CloseObservationReaders();
         motherboard = null;
         pendingInputs.Clear();
         powerState = MachinePowerState.Off;
-        settledClock = settledClock with { ResetAsserted = false, MasterClock = false };
+        settledClock = settledClock with { ResetAsserted = false };
     });
 
     public void Start() => AdmitControl(() =>
@@ -86,7 +94,7 @@ public sealed partial class NesMachine : IDisposable
         runningSince = pacingStartTimestamp;
         powerState = MachinePowerState.Running;
         long generation = ++runnerGeneration;
-        _ = Task.Run(() => RunMasterClock(generation));
+        _ = Task.Run(() => RunMachine(generation));
     });
 
     public void Pause() => AdmitControl(() =>
@@ -185,7 +193,7 @@ public sealed partial class NesMachine : IDisposable
         disposed = true;
         runnerGeneration++;
         StopMeasuringRun();
-        CloseObservationSession();
+        CloseObservationReaders();
         motherboard = null;
         pendingInputs.Clear();
         return true;
@@ -210,7 +218,7 @@ public sealed partial class NesMachine : IDisposable
     private bool Advance(int limit, out int advanced)
     {
         Motherboard board = motherboard!;
-        advanced = traces.Count == 0 ? Math.Min(limit, board.TransitionsToNextAction) : 1;
+        advanced = validationObserver is null ? Math.Min(limit, board.TransitionsToNextAction) : 1;
         // Inputs can land between hardware strobes and must be applied before
         // the machine settles that timestamp.
         if (pendingInputs.TryPeek(out _, out var next))
@@ -239,7 +247,6 @@ public sealed partial class NesMachine : IDisposable
             settledClock = settledClock with
             {
                 Edge = attemptedEdge - 1,
-                MasterClock = ((attemptedEdge - 1) & 1) == 0,
                 CpuCyclePhase = settledClock.CpuCyclePhase + quietTransitions
             };
             StopMeasuringRun();
@@ -251,18 +258,19 @@ public sealed partial class NesMachine : IDisposable
         }
 
         settledClock = ReadSettledClock(board);
+        validationObserver?.Invoke(board);
         PublishSettledEdge(board);
         return true;
     }
 
     private MachineState MaterializeMachineState() => new(sessionId, settledClock.Edge, powerState,
-        settledClock.ResetAsserted, settledClock.MasterClock, settledClock.CpuCyclePhase, settledClock.Scanline,
+        settledClock.ResetAsserted, settledClock.CpuCyclePhase, settledClock.Scanline,
         settledClock.Dot, fault);
 
-    private static SettledClockState ReadSettledClock(Motherboard board) => new(board.Oscillator.MasterTransition,
-        !board.Reset.ResetN.Value, board.Oscillator.Clock.Value, board.Cpu.CpuCyclePhase, board.Ppu.Scanline, board.Ppu.Dot);
+    private static SettledClockState ReadSettledClock(Motherboard board) => new(board.MasterTransition,
+        !board.Reset.ResetN.Value, board.Cpu.CpuCyclePhase, board.Ppu.Scanline, board.Ppu.Dot);
 
-    private void RunMasterClock(long generation)
+    private void RunMachine(long generation)
     {
         while (true)
         {
@@ -372,6 +380,6 @@ public sealed partial class NesMachine : IDisposable
     }
 
     // A failed transition can change live chip fields. Keep the last successful clock boundary by value.
-    private readonly record struct SettledClockState(ulong Edge, bool ResetAsserted, bool MasterClock,
+    private readonly record struct SettledClockState(ulong Edge, bool ResetAsserted,
         int CpuCyclePhase, int Scanline, int Dot);
 }

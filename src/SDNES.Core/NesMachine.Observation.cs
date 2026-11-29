@@ -1,8 +1,6 @@
-using System.Collections.ObjectModel;
 using SDNES.Cartridges;
 using SDNES.Hardware;
 using SDNES.Hardware.Apu;
-using SDNES.Hardware.Cpu;
 using SDNES.Hardware.Ppu;
 using SDNES.Observation;
 
@@ -10,13 +8,9 @@ namespace SDNES;
 
 public sealed partial class NesMachine
 {
-    private readonly SignalReading[] acquiredSignals = new SignalReading[SignalCatalog.Descriptions.Count];
-    private readonly ulong?[] signalAcquiredAtEdge = new ulong?[SignalCatalog.Descriptions.Count];
-    private readonly List<TraceCapture> traces = [];
     private readonly List<ObservationReader<VideoEvent>> videoReaders = [];
     private readonly List<ObservationReader<VideoFrame>> videoFrameReaders = [];
     private readonly List<ObservationReader<AudioEvent>> audioReaders = [];
-    private ReferenceConfiguration? referenceConfiguration;
     private ulong frameNumber;
     private ulong elapsedPpuDots;
     private ulong generatedVideoFrames;
@@ -25,62 +19,10 @@ public sealed partial class NesMachine
     private int nextFramePixel;
     private ulong videoFrameFirstEdge;
 
-    public IReadOnlyList<SignalDescription> GetSignalDescriptions() => AdmitControl(() => SignalCatalog.Descriptions);
-
-    public MachineSnapshot GetSnapshot(params string[] signalIds)
-    {
-        int[] selected = SelectSignals(signalIds, allIfEmpty: true);
-        return AdmitControl(() =>
-        {
-            Dictionary<string, SignalReading> signals = new(StringComparer.Ordinal);
-            List<string>? unavailable = null;
-            if (powerState == MachinePowerState.Faulted)
-            {
-                foreach (int index in selected)
-                {
-                    string id = SignalCatalog.Descriptions[index].Id;
-                    if (signalAcquiredAtEdge[index] == settledClock.Edge)
-                        signals.Add(id, acquiredSignals[index]);
-                    else
-                        (unavailable ??= []).Add(id);
-                }
-            }
-            else if (referenceConfiguration is not null)
-            {
-                SettledSignalReadings readings = CurrentSignalReadings(motherboard!);
-                foreach (int index in selected)
-                    signals.Add(SignalCatalog.Descriptions[index].Id, readings.Read(index));
-            }
-            return new MachineSnapshot(MaterializeMachineState(), referenceConfiguration,
-                new ReadOnlyDictionary<string, SignalReading>(signals))
-            {
-                UnavailableSignalIds = unavailable is null ? [] : unavailable.AsReadOnly()
-            };
-        });
-    }
-
-    public FaultedHardwareSnapshot InspectFaultedHardware(params string[] signalIds)
-    {
-        int[] selected = SelectSignals(signalIds, allIfEmpty: true);
-        return AdmitControl(() =>
-        {
-            Motherboard board = RequireFaultedBoard();
-            var signals = new Dictionary<string, SignalReading>(StringComparer.Ordinal);
-            foreach (int index in selected)
-                signals.Add(SignalCatalog.Descriptions[index].Id, SignalCatalog.ReadSettledSignal(board, index));
-            return new FaultedHardwareSnapshot(MaterializeMachineState(), referenceConfiguration!,
-                new ReadOnlyDictionary<string, SignalReading>(signals));
-        });
-    }
-
     public PhysicalMemoryRead InspectPhysicalMemory(MemoryRegion region, int offset, int length) => AdmitControl(() =>
-        ReadPhysicalMemory(RequireOperationalBoard(), region, offset, length, memoryFault: null));
+        ReadPhysicalMemory(RequireOperationalBoard(), region, offset, length));
 
-    public PhysicalMemoryRead InspectFaultedPhysicalMemory(MemoryRegion region, int offset, int length) => AdmitControl(() =>
-        ReadPhysicalMemory(RequireFaultedBoard(), region, offset, length, fault));
-
-    private PhysicalMemoryRead ReadPhysicalMemory(Motherboard board, MemoryRegion region, int offset, int length,
-        MachineFault? memoryFault)
+    private PhysicalMemoryRead ReadPhysicalMemory(Motherboard board, MemoryRegion region, int offset, int length)
     {
         (int Capacity, Func<int, byte> ReadByte) storage = region switch
         {
@@ -102,47 +44,8 @@ public sealed partial class NesMachine
         var bytes = new byte[length];
         for (int index = 0; index < bytes.Length; index++)
             bytes[index] = storage.ReadByte(offset + index);
-        return new PhysicalMemoryRead(sessionId, memoryFault?.AttemptedEdge ?? settledClock.Edge, region, offset,
-            Array.AsReadOnly(bytes))
-        {
-            RegionCapacity = storage.Capacity,
-            Fault = memoryFault
-        };
+        return new PhysicalMemoryRead(sessionId, settledClock.Edge, region, offset, Array.AsReadOnly(bytes));
     }
-
-    public TraceCapture CreateTraceCapture(string[] signalIds, int capacity, TraceTrigger? trigger = null) =>
-        AttachTrace(signalIds, capacity, trigger, previous: null);
-
-    public TraceCapture ReplaceTraceCapture(TraceCapture previous, string[] signalIds, int capacity, TraceTrigger? trigger = null)
-    {
-        ArgumentNullException.ThrowIfNull(previous);
-        return AttachTrace(signalIds, capacity, trigger, previous);
-    }
-
-    private TraceCapture AttachTrace(string[] signalIds, int capacity, TraceTrigger? trigger, TraceCapture? previous)
-    {
-        int[] selected = SelectSignals(signalIds, allIfEmpty: false);
-        return AdmitControl(() =>
-        {
-            Motherboard board = RequireOperationalBoard();
-            if (previous is not null && !previous.BelongsTo(this))
-                throw new ArgumentException("The previous trace belongs to another machine.", nameof(previous));
-            var trace = new TraceCapture(this, sessionId, settledClock.Edge, referenceConfiguration!,
-                selected, capacity, trigger, CurrentSignalReadings(board));
-            if (previous is not null && traces.Remove(previous))
-                previous.CloseAtEdge(settledClock.Edge);
-            traces.Add(trace);
-            return trace;
-        });
-    }
-
-    internal void DetachTrace(TraceCapture trace) => InAdmissionOrder(() =>
-    {
-        // Disposal and session closure may have already removed this capture.
-        if (traces.Remove(trace))
-            trace.CloseAtEdge(settledClock.Edge);
-        return true;
-    });
 
     public ObservationReader<VideoEvent> OpenVideoReader(int capacity) => AdmitControl(() =>
     {
@@ -180,27 +83,16 @@ public sealed partial class NesMachine
             reader.CloseAtEdge(settledClock.Edge);
     });
 
-    private void BeginObservationSession(NromCartridge cartridge)
+    private void BeginObservationSession()
     {
-        referenceConfiguration = new ReferenceConfiguration("NTSC NES-001", "NES-CPU-07",
-            "RP2A03G", "RP2C02G-0", ppuStartupOffset, cartridge.Variant, cartridge.Mirroring);
         frameNumber = 0;
         elapsedPpuDots = 0;
         generatedVideoFrames = 0;
         settledAudioLevels = motherboard!.Cpu.Apu.ChannelLevels;
-        Array.Clear(signalAcquiredAtEdge);
-    }
-
-    private void CloseObservationSession()
-    {
-        CloseObservationReaders();
-        referenceConfiguration = null;
     }
 
     private void CloseObservationReaders()
     {
-        foreach (TraceCapture trace in traces)
-            trace.CloseAtEdge(settledClock.Edge);
         foreach (ObservationReader<VideoEvent> reader in videoReaders)
         {
             if (powerState == MachinePowerState.Faulted)
@@ -212,7 +104,6 @@ public sealed partial class NesMachine
             reader.CloseAtEdge(settledClock.Edge);
         foreach (ObservationReader<VideoFrame> reader in videoFrameReaders)
             reader.CloseAtEdge(settledClock.Edge);
-        traces.Clear();
         videoReaders.Clear();
         audioReaders.Clear();
         videoFrameReaders.Clear();
@@ -221,13 +112,6 @@ public sealed partial class NesMachine
 
     private void PublishSettledEdge(Motherboard board)
     {
-        if (traces.Count != 0)
-        {
-            SettledSignalReadings readings = CurrentSignalReadings(board);
-            foreach (TraceCapture trace in traces)
-                trace.ObserveEdge(settledClock.Edge, readings);
-        }
-
         if (board.Reset.ResetN.Value && board.Ppu.DotBoundary)
         {
             elapsedPpuDots++;
@@ -269,9 +153,6 @@ public sealed partial class NesMachine
         }
     }
 
-    private SettledSignalReadings CurrentSignalReadings(Motherboard board) =>
-        new(board, settledClock.Edge, acquiredSignals, signalAcquiredAtEdge);
-
     private AudioEvent ReadAudioEvent() => new(sessionId, settledClock.Edge,
         settledAudioLevels.Pulse1, settledAudioLevels.Pulse2, settledAudioLevels.Triangle,
         settledAudioLevels.Noise, settledAudioLevels.Dmc);
@@ -309,23 +190,4 @@ public sealed partial class NesMachine
         return motherboard!;
     }
 
-    private Motherboard RequireFaultedBoard()
-    {
-        if (powerState != MachinePowerState.Faulted)
-            throw new InvalidOperationException("Faulted live inspection requires a stopped faulted machine.");
-        return motherboard!;
-    }
-
-    private static int[] SelectSignals(string[] signalIds, bool allIfEmpty)
-    {
-        ArgumentNullException.ThrowIfNull(signalIds);
-        if (signalIds.Length == 0)
-        {
-            if (!allIfEmpty)
-                throw new ArgumentException("Select at least one signal.", nameof(signalIds));
-            return Enumerable.Range(0, SignalCatalog.Descriptions.Count).ToArray();
-        }
-
-        return signalIds.Select(SignalCatalog.IndexOf).Distinct().ToArray();
-    }
 }

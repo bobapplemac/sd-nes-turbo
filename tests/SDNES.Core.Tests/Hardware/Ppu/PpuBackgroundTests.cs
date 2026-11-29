@@ -78,12 +78,12 @@ public sealed partial class PpuRegisterAndTimingTests
         Assert.AreEqual(thirdNametableEntry, fixture.Board.PpuMemoryAddress.Value);
         Assert.IsTrue(fixture.Board.PpuAle.Value && fixture.Board.PpuReadN.Value);
         Assert.AreEqual((byte)0x02, fixture.Board.PpuAddressData.Value);
-        ulong addressEdge = fixture.Board.Oscillator.MasterTransition;
+        ulong addressEdge = fixture.Board.MasterTransition;
 
         fixture.AdvanceDots(1);
         Assert.AreEqual(oddFrame ? 0 : 261, fixture.Ppu.Scanline);
         Assert.AreEqual(oddFrame ? 0 : 340, fixture.Ppu.Dot);
-        Assert.AreEqual(addressEdge + 8, fixture.Board.Oscillator.MasterTransition);
+        Assert.AreEqual(addressEdge + 8, fixture.Board.MasterTransition);
         Assert.IsFalse(fixture.Board.PpuAle.Value || fixture.Board.PpuReadN.Value || fixture.Board.CiramChipEnableN.Value);
         Assert.AreEqual(thirdNametableEntry, fixture.Board.PpuMemoryAddress.Value);
         Assert.AreEqual(nametableData, fixture.Board.PpuAddressData.Value);
@@ -103,7 +103,7 @@ public sealed partial class PpuRegisterAndTimingTests
         fixture.AdvanceDots(1);
         Assert.AreEqual(0, fixture.Ppu.Scanline);
         Assert.AreEqual(1, fixture.Ppu.Dot);
-        Assert.AreEqual(addressEdge + (oddFrame ? 16UL : 24UL), fixture.Board.Oscillator.MasterTransition);
+        Assert.AreEqual(addressEdge + (oddFrame ? 16UL : 24UL), fixture.Board.MasterTransition);
         Assert.IsTrue(fixture.Board.PpuAle.Value && fixture.Board.PpuReadN.Value);
         Assert.AreEqual(thirdNametableEntry, fixture.Board.PpuMemoryAddress.Value);
         Assert.AreEqual((byte)0, fixture.Ppu.PixelAtThisEdge!.Value.X);

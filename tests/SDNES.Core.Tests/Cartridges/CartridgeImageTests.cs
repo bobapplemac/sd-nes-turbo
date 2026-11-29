@@ -191,7 +191,7 @@ public sealed class CartridgeImageTests
 
     private static TraceRecord[] CaptureCpuPins(NromCartridge cartridge, byte lowerPrgSentinel)
     {
-        using var machine = new NesMachine();
+        using var machine = FixtureObservations.CreateMachine();
         machine.InsertCartridge(cartridge);
         machine.PowerOn();
         using TraceCapture trace = machine.CreateTraceCapture(

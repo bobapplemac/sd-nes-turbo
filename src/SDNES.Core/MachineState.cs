@@ -24,7 +24,6 @@ public sealed record MachineState(
     ulong Edge,
     MachinePowerState PowerState,
     bool ResetAsserted,
-    bool MasterClock,
     int CpuCyclePhase,
     int Scanline,
     int Dot,

@@ -125,21 +125,12 @@ public sealed class NesMachineTests
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public async Task UndefinedCpuReadStopsWithAcquiredEvidenceAndSeparateLiveInspection(bool paced)
+    public async Task UndefinedCpuReadStopsAtTheLastSettledBoundaryAndClosesOutput(bool paced)
     {
         using var machine = new NesMachine();
         machine.InsertCartridge(CreateCartridge());
         machine.PowerOn();
-        machine.StepEdges(46);
-        const string staleLane = "Rp2A03G.A";
-        const string unobservedLane = "Rp2A03G.X";
-        const string traceOnlyLane = "Board.ResetN";
-        MachineSnapshot earlierSnapshot = machine.GetSnapshot(staleLane);
-        machine.StepEdges(1);
-        string[] observedSignals = ["Board.CpuData", "Board.CpuAddress", "Board.MasterClock", "Rp2A03G.M2"];
-        MachineSnapshot lastSettled = machine.GetSnapshot(observedSignals);
-        using TraceCapture trace = machine.CreateTraceCapture(observedSignals, 16);
-        using TraceCapture traceOnly = machine.CreateTraceCapture([traceOnlyLane], 16);
+        MachineState lastSettled = machine.StepEdges(47);
         using ObservationReader<VideoEvent> video = machine.OpenVideoReader(16);
         using ObservationReader<AudioEvent> audio = machine.OpenAudioReader(16);
 
@@ -171,37 +162,7 @@ public sealed class NesMachineTests
         var failedSample = new HardwareFaultSample("Board.CpuData", 0, 0xFF, 0, 0);
         Assert.AreEqual(new MachineFault(faulted.SessionId, 48, 47, "CPU read", expectedAddress, failedSample), faulted.Fault);
         Assert.AreEqual((byte)0xFF, faulted.Fault!.Sample.UndefinedMask);
-        Assert.AreEqual(lastSettled.State with { PowerState = MachinePowerState.Faulted, Fault = faulted.Fault }, faulted);
-        MachineSnapshot faultSnapshot = machine.GetSnapshot(observedSignals);
-        Assert.AreEqual(faulted, faultSnapshot.State);
-        Assert.AreEqual(lastSettled.Configuration, faultSnapshot.Configuration);
-        CollectionAssert.AreEqual(lastSettled.Signals.ToArray(), faultSnapshot.Signals.ToArray());
-        MachineSnapshot partial = machine.GetSnapshot(traceOnlyLane, unobservedLane, staleLane);
-        CollectionAssert.AreEqual(new[] { unobservedLane, staleLane }, partial.UnavailableSignalIds.ToArray());
-        Assert.AreEqual(traceOnly.ReadAvailable().Records.Single().Reading, partial.Signals[traceOnlyLane]);
-        Assert.AreEqual(46UL, earlierSnapshot.State.Edge);
-
-        FaultedHardwareSnapshot live = machine.InspectFaultedHardware("Board.MasterClock", unobservedLane);
-        Assert.AreEqual(faulted.Fault, live.Fault);
-        Assert.AreNotEqual(lastSettled.Signals["Board.MasterClock"], live.Signals["Board.MasterClock"]);
-        Assert.HasCount(2, machine.GetSnapshot(unobservedLane, staleLane).UnavailableSignalIds);
-        PhysicalMemoryRead liveMemory = machine.InspectFaultedPhysicalMemory(MemoryRegion.Wram, 0, 1);
-        Assert.IsTrue(liveMemory.IsPartiallySettled);
-        Assert.AreEqual(48UL, liveMemory.Edge);
-        Assert.AreEqual(faulted.Fault, liveMemory.Fault);
-        Assert.AreEqual(faulted, live.LastCompletedState);
-
-        ObservationBatch<TraceRecord> finalTrace = trace.ReadAvailable();
-        Assert.IsTrue(finalTrace.Closed);
-        Assert.AreEqual(47UL, finalTrace.FinalEdge);
-        Assert.AreEqual(0UL, finalTrace.DroppedCount);
-        Assert.HasCount(observedSignals.Length, finalTrace.Records);
-        foreach (TraceRecord record in finalTrace.Records)
-        {
-            Assert.AreEqual(47UL, record.Edge);
-            Assert.AreEqual(TraceRecordKind.Initial, record.Kind);
-            Assert.AreEqual(lastSettled.Signals[record.SignalId], record.Reading);
-        }
+        Assert.AreEqual(lastSettled with { PowerState = MachinePowerState.Faulted, Fault = faulted.Fault }, faulted);
         ObservationBatch<VideoEvent> finalVideo = video.ReadAvailable();
         Assert.IsTrue(finalVideo.Closed);
         Assert.AreEqual(47UL, finalVideo.FinalEdge);
@@ -211,7 +172,7 @@ public sealed class NesMachineTests
         Assert.AreEqual(47UL, finalAudio.FinalEdge);
         AudioEvent lastAudio = finalAudio.Records.Single();
         Assert.AreEqual(47UL, lastAudio.Edge);
-        Assert.AreEqual(lastSettled.State.SessionId, lastAudio.SessionId);
+        Assert.AreEqual(lastSettled.SessionId, lastAudio.SessionId);
 
         Assert.ThrowsExactly<InvalidOperationException>(() => machine.StepEdges(1));
         Assert.ThrowsExactly<InvalidOperationException>(machine.Start);
@@ -219,14 +180,12 @@ public sealed class NesMachineTests
         Assert.ThrowsExactly<InvalidOperationException>(() => machine.InspectPhysicalMemory(MemoryRegion.Wram, 0, 1));
         Assert.AreEqual(faulted, machine.GetState());
         machine.PowerOff();
-        Assert.ThrowsExactly<InvalidOperationException>(() => machine.InspectFaultedHardware());
         machine.PowerOn();
         MachineState restarted = machine.GetState();
         Assert.IsNull(restarted.Fault);
         Assert.AreEqual(0UL, restarted.Edge);
         Assert.AreNotEqual(faulted.SessionId, restarted.SessionId);
         Assert.IsNull(machine.StepEdges(48).Fault);
-        Assert.HasCount(0, trace.ReadAvailable().Records);
         Assert.HasCount(0, video.ReadAvailable().Records);
         Assert.HasCount(0, audio.ReadAvailable().Records);
     }
@@ -259,7 +218,7 @@ public sealed class NesMachineTests
     [DataRow(2)]
     [DataRow(4)]
     [DataRow(6)]
-    public void FaultDuringHeldPpuAddressPhaseReportsUnavailableHistoryWithoutObservers(int offset)
+    public void FaultDuringHeldPpuAddressPhasePreservesTheLastSettledBoundary(int offset)
     {
         using var machine = new NesMachine(ppuStartupOffset: offset);
         var prg = new byte[16_384];
@@ -300,11 +259,7 @@ public sealed class NesMachineTests
         Assert.AreEqual(settled.Edge, failed.Edge);
         var sample = new HardwareFaultSample("Rp2C02G.AddressData", 0, 0xFF, 0, 0);
         Assert.AreEqual(new MachineFault(settled.SessionId, settled.Edge + 1, settled.Edge, "U2 PPU low address", null, sample), failed.Fault);
-        Assert.AreNotEqual(settled.MasterClock, board.Oscillator.Clock.Value);
-        MachineSnapshot faultSnapshot = machine.GetSnapshot();
-        Assert.HasCount(0, faultSnapshot.Signals);
-        CollectionAssert.AreEqual(machine.GetSignalDescriptions().Select(signal => signal.Id).ToArray(),
-            faultSnapshot.UnavailableSignalIds.ToArray());
+        Assert.AreEqual(settled.Edge + 1, board.MasterTransition);
     }
 
     [TestMethod]
@@ -316,8 +271,6 @@ public sealed class NesMachineTests
         machine.PowerOn();
         MachineState cold = machine.GetControlSnapshot().State;
         MachineState establishedRaster = machine.StepEdges(26);
-        MachineSnapshot observed = machine.GetSnapshot("Board.MasterClock");
-        Assert.AreEqual(establishedRaster, observed.State);
         Assert.AreEqual(2, establishedRaster.CpuCyclePhase);
         Assert.AreEqual(0, establishedRaster.Dot);
         Assert.IsFalse(establishedRaster.ResetAsserted);
@@ -327,16 +280,16 @@ public sealed class NesMachineTests
         Assert.IsTrue(warm.ResetAsserted);
         machine.PowerOff();
         MachineState poweredOff = machine.GetState();
-        Assert.AreEqual(warm with { PowerState = MachinePowerState.Off, ResetAsserted = false, MasterClock = false }, poweredOff);
+        Assert.AreEqual(warm with { PowerState = MachinePowerState.Off, ResetAsserted = false }, poweredOff);
         machine.PowerOn();
 
         Assert.AreEqual(MachinePowerState.Off, off.PowerState);
         Assert.AreEqual(Guid.Empty, off.SessionId);
         Assert.AreEqual(0UL, cold.Edge);
         Assert.IsTrue(cold.ResetAsserted);
-        Assert.AreEqual(cold.SessionId, observed.State.SessionId);
-        Assert.AreEqual(26UL, observed.State.Edge);
-        Assert.IsFalse(observed.State.ResetAsserted);
+        Assert.AreEqual(cold.SessionId, establishedRaster.SessionId);
+        Assert.AreEqual(26UL, establishedRaster.Edge);
+        Assert.IsFalse(establishedRaster.ResetAsserted);
         Assert.AreNotEqual(cold.SessionId, machine.GetState().SessionId);
     }
 

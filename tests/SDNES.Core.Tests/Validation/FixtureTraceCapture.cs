@@ -1,3 +1,5 @@
+using SDNES.Hardware;
+
 namespace SDNES.Observation;
 
 public enum TraceTriggerKind
@@ -18,9 +20,9 @@ public enum TraceRecordKind
 
 public readonly record struct TraceRecord(ulong Edge, string SignalId, TraceRecordKind Kind, SignalReading Reading);
 
-public sealed class TraceCapture : IDisposable
+internal sealed class TraceCapture : IDisposable
 {
-    private readonly NesMachine machine;
+    private readonly FixtureObservations fixture;
     private readonly ObservationReader<TraceRecord> records;
     private readonly int[] signalIndices;
     private readonly SignalReading[] previousReadings;
@@ -31,13 +33,10 @@ public sealed class TraceCapture : IDisposable
     private bool triggered;
 
     internal TraceCapture(
-        NesMachine machine, Guid sessionId, ulong edge, ReferenceConfiguration configuration,
-        int[] signalIndices, int capacity, TraceTrigger? trigger,
-        SettledSignalReadings readings)
+        FixtureObservations fixture, Motherboard board, ulong edge,
+        int[] signalIndices, int capacity, TraceTrigger? trigger)
     {
-        this.machine = machine;
-        SessionId = sessionId;
-        Configuration = configuration;
+        this.fixture = fixture;
         records = new ObservationReader<TraceRecord>(capacity);
         this.signalIndices = signalIndices;
         previousReadings = new SignalReading[signalIndices.Length];
@@ -46,65 +45,57 @@ public sealed class TraceCapture : IDisposable
 
         if (trigger is not null)
         {
-            triggerSignalIndex = SignalCatalog.IndexOf(trigger.SignalId);
-            int width = SignalCatalog.Descriptions[triggerSignalIndex].Width;
+            triggerSignalIndex = FixtureReadings.IndexOf(trigger.SignalId);
+            int width = FixtureReadings.Descriptions[triggerSignalIndex].Width;
             uint widthMask = (1U << width) - 1;
             if (trigger.Mask == 0 || (trigger.Mask & ~widthMask) != 0 || (trigger.Value & ~trigger.Mask) != 0
                 || !Enum.IsDefined(trigger.Kind)
                 || (trigger.Kind != TraceTriggerKind.MaskedEquals && !System.Numerics.BitOperations.IsPow2(trigger.Mask)))
                 throw new ArgumentException("Use a valid signal mask and one bit for a rising or falling trigger.", nameof(trigger));
 
-            previousTriggerReading = readings.Read(triggerSignalIndex);
+            previousTriggerReading = FixtureReadings.ReadSettledSignal(board, triggerSignalIndex);
         }
         else
         {
             triggered = true;
         }
 
-        PublishSelected(edge, readings, TraceRecordKind.Initial);
+        PublishSelected(edge, board, TraceRecordKind.Initial);
     }
 
-    public Guid SessionId { get; }
-    public ReferenceConfiguration Configuration { get; }
-    public IReadOnlyList<SignalDescription> Signals =>
-        Array.AsReadOnly(signalIndices.Select(index => SignalCatalog.Descriptions[index]).ToArray());
-    public string TimestampConvention => "Settled master transitions";
-
-    internal bool BelongsTo(NesMachine owner) => ReferenceEquals(owner, machine);
-
-    internal void ObserveEdge(ulong edge, SettledSignalReadings readings)
+    internal void ObserveEdge(ulong edge, Motherboard board)
     {
         if (!triggered)
         {
-            SignalReading triggerReading = readings.Read(triggerSignalIndex);
+            SignalReading triggerReading = FixtureReadings.ReadSettledSignal(board, triggerSignalIndex);
             triggered = TriggerMatches(trigger!, previousTriggerReading, triggerReading);
             previousTriggerReading = triggerReading;
             if (triggered)
-                PublishSelected(edge, readings, TraceRecordKind.Trigger);
+                PublishSelected(edge, board, TraceRecordKind.Trigger);
             return;
         }
 
-        PublishSelected(edge, readings, TraceRecordKind.Change);
+        PublishSelected(edge, board, TraceRecordKind.Change);
     }
 
     public ObservationBatch<TraceRecord> ReadAvailable() => records.ReadAvailable();
     public void Dispose()
     {
         if (!records.Closed)
-            machine.DetachTrace(this);
+            fixture.Detach(this);
     }
 
     internal void CloseAtEdge(ulong edge) => records.CloseAtEdge(edge);
 
-    private void PublishSelected(ulong edge, SettledSignalReadings readings, TraceRecordKind kind)
+    private void PublishSelected(ulong edge, Motherboard board, TraceRecordKind kind)
     {
         int recorded = 0;
         for (int selected = 0; selected < signalIndices.Length; selected++)
         {
             int index = signalIndices[selected];
-            SignalReading reading = readings.Read(index);
+            SignalReading reading = FixtureReadings.ReadSettledSignal(board, index);
             if (kind != TraceRecordKind.Change || previousReadings[selected] != reading)
-                recordsAtThisEdge[recorded++] = new TraceRecord(edge, SignalCatalog.Descriptions[index].Id, kind, reading);
+                recordsAtThisEdge[recorded++] = new TraceRecord(edge, FixtureReadings.Descriptions[index].Id, kind, reading);
             previousReadings[selected] = reading;
         }
 

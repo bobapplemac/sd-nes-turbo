@@ -16,7 +16,7 @@ public sealed partial class PpuRegisterAndTimingTests
     public void FirstRegularDotUsesTheSelectedMasterPhase(int startupOffset)
     {
         var fixture = new PpuFixture(startupOffset);
-        while (fixture.Board.Oscillator.MasterTransition < (ulong)(startupOffset + 7))
+        while (fixture.Board.MasterTransition < (ulong)(startupOffset + 7))
             fixture.StepPpuEdge();
         Assert.AreEqual(0, fixture.Ppu.Dot);
 
@@ -112,7 +112,7 @@ public sealed partial class PpuRegisterAndTimingTests
         fixture.AdvanceDots(241 * 341);
         for (int transition = 0; transition < 7; transition++)
             fixture.StepPpuEdge();
-        fixture.Board.Oscillator.AdvanceMasterTransition();
+        fixture.Board.AdvanceMasterTime(1);
         fixture.Ppu.AdvanceClock(1);
 
         Assert.AreEqual((byte)0, (byte)(fixture.ReadRegister(2) & 0x80));
@@ -132,11 +132,11 @@ public sealed partial class PpuRegisterAndTimingTests
         fixture.StepPpuEdge();
         Assert.IsTrue(fixture.Ppu.Vblank);
         Assert.IsTrue(fixture.Board.NmiN.Value);
-        ulong beforeWrite = fixture.Board.Oscillator.MasterTransition;
+        ulong beforeWrite = fixture.Board.MasterTransition;
 
         fixture.WriteRegister(0, 0x81);
         Assert.IsFalse(fixture.Board.NmiN.Value);
-        Assert.AreEqual(beforeWrite, fixture.Board.Oscillator.MasterTransition);
+        Assert.AreEqual(beforeWrite, fixture.Board.MasterTransition);
         Assert.AreEqual((ushort)0x0400, fixture.Ppu.TemporaryVramAddress);
 
         fixture.WriteRegister(0, 0);
@@ -375,7 +375,7 @@ public sealed partial class PpuRegisterAndTimingTests
 
         public void StepPpuEdge()
         {
-            Board.Oscillator.AdvanceMasterTransition();
+            Board.AdvanceMasterTime(1);
             Ppu.AdvanceClock(1);
             Ppu.AdvanceDot();
             Ppu.DriveMemoryPins();
@@ -483,13 +483,13 @@ public sealed partial class PpuRegisterAndTimingTests
             Board.CpuAddress.Value = (ushort)(0x2000 | register);
             Board.CpuRead.Value = read;
             Board.PpuCpuChipSelectN.Value = false;
-            Ppu.SampleCpuPortPins(sampleTransition ?? Board.Oscillator.MasterTransition);
+            Ppu.SampleCpuPortPins(sampleTransition ?? Board.MasterTransition);
         }
 
         private void DeselectRegister(ulong? sampleTransition = null)
         {
             Board.PpuCpuChipSelectN.Value = true;
-            Ppu.SampleCpuPortPins(sampleTransition ?? Board.Oscillator.MasterTransition);
+            Ppu.SampleCpuPortPins(sampleTransition ?? Board.MasterTransition);
             Ppu.DriveNmiPin();
         }
     }

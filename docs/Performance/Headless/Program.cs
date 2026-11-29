@@ -7,30 +7,26 @@ const int WarmupEdges = 2_200_000;
 const int DrainInterval = 15_000;
 string scenario = args.Length == 0 ? "board" : args[0];
 int measuredEdges = args.Length > 1 ? int.Parse(args[1]) : 2_400_000;
-if (measuredEdges <= 0 || scenario is not ("board" or "catalog" or "machine" or "video" or "av" or "runner"))
-    throw new ArgumentException("Use board, catalog, machine, video, av, or runner and a positive edge count.");
+if (measuredEdges <= 0 || scenario is not ("board" or "machine" or "video" or "av" or "runner"))
+    throw new ArgumentException("Use board, machine, video, av, or runner and a positive edge count.");
 
 int callingThread = Trial.GetCurrentThreadId();
-if (scenario is "board" or "catalog")
+if (scenario == "board")
 {
     var board = new Motherboard(BenchmarkFixture.Cartridge());
-    var signals = new SignalReading[SignalCatalog.Descriptions.Count];
-    bool sampleCatalog = scenario == "catalog";
     StepBoard(WarmupEdges);
     var trial = new Trial();
     StepBoard(measuredEdges);
-    trial.Report(scenario, (ulong)measuredEdges, $"settled={board.Oscillator.MasterTransition}", callingThread);
+    trial.Report(scenario, (ulong)measuredEdges, $"settled={board.MasterTransition}", callingThread);
     return;
 
     void StepBoard(int edges)
     {
         while (edges > 0)
         {
-            int transitions = sampleCatalog ? 1 : Math.Min(edges, board.TransitionsToNextAction);
+            int transitions = Math.Min(edges, board.TransitionsToNextAction);
             board.StepClockEdge(transitions);
             edges -= transitions;
-            if (sampleCatalog)
-                SignalCatalog.SampleSettledSignals(board, signals);
         }
     }
 }

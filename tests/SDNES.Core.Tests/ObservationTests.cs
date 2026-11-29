@@ -108,8 +108,8 @@ public sealed class ObservationTests
     [TestMethod]
     public void PhysicalReadsDuringActiveRenderingLeaveTheLaterTraceUnchanged()
     {
-        using var observed = new NesMachine();
-        using var control = new NesMachine();
+        using var observed = FixtureObservations.CreateMachine();
+        using var control = FixtureObservations.CreateMachine();
         foreach (NesMachine machine in new[] { observed, control })
         {
             machine.InsertCartridge(ReferenceBoardTests.CreateProgramCartridge());
@@ -310,33 +310,6 @@ public sealed class ObservationTests
         machine.StepEdges(2_858_944); // Deterministic PPU I/O retention interval in master transitions.
         Assert.AreEqual(0U, machine.GetSnapshot(ioLatch).Signals[ioLatch].Value);
         Assert.AreEqual(0x5AU, snapshot.Signals[ioLatch].Value);
-    }
-
-    [TestMethod]
-    public async Task TraceTriggerRecordsKnownDriverMaskAndKeepsEachReadersOverrunIndependent()
-    {
-        using var machine = StartMachine([0x4C, 0, 0x80]);
-        const string m2 = "Rp2A03G.M2";
-        const string master = "Board.MasterClock";
-        TraceTrigger trigger = new(m2, TraceTriggerKind.Rising, 1);
-        using TraceCapture complete = machine.CreateTraceCapture([m2, master], 128, trigger);
-        using TraceCapture shortTrace = machine.CreateTraceCapture([m2, master], 1, trigger);
-        machine.StepEdges(40);
-        ObservationBatch<TraceRecord> batch = complete.ReadAvailable();
-        Assert.AreEqual(0UL, batch.DroppedCount);
-        Assert.AreEqual(new TraceRecord(0, m2, TraceRecordKind.Initial, new SignalReading(0, 0, 0, 0)), batch.Records[0]);
-        TraceRecord transition = batch.Records.First(record => record.Kind == TraceRecordKind.Trigger);
-        Assert.AreEqual(new TraceRecord(33, m2, TraceRecordKind.Trigger, new SignalReading(1, 1, 1, 0)), transition);
-        Assert.IsTrue(shortTrace.ReadAvailable().DroppedCount > 0);
-        shortTrace.Dispose();
-        machine.SetPacing(2_000);
-        machine.Start();
-        await PacedExecutionTest.WaitForSettledEdgeAsync(machine, 58);
-        machine.Pause();
-        ulong pausedEdge = machine.GetState().Edge;
-        Assert.AreEqual(pausedEdge, complete.ReadAvailable().Records.Last().Edge);
-        machine.PowerOff();
-        Assert.IsTrue(complete.ReadAvailable().Closed);
     }
 
     [TestMethod]
@@ -554,7 +527,7 @@ public sealed class ObservationTests
         int expectedHandler)
     {
         // The IRQ fixture executes CLI, loops, and keeps I set on arrival at its handler.
-        using var machine = nmi ? new NesMachine()
+        using var machine = nmi ? FixtureObservations.CreateMachine()
             : StartMachine([0x58, 0x4C, 1, 0x80, 0x4C, 4, 0x80], irqVector: (ushort)expectedHandler);
         if (nmi)
         {
@@ -1061,7 +1034,7 @@ public sealed class ObservationTests
         const int masterEdgesPerDot = 8;
         const int fullFrameDots = 262 * 341;
         int frameBoundary = resetHoldEdges + startupOffset + (2 * fullFrameDots - 1) * masterEdgesPerDot;
-        using var machine = new NesMachine(ppuStartupOffset: startupOffset);
+        using var machine = FixtureObservations.CreateMachine(ppuStartupOffset: startupOffset);
         machine.InsertCartridge(ReferenceBoardTests.CreateProgramCartridge());
         machine.PowerOn();
         const string ale = "Rp2C02G.ALE";
@@ -1173,7 +1146,7 @@ public sealed class ObservationTests
         prg[0x3FFD] = 0x80;
         prg[0x3FFE] = unchecked((byte)irqVector);
         prg[0x3FFF] = (byte)(irqVector >> 8);
-        var machine = new NesMachine();
+        var machine = FixtureObservations.CreateMachine();
         machine.InsertCartridge(NromCartridge.Create(
             NromVariant.Nrom128, mirroring, prg, chrRom ?? new byte[8_192]));
         machine.PowerOn();

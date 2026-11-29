@@ -1,7 +1,6 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SDNES.Cartridges;
 using SDNES.Hardware;
-using SDNES.Observation;
 
 namespace SDNES.Tests.Hardware;
 
@@ -64,10 +63,8 @@ public sealed class ControllerTests
 
         Assert.AreEqual((byte)0xA0, board.CpuData.Value);
         Assert.AreEqual((byte)0x1F, board.CpuData.DrivenMask);
-        Span<SignalReading> snapshot = stackalloc SignalReading[SignalCatalog.Descriptions.Count];
-        SignalCatalog.SampleSettledSignals(board, snapshot);
-        Assert.AreEqual(new SignalReading(1, 1, 1, 0), snapshot[SignalCatalog.IndexOf("Board.ControllerSerial1N")]);
-        Assert.AreEqual(default(SignalReading), snapshot[SignalCatalog.IndexOf("Controller1.ShiftRegister")]);
+        Assert.IsTrue(board.ControllerSerial1N.Value);
+        Assert.IsNull(board.Controller1);
     }
 
     [TestMethod]
@@ -85,7 +82,7 @@ public sealed class ControllerTests
             NromVariant.Nrom128, NametableMirroring.Horizontal, program, new byte[8192]);
         var board = new Motherboard(cartridge);
 
-        while (board.Oscillator.MasterTransition < 480)
+        while (board.MasterTransition < 480)
         {
             board.StepClockEdge();
             if (board.CpuAddress.Value == 0x4016 && !board.CpuRead.Value && board.Cpu.CpuCyclePhase == 12)

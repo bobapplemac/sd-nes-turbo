@@ -15,12 +15,9 @@ public sealed class MotherboardTests
 
         for (ulong edge = 1; edge <= 48; edge++)
         {
-            motherboard.Oscillator.AdvanceMasterTransition();
-            if (edge % 24 == 0)
-                motherboard.AdvanceSharedResetAtCpuBoundary();
+            motherboard.StepClockEdge();
 
-            Assert.AreEqual(edge, motherboard.Oscillator.MasterTransition);
-            Assert.AreEqual(edge % 2 == 0, motherboard.Oscillator.Clock.Value);
+            Assert.AreEqual(edge, motherboard.MasterTransition);
             Assert.AreEqual(edge >= 24, sharedResetN.Value);
         }
     }

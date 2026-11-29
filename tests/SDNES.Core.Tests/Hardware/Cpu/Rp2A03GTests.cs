@@ -39,7 +39,7 @@ public sealed class Rp2A03GTests
         var risingWriteWindows = 0;
         var publishedWriteBytes = new List<byte>();
 
-        while (console.Board.Oscillator.MasterTransition < 432)
+        while (console.Board.MasterTransition < 432)
         {
             console.StepClockEdge();
             Motherboard board = console.Board;
@@ -74,7 +74,7 @@ public sealed class Rp2A03GTests
         var console = new CpuBoardFixture(0xAD, 0x15, 0x40, 0xEA);
         Motherboard board = console.Board;
         var externalFixtureDriver = board.CpuData.ConnectDriver();
-        while (board.Oscillator.MasterTransition < 273)
+        while (board.MasterTransition < 273)
             console.StepClockEdge();
 
         Assert.AreEqual((ushort)0x4015, board.CpuAddress.Value);
@@ -89,7 +89,7 @@ public sealed class Rp2A03GTests
         externalFixtureDriver.Release();
         board.CpuData.Resolve();
 
-        while (board.Oscillator.MasterTransition < 288)
+        while (board.MasterTransition < 288)
             console.StepClockEdge();
 
         Assert.AreEqual((byte)0x40, board.Cpu.Core.A);

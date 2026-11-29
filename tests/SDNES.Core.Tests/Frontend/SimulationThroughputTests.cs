@@ -65,8 +65,8 @@ public sealed class SimulationThroughputTests
             [0xA9, 0x02, 0x8D, 0x14, 0x40, 0x4C, 0x05, 0x80]);
         Assert.AreEqual(TimeSpan.Zero, machine.GetPerformanceSnapshot().ActiveWallTime);
         machine.StepEdges(600);
-        var oam = machine.GetSnapshot("Rp2A03G.OamDmaReading", "Rp2A03G.OamDmaWriting").Signals;
-        Assert.IsTrue(oam.Values.Any(signal => signal.Value == 1));
+        var cpu = machine.GetValidationBoard().Cpu;
+        Assert.IsTrue(cpu.OamDmaReading || cpu.OamDmaWriting);
         MachinePerformanceSnapshot before = machine.GetPerformanceSnapshot();
         Assert.IsTrue(before.ActiveWallTime > TimeSpan.Zero);
         Assert.AreEqual(25UL, before.CpuCycles);

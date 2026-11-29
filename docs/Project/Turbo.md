@@ -272,3 +272,25 @@ reported one queue overrun. The simulation worker used 26.50 CPU seconds.
 A separate short paced WAV run advanced at 42.13 million transitions/s,
 recorded 435,128 bytes, and omitted 30 of 269 rendered frames from the
 display. Audio and display completeness remain in the performance criteria.
+
+### Core diagnostic retirement
+
+The core now owns a scalar transition count. The master clock oscillator
+object and its reconstructed level are gone. The runtime no longer exposes
+catalog enumeration, dynamic trace attachment, trigger capture, historical
+signal snapshots or partial-state fault inspection. The CLI keeps a
+read-only memory view while operational, and ordinary faults retain the
+attempted timestamp, last completed boundary, access and data masks.
+
+Existing directed assertions use fixture-local readings and a single internal
+callback fixed at test-machine construction. The independent differential
+probe and deterministic A/V replay have no dependency on those readings.
+Two remaining tests for retired rearming and capture mechanics were removed.
+Their paced video-reader independence and undefined-access behavior remain
+tested. All 376 applicable Release cases passed with zero skips. The eight
+normalized runs and all four video and WAV digests matched.
+
+Three paired 48-million-transition trials put the headless median at
+47.22 million/s, up from 42.98 million/s, with zero collections. The live
+desktop medians were 32.77 and 31.18 million/s with overlapping ranges.
+No desktop throughput improvement is established by those short trials.

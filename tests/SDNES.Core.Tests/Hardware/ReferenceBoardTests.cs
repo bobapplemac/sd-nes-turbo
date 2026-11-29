@@ -70,7 +70,7 @@ public sealed class ReferenceBoardTests
         Assert.AreEqual(expectedAgeAtFirstFetch, apu.FrameSequenceAge);
 
         // By the first frame IRQ opportunity the program has completed its register writes.
-        while (apu.FrameSequenceAge != 29828 && board.Oscillator.MasterTransition < 730_000)
+        while (apu.FrameSequenceAge != 29828 && board.MasterTransition < 730_000)
             board.StepClockEdge();
         Assert.AreEqual(29828, apu.FrameSequenceAge);
         Assert.AreEqual(expectedFiveStep, apu.FiveStepMode);
@@ -79,7 +79,7 @@ public sealed class ReferenceBoardTests
         Assert.AreEqual(!expectedFiveStep, apu.Status.FrameInterruptStatus);
 
         board.Reset.RequestWarmReset();
-        ulong warmReleaseEdge = board.Oscillator.MasterTransition + 2 * 24;
+        ulong warmReleaseEdge = board.MasterTransition + 2 * 24;
         StepToEdge(warmReleaseEdge - 24);
         Assert.IsFalse(board.Reset.ResetN.Value);
         StepToEdge(warmReleaseEdge);
@@ -103,7 +103,7 @@ public sealed class ReferenceBoardTests
 
         void StepToEdge(ulong targetEdge)
         {
-            while (board.Oscillator.MasterTransition < targetEdge)
+            while (board.MasterTransition < targetEdge)
                 board.StepClockEdge();
         }
     }
@@ -135,14 +135,14 @@ public sealed class ReferenceBoardTests
         var board = new Motherboard(NromCartridge.Create(
             NromVariant.Nrom128, NametableMirroring.Horizontal, prg, chr), ppuStartupOffset: ppuOffset);
 
-        while (board.Oscillator.MasterTransition < 4_400_000
+        while (board.MasterTransition < 4_400_000
             && !(board.Ppu.Scanline == 260 && board.Ppu.Dot == 300 && board.Ppu.DotBoundary && board.Ppu.SpriteZeroHit))
             board.StepClockEdge();
         Assert.IsTrue(board.Ppu.SpriteZeroHit && board.Ppu.SpriteOverflow && board.Ppu.Vblank);
         Assert.AreEqual(260, board.Ppu.Scanline);
         Assert.AreEqual(300, board.Ppu.Dot);
 
-        ulong clearEdge = board.Oscillator.MasterTransition + (341 - 300 + 1) * 8;
+        ulong clearEdge = board.MasterTransition + (341 - 300 + 1) * 8;
         ulong cpuSampleEdge = clearEdge + (24 - clearEdge % 24);
         ulong readSelectEdge = cpuSampleEdge - 15;
         Assert.IsLessThan(clearEdge, readSelectEdge);
@@ -150,13 +150,13 @@ public sealed class ReferenceBoardTests
         // Start the instruction on its opcode-cycle boundary. Its fourth cycle
         // closes at cpuSampleEdge, while the PPU and motherboard keep normal clocks.
         ulong opcodeCycleStart = cpuSampleEdge - 4 * 24;
-        while (board.Oscillator.MasterTransition < opcodeCycleStart)
+        while (board.MasterTransition < opcodeCycleStart)
             board.StepClockEdge();
         board.Cpu.Core.PrepareOpcodeFetchAt(0x8100);
         board.Cpu.DriveCpuBusPins();
         board.SettleCpuMemoryPins();
 
-        while (board.Oscillator.MasterTransition < readSelectEdge)
+        while (board.MasterTransition < readSelectEdge)
             board.StepClockEdge();
         Assert.AreEqual((ushort)0x2002, board.CpuAddress.Value);
         Assert.IsTrue(board.CpuRead.Value && board.M2.Value);
@@ -164,7 +164,7 @@ public sealed class ReferenceBoardTests
         Assert.AreEqual(0xE0, board.CpuData.Value & 0xE0);
         Assert.IsFalse(board.Ppu.Vblank);
 
-        while (board.Oscillator.MasterTransition < clearEdge)
+        while (board.MasterTransition < clearEdge)
             board.StepClockEdge();
         Assert.AreEqual(261, board.Ppu.Scanline);
         Assert.AreEqual(1, board.Ppu.Dot);
@@ -179,7 +179,7 @@ public sealed class ReferenceBoardTests
         Assert.AreEqual((byte)0, board.CpuData.ConflictMask);
         byte dataAtDotClear = board.CpuData.Value;
 
-        while (board.Oscillator.MasterTransition < cpuSampleEdge)
+        while (board.MasterTransition < cpuSampleEdge)
             board.StepClockEdge();
         Assert.IsFalse(board.M2.Value);
         Assert.IsTrue(board.PpuCpuChipSelectN.Value);

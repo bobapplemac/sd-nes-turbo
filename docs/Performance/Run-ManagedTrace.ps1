@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('board','catalog','machine','runner','game','wav')][string]$Scenario = 'wav',
+    [ValidateSet('board','machine','runner','game','wav')][string]$Scenario = 'wav',
     [int]$Edges = 8400000,
     [string]$BuildPath = 'artifacts/performance/jit-build',
     [string]$OutputDirectory = 'artifacts/performance/raw',

@@ -41,7 +41,7 @@ public sealed class BlarggResetAndInterrupts
         NromCartridge cartridge = CartridgeImageLoader.Load(image);
         Assert.AreEqual(NromVariant.Nrom256, cartridge.Variant);
         Assert.AreEqual(NametableMirroring.Vertical, cartridge.Mirroring);
-        using var machine = new NesMachine();
+        using var machine = FixtureObservations.CreateMachine();
         machine.InsertCartridge(cartridge);
         machine.PowerOn();
 
