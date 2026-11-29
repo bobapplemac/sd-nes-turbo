@@ -13,14 +13,15 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
     <!-- This FOSS build uses no Avalonia build telemetry or Accelerate tools. -->
     <PackageReference Include="Avalonia.BuildServices" Version="11.3.2" ExcludeAssets="all" PrivateAssets="all" />
-    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
+    <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
   </ItemGroup>
   <ItemGroup>
     <None Include="../../LICENSE" Link="LICENSE" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="SDL-LICENSE.txt" Link="third-party/SDL-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- The first distribution target is the reviewed framework-dependent Windows x64 build. -->
   <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">
-    <None Update="THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(NetCoreRoot)ThirdPartyNotices.txt"
           Link="third-party/DOTNET-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(NuGetPackageRoot)avalonia.angle.windows.natives/2.1.27548.20260419/LICENSE"

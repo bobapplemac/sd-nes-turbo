@@ -47,7 +47,7 @@ internal sealed class GameWindow : Window
     private ulong omittedDisplayFrames;
     private ulong presentedFrames;
     private (MachinePowerState Power, bool Cartridge, double? Pacing)? displayedControls;
-    private (ulong Video, ulong Omitted, ulong Dac, ulong Pcm, ulong Queue) displayedLoss;
+    private (ulong Video, ulong Omitted, ulong Dac, ulong Pcm, ulong Queue, ulong Shortfalls) displayedLoss;
     private bool showingPacing;
     private bool closed;
 
@@ -61,7 +61,7 @@ internal sealed class GameWindow : Window
 
         power = MakeButton("Power on", TogglePower);
         run = MakeButton("Run", ToggleRun);
-        reset = MakeButton("Reset", () => machine.QueueReset());
+        reset = MakeButton("Reset", ResetConsole);
         stepCpu = MakeButton("Step CPU", () => machine.StepCpuCycle());
         stepDot = MakeButton("Step PPU", () => machine.StepPpuDot());
         load.Click += PickCartridge;
@@ -215,6 +215,12 @@ internal sealed class GameWindow : Window
             machine.Start();
     }
 
+    private void ResetConsole()
+    {
+        machine.QueueReset();
+        audioControls.ClearLiveAudio();
+    }
+
     private void RefreshPresentation()
     {
         MachineControlSnapshot snapshot = machine.GetControlSnapshot();
@@ -232,7 +238,7 @@ internal sealed class GameWindow : Window
             }
         }
 
-        audioControls.Refresh(snapshot.State.PowerState);
+        audioControls.Refresh(snapshot);
         ShowPresentationLoss();
         ShowMachineState(snapshot);
     }
@@ -240,7 +246,7 @@ internal sealed class GameWindow : Window
     private void ShowPresentationLoss()
     {
         var currentLoss = (droppedVideoFrames, omittedDisplayFrames, audioControls.DroppedDacRecords,
-            audioControls.SkippedPcmSamples, audioControls.AudioQueueOverruns);
+            audioControls.SkippedPcmSamples, audioControls.AudioQueueOverruns, audioControls.AudioStreamShortfalls);
         if (currentLoss == displayedLoss)
             return;
         displayedLoss = currentLoss;
@@ -255,7 +261,9 @@ internal sealed class GameWindow : Window
         if (audioControls.SkippedPcmSamples != 0)
             losses.Add($"Stale PCM samples skipped {audioControls.SkippedPcmSamples:N0}");
         if (audioControls.AudioQueueOverruns != 0)
-            losses.Add($"Windows audio queue overruns {audioControls.AudioQueueOverruns:N0}");
+            losses.Add($"Audio queue overruns {audioControls.AudioQueueOverruns:N0}");
+        if (audioControls.AudioStreamShortfalls != 0)
+            losses.Add($"Audio stream shortfalls {audioControls.AudioStreamShortfalls:N0}");
         presentationLoss.Text = string.Join(" · ", losses);
         presentationLoss.IsVisible = losses.Count != 0;
     }

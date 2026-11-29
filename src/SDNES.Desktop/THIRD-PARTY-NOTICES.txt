@@ -1,4 +1,4 @@
-Windows x64 desktop publish
+Desktop distribution
 
 Avalonia and its desktop, Fluent, rendering and platform packages 12.1.6
 Copyright (c) AvaloniaUI OÜ
@@ -9,9 +9,9 @@ MicroCom.Runtime 0.11.6
 Copyright (c) 2021 Nikita Tsukanov
 https://github.com/kekekeks/MicroCom/blob/76785efcafd91b5902fd19dd11145f6dd655b7b4/LICENSE
 
-NAudio.Core and NAudio.WinMM 2.2.1
-Copyright 2020 Mark Heath
-https://github.com/naudio/NAudio/blob/v2.2.1/license.txt
+ppy.SDL3-CS 2026.1002.1
+Copyright (c) 2024 ppy Pty Ltd <contact@ppy.sh>.
+https://github.com/ppy/SDL3-CS/blob/442a5a2346600f574f654e95a12d6bf4305a4732/LICENCE
 
 Persune 2C02G (US) and GV-USB2 (NTSC-M) RGB palettes
 Copyright 2024 Persune, MIT No Attribution (MIT-0)
@@ -50,7 +50,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-The restored NuGet packages provide the remaining license files.
+SDL 3.5.0
+Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
+See third-party/SDL-LICENSE.txt.
+https://github.com/libsdl-org/SDL/blob/ea7a2dabfd1ab6b0a5720568ffd207f5825e47f1/LICENSE.txt
+
+The restored NuGet packages provide the remaining Windows x64 license files.
 See third-party/ANGLE-LICENSE.txt for Avalonia.Angle.Windows.Natives
 2.1.27548.20260419, and third-party/SKIA-HARFBUZZ-LICENSE.txt and
 third-party/SKIA-HARFBUZZ-NOTICES.txt for SkiaSharp 3.119.4 and

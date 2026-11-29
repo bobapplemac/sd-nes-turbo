@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Runtime.Versioning;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -25,12 +24,15 @@ internal sealed class GameAudioControls : StackPanel
     private readonly Button stop = new() { Content = "Stop recording" };
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap };
     private NtscAudioPlayback? playback;
-    private WindowsAudioOutput? windowsAudio;
+    private LiveAudioOutput? audioOutput;
     private NtscWaveRecording? recording;
     private string? recordingName;
     private string? liveStatus;
     private string? recordingError;
     private long submittedSamples;
+    private ulong readerDacDrops;
+    private ulong closedStreamShortfalls;
+    private int closedPeakQueuedSamples;
     private long lastStatusUpdate;
     private MachinePowerState lastShownPower;
     private bool choosingDestination;
@@ -63,6 +65,8 @@ internal sealed class GameAudioControls : StackPanel
     public ulong DroppedDacRecords { get; private set; }
     public ulong SkippedPcmSamples { get; private set; }
     public ulong AudioQueueOverruns { get; private set; }
+    public ulong AudioStreamShortfalls => closedStreamShortfalls + (audioOutput?.StreamShortfalls ?? 0);
+    public int PeakAudioQueuedSamples => audioOutput?.PeakQueuedSamples ?? closedPeakQueuedSamples;
 
     private void ChangeMode()
     {
@@ -144,35 +148,51 @@ internal sealed class GameAudioControls : StackPanel
         recordingError = null;
     }
 
-    public void Refresh(MachinePowerState power)
+    public void Refresh(MachineControlSnapshot snapshot)
     {
         recording?.RecordAvailable();
-        if (OperatingSystem.IsWindows() && playback is not null && windowsAudio is not null)
+        MachinePowerState power = snapshot.State.PowerState;
+        bool nativeSpeed = snapshot.TargetMasterEdgesPerSecond is double target
+            && Math.Abs(target - NtscTiming.NativeMasterTransitionsPerSecond) < 1;
+        if (audioOutput is LiveAudioOutput output)
         {
-            AudioPlaybackBatch pcm = playback.ReadAvailable();
-            DroppedDacRecords = pcm.DroppedCount;
-            SkippedPcmSamples += pcm.SkippedBacklogSamples;
-            if (pcm.Discontinuity)
+            if (power == MachinePowerState.Running && nativeSpeed)
+                PlayAvailableAudio(output);
+            else if (playback is not null)
                 ClearLiveAudio();
-            if (power == MachinePowerState.Running && pcm.Samples.Count != 0 && windowsAudio is not null)
-            {
-                try
-                {
-                    if (windowsAudio.EnqueueSamples(pcm.Samples))
-                        AudioQueueOverruns++;
-                    submittedSamples += pcm.Samples.Count;
-                }
-                catch (Exception exception) when (exception is NAudio.MmException or InvalidOperationException)
-                {
-                    ReportLiveFailure(exception);
-                }
-            }
         }
         if (power == lastShownPower && Stopwatch.GetElapsedTime(lastStatusUpdate) < TimeSpan.FromMilliseconds(120))
             return;
-        if (windowsAudio is not null && submittedSamples != 0)
-            liveStatus = $"Live audio · {submittedSamples:N0} PCM samples submitted";
+        if (audioOutput is not null)
+        {
+            liveStatus = nativeSpeed ? $"Live audio · {submittedSamples:N0} PCM samples submitted" :
+                "Live audio available at Native NTSC speed";
+        }
         ShowStatus(power);
+    }
+
+    private void PlayAvailableAudio(LiveAudioOutput output)
+    {
+        try
+        {
+            playback ??= new NtscAudioPlayback(machine, capacity: 4096);
+            AudioPlaybackBatch pcm = playback.ReadAvailable();
+            DroppedDacRecords += pcm.DroppedCount - readerDacDrops;
+            readerDacDrops = pcm.DroppedCount;
+            SkippedPcmSamples += pcm.SkippedBacklogSamples;
+            if (pcm.Discontinuity)
+                output.Clear();
+            if (pcm.Samples.Count != 0)
+            {
+                submittedSamples += output.EnqueueSamples(pcm.Samples, out bool overflow);
+                if (overflow)
+                    AudioQueueOverruns++;
+            }
+        }
+        catch (InvalidOperationException exception)
+        {
+            ReportLiveFailure(exception);
+        }
     }
 
     private void ShowStatus(MachinePowerState power)
@@ -208,18 +228,13 @@ internal sealed class GameAudioControls : StackPanel
     {
         if (SelectedMode != AudioMode.Live || power is not (MachinePowerState.Running or MachinePowerState.Paused))
             return;
-        if (!OperatingSystem.IsWindows())
-        {
-            liveStatus = "Live device audio is available on Windows in this build.";
-            return;
-        }
         try
         {
-            windowsAudio = new WindowsAudioOutput();
-            playback = new NtscAudioPlayback(machine, capacity: 4096);
-            liveStatus = "Live Windows audio ready";
+            audioOutput = new LiveAudioOutput();
+            liveStatus = "Live audio ready";
         }
-        catch (Exception exception) when (exception is NAudio.MmException or InvalidOperationException)
+        catch (Exception exception) when (exception is InvalidOperationException or DllNotFoundException
+            or BadImageFormatException or EntryPointNotFoundException)
         {
             ReportLiveFailure(exception);
         }
@@ -227,32 +242,37 @@ internal sealed class GameAudioControls : StackPanel
 
     public void ClearLiveAudio()
     {
-        if (OperatingSystem.IsWindows() && windowsAudio is not null)
-        {
-            try { windowsAudio.Clear(); }
-            catch (Exception exception) when (exception is NAudio.MmException or InvalidOperationException)
-            {
-                ReportLiveFailure(exception);
-            }
-        }
+        playback?.Dispose();
+        playback = null;
+        readerDacDrops = 0;
+        try { audioOutput?.Clear(); }
+        catch (InvalidOperationException exception) { ReportLiveFailure(exception); }
     }
 
-    private void CloseLiveAudio()
+    private void CloseLiveAudio(bool resetCounters = true)
     {
         playback?.Dispose();
         playback = null;
-        if (OperatingSystem.IsWindows())
-            windowsAudio?.Dispose();
-        windowsAudio = null;
+        if (audioOutput is not null)
+        {
+            audioOutput.Dispose();
+            closedStreamShortfalls += audioOutput.StreamShortfalls;
+            closedPeakQueuedSamples = audioOutput.PeakQueuedSamples;
+        }
+        audioOutput = null;
         liveStatus = null;
+        readerDacDrops = 0;
+        if (!resetCounters)
+            return;
+
         submittedSamples = 0;
-        DroppedDacRecords = SkippedPcmSamples = AudioQueueOverruns = 0;
+        closedStreamShortfalls = DroppedDacRecords = SkippedPcmSamples = AudioQueueOverruns = 0;
+        closedPeakQueuedSamples = 0;
     }
 
-    [SupportedOSPlatform("windows")]
     private void ReportLiveFailure(Exception exception)
     {
-        CloseLiveAudio();
+        CloseLiveAudio(resetCounters: false);
         liveStatus = $"Live audio unavailable. {exception.Message}";
     }
 }

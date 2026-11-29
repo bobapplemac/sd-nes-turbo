@@ -103,7 +103,7 @@ Run a headless script with `dotnet run --project src/SDNES.Cli -- path/to/script
 
 Open the graphical game window on Windows with `dotnet run -c Release --project src/SDNES.Desktop`. Choose **Load cartridge…** and select a local NROM iNES or NES 2.0 image. The machine powers on paused. Use **Run** or the individual step controls. To load an image at startup, append `-- "path/to/game.nes"`.
 
-Player 1 uses the arrow keys, **Z** for A, **X** for B, **Enter** for Start, and **Right Shift** for Select. At slow execution rates, hold each key long enough for the game to poll the controller. Windows audio can be intermittent when the simulated console runs below its original rate. Commercial images are optional local files.
+Player 1 uses the arrow keys, **Z** for A, **X** for B, **Enter** for Start, and **Right Shift** for Select. At slow execution rates, hold each key long enough for the game to poll the controller. Live audio plays at Native NTSC speed. WAV recording follows simulated time at any speed. Commercial images are optional local files.
 
 To listen afterward at the intended speed, select **WAV recording** under **Audio**, then choose **Start recording…** and pick a destination. Run or step the machine, then choose **Stop recording**. The game window also displays measured throughput against native NTSC speed and keeps the configured rate visible separately. [Recording and measurements](docs/Frontends/FrontendPlan.md#offline-audio-and-simulation-throughput)
 

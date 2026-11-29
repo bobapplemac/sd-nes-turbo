@@ -452,9 +452,8 @@ The package includes native assets for Windows, Linux, and macOS. On
 Windows the packaged SDL runtime reported 3.5.0, opened its default WASAPI
 playback stream, and drained 19,200 bytes of queued silence. The bindings
 declare MIT and SDL uses the zlib license. This verifies local loading and
-basic device streaming. It leaves presentation, native-rate queue behavior,
-and deployment on other platforms to be measured. The application continues
-to use Avalonia and NAudio during the evaluation.
+basic device streaming. The game window keeps Avalonia for its display
+and desktop controls. Windows is the qualified packaging target.
 [Binding](https://github.com/ppy/SDL3-CS) ·
 [SDL license](https://github.com/libsdl-org/SDL/blob/main/LICENSE.txt) ·
 [Audio device stream](https://wiki.libsdl.org/SDL3/SDL_OpenAudioDeviceStream)
@@ -495,3 +494,41 @@ to 118 and 125 in these runs. The baselines and candidate ran at different
 times, so the frame counts do not establish a rendering improvement.
 The authored controller smoke detected both the press and release. The
 queue resets leave this SDL3 configuration unqualified for adoption.
+
+### Bounded pacing and SDL3 live audio
+
+Queue traces placed the first candidate's resets in the first four
+seconds. A standalone WASAPI stream consumed 47,876 input samples per
+wall second at a 1.0 rate ratio, 49,427 at 1.03, and 52,793 at 1.10.
+Backend, timer-resolution and ratio experiments still showed startup
+resets in the game process. The paced runner now gives up wall-clock
+debt beyond 50 ms and continues with the next emulated transition.
+This prevents startup compilation and other host stalls from delivering
+long bursts of stale audio and frames.
+
+SDL3 handles conversion, resampling and playback. The stream uses a
+55 ms input queue target, a 150 ms limit and a rate correction of up to
+3%. Live PCM is paused outside native NTSC pacing. Deterministic WAV
+recording still follows simulated time at any speed. The benchmark records
+SDL stream requests that ask for more input than the stream had queued.
+SDL estimates these requests and can include resampler padding. This
+counter does not measure hardware underruns. Peak occupancy measures SDL's
+input queue, without device or physical output latency.
+[SDL stream callback](https://wiki.libsdl.org/SDL3/SDL_AudioStreamCallback) ·
+[SDL rate adjustment](https://wiki.libsdl.org/SDL3/SDL_SetAudioStreamFrequencyRatio)
+
+The authored 1,804-frame run submitted 1,735 frames in 30.32 seconds
+and reported 33 SDL stream shortfalls. The local 1,805-frame run submitted
+1,737 frames in 31.66 seconds and reported 189 shortfalls. Both recorded
+zero audio queue overruns, skipped stale PCM samples, video transport drops
+and dropped DAC records. The highest sampled input queue occupancies were
+2,911 and 2,937 samples, about 61 ms. The authored controller smoke
+detected Right and its release, half-speed and uncapped live playback
+submitted zero PCM, and the uncapped WAV trial continued writing samples.
+Audio starvation under host load and physical presentation remain open.
+The fixture-enabled Release suite passed 379 cases, including a new test
+that holds the paced runner for 500 ms and checks how it resumes.
+The independently built public video and WAV digests matched at every
+startup alignment. Native AccuracyCoin matched all 147 results and the
+canonical result page. The framework-dependent Windows x64 publish
+included the SDL libraries and notices and started with a local NROM.

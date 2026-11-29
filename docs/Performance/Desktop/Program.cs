@@ -25,7 +25,7 @@ internal sealed class DesktopBenchmark : Application
     private NesMachine machine = null!;
     private MachinePerformanceSnapshot start;
     private (ulong Submitted, ulong Dropped, ulong Omitted) startFrames;
-    private (long Samples, ulong DacDrops, ulong SkippedSamples, ulong Overruns) startAudio;
+    private (long Samples, ulong DacDrops, ulong SkippedSamples, ulong Overruns, ulong Shortfalls) startAudio;
     private Trial? trial;
     private ulong controllerPressEdge;
     private bool controllerReleased;
@@ -140,7 +140,9 @@ internal sealed class DesktopBenchmark : Application
                 + $";videoDrops={endFrames.Dropped - startFrames.Dropped};omitted={endFrames.Omitted - startFrames.Omitted}"
                 + $";cpuCycles={end.CpuCycles - start.CpuCycles};ppuDots={end.PpuDots - start.PpuDots}"
                 + $";pcm={endAudio.Samples - startAudio.Samples};dacDrops={endAudio.DacDrops - startAudio.DacDrops}"
-                + $";pcmSkipped={endAudio.SkippedSamples - startAudio.SkippedSamples};audioOverruns={endAudio.Overruns - startAudio.Overruns}");
+                + $";pcmSkipped={endAudio.SkippedSamples - startAudio.SkippedSamples};audioOverruns={endAudio.Overruns - startAudio.Overruns}"
+                + $";audioStreamShortfalls={endAudio.Shortfalls - startAudio.Shortfalls}"
+                + $";peakAudioInputSamples={audio.GetType().GetProperty("PeakAudioQueuedSamples")!.GetValue(audio)}");
             Console.Error.WriteLine(Read<TextBlock>(audio, "status").Text);
             Console.Error.WriteLine(Read<TextBlock>(window, "presentationLoss").Text);
             window.Close();
@@ -154,10 +156,10 @@ internal sealed class DesktopBenchmark : Application
         (Read<ulong>(window, "presentedFrames"), Read<ulong>(window, "droppedVideoFrames"),
             Read<ulong>(window, "omittedDisplayFrames"));
 
-    private static (long Samples, ulong DacDrops, ulong SkippedSamples, ulong Overruns) ReadAudio(object audio)
+    private static (long Samples, ulong DacDrops, ulong SkippedSamples, ulong Overruns, ulong Shortfalls) ReadAudio(object audio)
     {
         return (Read<long>(audio, "submittedSamples"), ReadCounter("DroppedDacRecords"), ReadCounter("SkippedPcmSamples"),
-            ReadCounter("AudioQueueOverruns"));
+            ReadCounter("AudioQueueOverruns"), ReadCounter("AudioStreamShortfalls"));
 
         ulong ReadCounter(string name) => (ulong)audio.GetType().GetProperty(name)!.GetValue(audio)!;
     }
