@@ -483,3 +483,15 @@ Use the existing desktop benchmark build command and pass
 after one simulated second and holds Right+B from seconds three through
 eight. Keep commercial assets outside tracked source. These are Windows
 baselines for evaluating a multimedia change under the same workloads.
+
+The first SDL3 audio candidate retained Avalonia for display and used a
+48 kHz mono SDL device stream with a 55 ms queue target, a 150 ms limit,
+and a playback-rate adjustment of up to 3%. One native-paced run per
+workload showed 13 queue resets on the authored ROM and 11 on the local
+ROM, compared with two and one in the earlier NAudio runs. The candidate
+observed no empty SDL input queues at enqueue time. That sample point
+cannot measure device underruns. Application-level frame omissions fell
+to 118 and 125 in these runs. The baselines and candidate ran at different
+times, so the frame counts do not establish a rendering improvement.
+The authored controller smoke detected both the press and release. The
+queue resets leave this SDL3 configuration unqualified for adoption.
