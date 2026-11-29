@@ -1977,6 +1977,47 @@ runs had zero video transport drops, audio overruns, and skipped
 PCM. The candidate passed the keyboard controller and virtual
 SDL gamepad smoke tests.
 
+### Shared CPU memory data drive
+
+WRAM and NROM program ROM now use one CPU data-bus driver owned
+by the motherboard. The settled memory selection guarantees that
+these sources cannot overlap. WRAM drives only on reads, while a
+selected NROM program ROM still drives on writes and can contend
+with CPU write data. NROM maps the CPU address to its byte without
+owning a CPU bus driver.
+
+When a WRAM write window closes, WRAM still stores the previous
+settled data at the pending address. The new memory contribution
+takes effect at bus resolution, after the CPU port and controllers
+have settled.
+
+All 383 fixture-enabled Release tests passed with zero skips,
+including WRAM closing writes, NROM mirroring and contention, and
+DMA overlap. The accelerated render and transfer probes matched
+canonical SD-NES at all 392 checkpoints across four startup
+alignments. Digital video and WAV hashes matched at all alignments.
+Native AccuracyCoin matched the canonical 147/147 result page with
+zero skips.
+
+Across three interleaved 384-million-transition bare-board pairs on
+Windows Release JIT, median throughput moved from 78.72 to 79.02
+million transitions/s. The ranges overlapped. Each run allocated
+9,080 bytes and recorded zero garbage collections.
+
+In two 30-second local NROM pairs run in opposite orders at native
+Windows pacing, throughput moved from 41.96 to 42.30 million
+transitions/s and was essentially flat at 42.29 million/s in the
+reverse pair. Estimated missing SDL input fell from 31,267 to
+19,501 and from 21,252 to 20,114 samples. Runner CPU time fell
+from 24.02 to 23.38 and from 24.52 to 22.66 seconds. The candidate
+ran at 98.5% of native speed, advancing about 1.76 million CPU
+cycles and 5.29 million PPU dots per wall second and generating
+about 59.2 frames/s. Each run allocated about 256 MB with 16 Gen 0,
+two Gen 1, and one Gen 2 collection. One candidate run omitted a
+frame before submission. All runs had zero video transport drops,
+skipped PCM, and audio overruns. The keyboard controller smoke
+test confirmed a Right press and release at the emulated port.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -1984,13 +2025,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Shared controller data drive |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Shared CPU memory data drive |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,402** |
+| **Core total** | **5,983** | **5,417** | **5,395** |
 | CPU | 1,650 | 1,659 | 1,641 |
 | PPU | 1,366 | 1,362 | 1,340 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 572 |
+| Board and bus code | 642 | 603 | 565 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |

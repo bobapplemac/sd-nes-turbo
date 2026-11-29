@@ -17,7 +17,7 @@ internal sealed class Motherboard
     internal const string CpuDataSignalId = "Board.CpuData";
     internal const string PpuAddressDataSignalId = "Rp2C02G.AddressData";
     private readonly DataBusDriver controllerDataDriver;
-    private readonly DataBusDriver wramDataDriver;
+    private readonly DataBusDriver cpuMemoryDataDriver;
     private readonly DataBusDriver ppuMemoryDataDriver;
     private CpuMemorySelection cpuMemorySelection;
 
@@ -58,11 +58,11 @@ internal sealed class Motherboard
     {
         Cpu = new Rp2A03G(Reset, CpuAddress, CpuData, CpuRead, resetReleaseStartsOnGet);
         Ppu = new Rp2C02G(Reset, CpuData, PpuAddressData, PpuAle, PpuReadN, PpuWriteN, ppuStartupOffset);
-        wramDataDriver = CpuData.ConnectDriver();
+        cpuMemoryDataDriver = CpuData.ConnectDriver();
 
         ppuMemoryDataDriver = PpuAddressData.ConnectDriver();
         if (cartridge is not null)
-            Cartridge = new NromBoard(cartridge, CpuData);
+            Cartridge = new NromBoard(cartridge);
 
         if (controller1Connected)
             Controller1 = new StandardController();
@@ -159,11 +159,12 @@ internal sealed class Motherboard
         int wramAddress = address & (Ram.Capacity - 1);
         Wram.UpdateWriteWindow(wramAddress, WramSelected && !read, CpuData);
         if (WramSelected && read)
-            wramDataDriver.Drive(Wram.ReadPhysicalByte(wramAddress));
+            cpuMemoryDataDriver.Drive(Wram.ReadPhysicalByte(wramAddress));
+        else if (ProgramRomSelected && Cartridge is NromBoard cartridge)
+            cpuMemoryDataDriver.Drive(cartridge.ReadMappedProgramByte(address));
         else
-            wramDataDriver.Release();
+            cpuMemoryDataDriver.Release();
         Ppu.SettleCpuPort(PpuRegistersSelected, address, read, MasterTransition);
-        Cartridge?.DriveProgramData(address, ProgramRomSelected);
         SettleControllerPorts(Cpu.ControllerReadPort, controllerLoad);
 
         ResolveCpuDataPins();

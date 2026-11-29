@@ -6,25 +6,17 @@ internal sealed class NromBoard
 {
     private readonly int nametablePageShift;
     private readonly NromCartridge cartridge;
-    private readonly DataBusDriver prgDataDriver;
     private readonly int prgAddressMask;
 
-    public NromBoard(NromCartridge cartridge, DataBus8 cpuData)
+    public NromBoard(NromCartridge cartridge)
     {
         this.cartridge = cartridge;
-        prgDataDriver = cpuData.ConnectDriver();
         prgAddressMask = cartridge.PrgRom.Length - 1;
         nametablePageShift = cartridge.Mirroring == NametableMirroring.Horizontal ? 1 : 0;
     }
 
-    public void DriveProgramData(ushort address, bool selected)
-    {
-        // NROM-128 mirrors the lower 16 KiB at $C000. A selected write can contend.
-        if (selected)
-            prgDataDriver.Drive(ReadProgramByte(address & prgAddressMask));
-        else
-            prgDataDriver.Release();
-    }
+    // NROM-128 mirrors the lower 16 KiB at $C000.
+    public byte ReadMappedProgramByte(ushort address) => ReadProgramByte(address & prgAddressMask);
 
     public byte ReadPatternByte(ushort address) => ReadCharacterByte(address & (NromCartridge.ChrRomSize - 1));
 
