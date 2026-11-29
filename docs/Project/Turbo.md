@@ -2061,6 +2061,38 @@ generating 58.9–59.1 frames/s. Each run allocated about 256 MB with
 every generated frame with zero transport drops, skipped PCM,
 or audio overruns. The keyboard controller smoke test passed.
 
+### Single-driver CPU data-bus resolution
+
+This trial used the same direct resolution path for both production
+data buses when at most one source was driving. The two-source PPU
+bus already handled this case directly. Extending it to the
+three-source CPU bus requires filling only undriven bits with open
+bus. Multiple active drivers still use the existing resolution rules,
+including qualified contention and unknown bits.
+
+The Release suite passed all 386 cases. Three added cases check
+each position on a three-source bus, including a partial drive with
+both known and unknown bits, retention, and release to open bus.
+The accelerated render and transfer probes matched all 392 canonical
+checkpoints across the four startup alignments, and video and WAV
+hashes matched at each alignment. Native AccuracyCoin matched the
+canonical 147/147 result page with zero skips.
+
+In three interleaved Windows Release JIT pairs of 384 million
+transitions, the trial was slower each time. Median bare-board
+throughput fell from 81.01 to 79.92 million transitions/s. The
+two native-paced 30-second local NROM pairs went in opposite
+directions. Throughput moved from 42.31 to 41.21 and from
+42.10 to 42.23 million transitions/s. Estimated missing SDL input
+moved from 20,376 to 57,883 and from 27,325 to 22,223 samples.
+Runner CPU time moved from 22.83 to 24.41 and from 22.89 to 23.22
+seconds. All four runs submitted every generated frame, with
+zero video transport drops, skipped PCM, and audio overruns.
+The candidate passed the keyboard controller smoke test.
+The resolver and the trial's extra test cases were reverted.
+The restored build passed all 383 Release cases and the controller
+smoke test.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
