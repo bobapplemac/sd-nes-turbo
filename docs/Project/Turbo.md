@@ -1594,6 +1594,38 @@ The hardware checkpoints and video and WAV replays matched the
 canonical reference at all four startup alignments. Native
 AccuracyCoin matched the canonical 147/147 result page.
 
+### PPU address/data resolution with one driver
+
+On a non-retaining bus with two connected drivers and at least one
+released driver, the settled sample comes directly from the other
+driver. The driven mask still includes unknown bits. The value
+contains only known high bits, and the conflict mask is zero.
+When both drivers contribute, or a fixture adds another driver,
+the existing resolver still merges all contributions. The CPU
+bus still resolves retention and qualified contention through
+that same resolver.
+
+Three interleaved Windows Release JIT pairs of 384 million
+transitions moved median bare-board throughput from 77.17 to
+76.86 million transitions/s. Three eight-second native-paced
+local NROM pairs moved the median from 39.45 to 39.70 million/s.
+Median estimated missing SDL input fell from 31,856 to 27,802
+samples.
+
+In the first 30-second Windows pair, throughput rose from 42.11
+to 42.30 million/s. SDL shortfalls fell from 78 to 54, and runner
+CPU time fell from 23.39 to 22.41 seconds.
+
+Reversing the order in a second pair moved throughput from 40.78
+to 42.04 million/s and shortfalls from 186 to 78. The candidate
+submitted every generated frame in both sustained runs. Both
+builds stayed below native NTSC speed.
+
+All 383 fixture-enabled Release tests passed with zero skips.
+The canonical hardware checkpoints, video, and WAV replays
+matched at all four startup alignments. Native AccuracyCoin
+matched the canonical 147/147 result page.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -1601,13 +1633,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | PPU memory data drive |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | PPU address/data resolution |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,396** |
+| **Core total** | **5,983** | **5,417** | **5,414** |
 | CPU | 1,650 | 1,659 | 1,647 |
 | PPU | 1,366 | 1,362 | 1,355 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 545 |
+| Board and bus code | 642 | 603 | 563 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |

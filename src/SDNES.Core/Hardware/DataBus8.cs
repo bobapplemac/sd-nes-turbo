@@ -42,6 +42,24 @@ internal sealed class DataBus8
         if (!resolutionPending && resolvedLowDominantConflictMask == lowDominantConflictMask)
             return;
 
+        // The PPU address/data bus normally has just one active source.
+        if (!retainsUndrivenBits && drivers.Length == 2)
+        {
+            DataBusDriver first = drivers[0];
+            DataBusDriver second = drivers[1];
+            if (first.DriveMask == 0 || second.DriveMask == 0)
+            {
+                DataBusDriver source = first.DriveMask == 0 ? second : first;
+                DrivenMask = source.DriveMask;
+                KnownMask = source.KnownMask;
+                Value = (byte)(source.DrivenValue & KnownMask);
+                ConflictMask = 0;
+                resolvedLowDominantConflictMask = lowDominantConflictMask;
+                resolutionPending = false;
+                return;
+            }
+        }
+
         int drivenHigh = 0;
         int drivenLow = 0;
         int undefinedDrive = 0;
