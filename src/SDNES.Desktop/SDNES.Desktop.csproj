@@ -5,6 +5,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SkiaNativePackage Condition="'$(RuntimeIdentifier)' == 'win-x64'">skiasharp.nativeassets.win32</SkiaNativePackage>
+    <SkiaNativePackage Condition="'$(RuntimeIdentifier)' == 'linux-x64'">skiasharp.nativeassets.linux</SkiaNativePackage>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../SDNES.Core/SDNES.Core.csproj" />
@@ -22,15 +24,16 @@
     <None Update="THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
     <None Update="SDL-LICENSE.txt" Link="third-party/SDL-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
-  <!-- The first distribution target is the reviewed framework-dependent Windows x64 build. -->
   <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">
     <None Include="$(NetCoreRoot)ThirdPartyNotices.txt"
           Link="third-party/DOTNET-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(NuGetPackageRoot)avalonia.angle.windows.natives/2.1.27548.20260419/LICENSE"
           Link="third-party/ANGLE-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="$(NuGetPackageRoot)skiasharp.nativeassets.win32/3.119.4/LICENSE.txt"
+  </ItemGroup>
+  <ItemGroup Condition="'$(SkiaNativePackage)' != ''">
+    <None Include="$(NuGetPackageRoot)$(SkiaNativePackage)/3.119.4/LICENSE.txt"
           Link="third-party/SKIA-HARFBUZZ-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="$(NuGetPackageRoot)skiasharp.nativeassets.win32/3.119.4/THIRD-PARTY-NOTICES.txt"
+    <None Include="$(NuGetPackageRoot)$(SkiaNativePackage)/3.119.4/THIRD-PARTY-NOTICES.txt"
           Link="third-party/SKIA-HARFBUZZ-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

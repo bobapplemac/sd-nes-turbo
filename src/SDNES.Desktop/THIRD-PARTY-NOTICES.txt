@@ -55,9 +55,10 @@ Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 See third-party/SDL-LICENSE.txt.
 https://github.com/libsdl-org/SDL/blob/ea7a2dabfd1ab6b0a5720568ffd207f5825e47f1/LICENSE.txt
 
-The restored NuGet packages provide the remaining Windows x64 license files.
-See third-party/ANGLE-LICENSE.txt for Avalonia.Angle.Windows.Natives
-2.1.27548.20260419, and third-party/SKIA-HARFBUZZ-LICENSE.txt and
-third-party/SKIA-HARFBUZZ-NOTICES.txt for SkiaSharp 3.119.4 and
-HarfBuzzSharp 8.3.1.3, including their Windows native assets. The two
-Microsoft packages supply byte-identical license and notice files.
+See third-party/ANGLE-LICENSE.txt in the Windows x64 output for
+Avalonia.Angle.Windows.Natives 2.1.27548.20260419.
+
+See third-party/SKIA-HARFBUZZ-LICENSE.txt and
+third-party/SKIA-HARFBUZZ-NOTICES.txt in the Windows and Linux x64 output
+for SkiaSharp 3.119.4 and HarfBuzzSharp 8.3.1.3, including their native
+assets. Both packages supply byte-identical license and notice files.

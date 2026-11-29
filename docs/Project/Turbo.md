@@ -655,3 +655,28 @@ result page. Three interleaved Release pairs at 96 million transitions
 moved median bare-board, manual machine and runner throughput from
 65.90, 54.91 and 53.96 million transitions/s to 66.35, 55.22 and
 53.57 million/s, respectively. The measured ranges overlapped.
+
+### Linux x64 under WSLg
+
+The framework-dependent Linux publish contains the SDL, Skia and HarfBuzz
+native libraries and their notices. It launched with a local NROM on
+Ubuntu 26.04.1 under WSLg with .NET 10.0.15. This installation already
+had X11 and fontconfig. The test loaded `libice6`, `libsm6`, `libpulse0`,
+and PulseAudio's missing dependencies from official Ubuntu packages
+staged in the workspace. SDL used the PulseAudio backend and WSLg's
+audio socket. [Avalonia Linux requirements](https://docs.avaloniaui.net/docs/platform-specific-guides/linux)
+
+The audio controls and full-screen smoke tests passed on WSLg.
+The full-screen check waits for the window manager to apply window
+state changes. The same check also passed on Windows. Independent
+Linux .NET runs matched the public video and WAV output at all four
+startup alignments.
+
+A 30.94-second local-ROM run advanced 1,289,241,576 transitions.
+It generated and submitted 1,804 frames and Avalonia recorded 1,777
+draw lists. The stream had zero queue overruns, 96 shortfall requests
+and 35,073 estimated missing input samples. The benchmark reported
+945 collections in each generation. A separate probe confirmed the
+128 KiB heap threshold and generation-zero allocation of the frame-sized
+array. The source of the full collections and physical A/V timing remain
+unmeasured. Bare-metal Linux and macOS still need platform runs.

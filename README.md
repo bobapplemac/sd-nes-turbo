@@ -136,4 +136,15 @@ dotnet publish src/SDNES.Desktop/SDNES.Desktop.csproj -c Release -r win-x64 --se
 
 The publish includes the project license and dependency notices. Keep local cartridge images outside the publish directory. [Windows publish verification and release status](docs/Validation/ValidationStrategy.md#windows-desktop-publish)
 
+## Local Linux desktop publish
+
+The framework-dependent Linux x64 build needs the .NET 10 runtime and an X11 display. On Debian and Ubuntu, Avalonia uses `libx11-6`, `libice6`, `libsm6`, and `libfontconfig1`. Live audio uses an SDL playback backend. The WSLg tests used PulseAudio with `libpulse0`. [Avalonia Linux requirements](https://docs.avaloniaui.net/docs/platform-specific-guides/linux)
+
+```sh
+dotnet publish src/SDNES.Desktop/SDNES.Desktop.csproj -c Release -r linux-x64 --self-contained false -p:UseAppHost=false -o artifacts/publish-linux-x64
+dotnet artifacts/publish-linux-x64/SDNES.Desktop.dll
+```
+
+The publish includes SDL, Skia and HarfBuzz native libraries and their notices. The Linux checks ran under Ubuntu WSLg. [Platform verification](docs/Project/Turbo.md#linux-x64-under-wslg)
+
 Use **Palette** to recolor the game window, including while paused. The swatches show the selected palette’s 64 base colors. **Import .pal…** accepts both 192-byte and 1536-byte NES RGB palettes. The window uses **Persune 2C02G (US)** by default and restores any saved selection on launch. [Palette sources](docs/Frontends/FrontendPlan.md#game-window-color-palettes)

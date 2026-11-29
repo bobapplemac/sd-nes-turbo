@@ -83,7 +83,7 @@ internal sealed class DesktopBenchmark : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private void BeginRun()
+    private async void BeginRun()
     {
         // Adapt the published window without editing production code or user settings.
         Call(Read<object>(window, "paletteControls"), "ShowPalette", BuiltInNesPalettes.Default.Colors);
@@ -110,7 +110,7 @@ internal sealed class DesktopBenchmark : Application
         else
             Console.Error.WriteLine(Read<TextBlock>(audio, "status").Text);
         if (fullScreenSmoke)
-            EnterFullScreenForSmokeTest();
+            await EnterFullScreenForSmokeTest();
         if (audioControlsSmoke)
         {
             _ = VerifyAudioControls(audio);
@@ -119,7 +119,7 @@ internal sealed class DesktopBenchmark : Application
 
         var timeout = Stopwatch.StartNew();
         var poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
-        poll.Tick += (_, _) =>
+        poll.Tick += async (_, _) =>
         {
             var observation = machine.GetPerformanceSnapshot();
             if (observation.PowerState == MachinePowerState.Faulted || timeout.Elapsed.TotalSeconds > 90)
@@ -156,7 +156,7 @@ internal sealed class DesktopBenchmark : Application
                 if (endFrames.Recorded <= startFrames.Recorded)
                     throw new InvalidOperationException("Avalonia did not record any full-screen game frames.");
                 window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.F11 });
-                ExpectWindowState(WindowState.Maximized);
+                await ExpectWindowState(WindowState.Maximized);
                 Console.Error.WriteLine("Full-screen shortcuts, window restoration, game frames and controller input verified.");
             }
             trial.Report(scenario, end.MasterTransitions - start.MasterTransitions,
@@ -223,33 +223,39 @@ internal sealed class DesktopBenchmark : Application
         Console.Error.WriteLine($"The running ROM read player 1 Right and its release. Input edges {press.TargetEdge} and {release.TargetEdge}.");
     }
 
-    private void EnterFullScreenForSmokeTest()
+    private async Task EnterFullScreenForSmokeTest()
     {
         window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.F11 });
         window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.F11 });
-        ExpectWindowState(WindowState.Normal);
+        await ExpectWindowState(WindowState.Normal);
         window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.F11 });
-        ExpectWindowState(WindowState.FullScreen);
+        await ExpectWindowState(WindowState.FullScreen);
         window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
-        ExpectWindowState(WindowState.Normal);
+        await ExpectWindowState(WindowState.Normal);
 
         window.WindowState = WindowState.Maximized;
+        await ExpectWindowState(WindowState.Maximized);
         var page = (DockPanel)window.Content!;
         var header = (StackPanel)page.Children[0];
         header.Children.OfType<WrapPanel>()
             .SelectMany(panel => panel.Children.OfType<Button>())
             .Single(button => Equals(button.Content, "Full screen"))
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        ExpectWindowState(WindowState.FullScreen);
+        await ExpectWindowState(WindowState.FullScreen);
     }
 
-    private void ExpectWindowState(WindowState expected)
+    private async Task ExpectWindowState(WindowState expected)
     {
         var page = (DockPanel)window.Content!;
         bool fullScreen = expected == WindowState.FullScreen;
-        if (window.WindowState != expected || page.Children[0].IsVisible == fullScreen
+        var timeout = Stopwatch.StartNew();
+        while (window.WindowState != expected || page.Children[0].IsVisible == fullScreen
             || page.Children[1].IsVisible == fullScreen || (page.Margin == default) != fullScreen)
-            throw new InvalidOperationException($"The game window did not transition to {expected}.");
+        {
+            if (timeout.Elapsed >= TimeSpan.FromSeconds(3))
+                throw new InvalidOperationException($"The game window did not transition to {expected}. Current state is {window.WindowState}.");
+            await Task.Delay(10);
+        }
     }
 
     private async Task VerifyAudioControls(object audio)
