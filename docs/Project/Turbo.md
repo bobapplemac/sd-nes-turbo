@@ -1226,6 +1226,36 @@ reference at all four startup alignments. Native AccuracyCoin
 matched the canonical result page. Audio controls passed on Windows
 and WSLg.
 
+### Runner batch size sweep
+
+The runner still offers each settled action to pending controls.
+Changing the maximum batch only changes how often it releases the
+execution lock and reevaluates the host clock. Paced batches are
+limited to the elapsed transition budget.
+
+Two experiments each used three interleaved 32-cycle control and
+candidate pairs. Headless runs advanced 192 million transitions
+uncapped. Windows runs advanced eight simulated seconds with a
+local NROM at the native pacing target. The control medians
+differ across the two experiments.
+
+| Candidate | Uncapped headless, million transitions/s | Paced Windows, million transitions/s | Windows estimated missing SDL input |
+| --- | ---: | ---: | ---: |
+| 128 CPU cycles | 56.20 → 57.52 | 39.20 → 38.84 | 31,933 → 35,252 |
+| 64 CPU cycles | 57.42 → 56.62 | 38.71 → 39.70 | 29,753 → 25,218 |
+
+The combined candidate used 64 cycles at paced speeds and 128
+uncapped. In two longer uncapped pairs of 384 million transitions,
+throughput fell from 56.64 to 55.86 million/s and from 60.26 to
+59.09 million/s. In the 30-second paced Windows pair it moved from
+41.96 to 41.94 million/s. Runner CPU time fell from 27.48 to 26.00
+seconds, while estimated missing audio rose from 28,885 to 33,524
+samples. SDL reported 95 shortfall requests in each build, and each
+build recorded every generated video frame.
+
+The longer runs did not reproduce the short-run gains. The runner
+keeps its 32-cycle limit in both modes.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
