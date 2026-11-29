@@ -41,14 +41,15 @@ public sealed class ObservationReader<T> : IDisposable
         }
     }
 
-    internal void Publish(T record)
+    internal bool Publish(T record)
     {
         lock (bufferLock)
         {
             if (closed)
-                return;
+                return false;
             Enqueue(record);
             CompletePendingRead(canRead: true);
+            return true;
         }
     }
 

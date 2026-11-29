@@ -119,7 +119,7 @@ public sealed partial class NesMachine
             {
                 frameNumber++;
                 if (videoReaders.Count != 0)
-                    PublishVideo(new VideoEvent(sessionId, settledClock.Edge, frameNumber, VideoEventKind.FrameStart,
+                    PublishToReaders(videoReaders, new VideoEvent(sessionId, settledClock.Edge, frameNumber, VideoEventKind.FrameStart,
                         0, 0, 0, 0, 0, 0));
                 videoFrameReaders.RemoveAll(reader => reader.Closed);
                 videoFramePixels = videoFrameReaders.Count == 0 ? null : new VideoPixel[VideoFrame.Width * VideoFrame.Height];
@@ -131,7 +131,7 @@ public sealed partial class NesMachine
                 if (pixel is { X: 255, Y: 239 })
                     generatedVideoFrames++;
                 if (videoReaders.Count != 0)
-                    PublishVideo(new VideoEvent(sessionId, settledClock.Edge, frameNumber, VideoEventKind.Pixel,
+                    PublishToReaders(videoReaders, new VideoEvent(sessionId, settledClock.Edge, frameNumber, VideoEventKind.Pixel,
                         board.Ppu.Scanline, board.Ppu.Dot, pixel.X, pixel.Y, pixel.Color, pixel.Emphasis));
                 if (videoFramePixels is not null)
                     StoreFramePixel(pixel);
@@ -146,10 +146,7 @@ public sealed partial class NesMachine
         if (settledAudioLevels != channelLevels)
         {
             settledAudioLevels = channelLevels;
-            AudioEvent audio = ReadAudioEvent();
-            audioReaders.RemoveAll(reader => reader.Closed);
-            foreach (ObservationReader<AudioEvent> reader in audioReaders)
-                reader.Publish(audio);
+            PublishToReaders(audioReaders, ReadAudioEvent());
         }
     }
 
@@ -157,11 +154,17 @@ public sealed partial class NesMachine
         settledAudioLevels.Pulse1, settledAudioLevels.Pulse2, settledAudioLevels.Triangle,
         settledAudioLevels.Noise, settledAudioLevels.Dmc);
 
-    private void PublishVideo(VideoEvent video)
+    private static void PublishToReaders<T>(List<ObservationReader<T>> readers, T record)
     {
-        videoReaders.RemoveAll(reader => reader.Closed);
-        foreach (ObservationReader<VideoEvent> reader in videoReaders)
-            reader.Publish(video);
+        // Publication checks closure under the queue lock. Use that result
+        // to retire readers without locking each active reader twice.
+        for (int index = 0; index < readers.Count;)
+        {
+            if (readers[index].Publish(record))
+                index++;
+            else
+                readers.RemoveAt(index);
+        }
     }
 
     private void StoreFramePixel(DigitalPixel pixel)
@@ -178,8 +181,7 @@ public sealed partial class NesMachine
         {
             videoFramePixels = null;
             var frame = new VideoFrame(sessionId, frameNumber, videoFrameFirstEdge, settledClock.Edge, pixels);
-            foreach (ObservationReader<VideoFrame> reader in videoFrameReaders)
-                reader.Publish(frame);
+            PublishToReaders(videoFrameReaders, frame);
         }
     }
 

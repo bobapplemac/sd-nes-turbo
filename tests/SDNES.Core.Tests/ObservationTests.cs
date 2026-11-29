@@ -15,7 +15,7 @@ public sealed class ObservationTests
         Assert.IsFalse(first.IsCompleted);
         reader.Publish([]);
         Assert.IsFalse(first.IsCompleted);
-        reader.Publish(1);
+        Assert.IsTrue(reader.Publish(1));
         Assert.IsTrue(await first.WaitAsync(TimeSpan.FromSeconds(3)));
         Assert.IsTrue(await reader.WaitToReadAsync());
         Assert.AreEqual(1, reader.ReadAvailable().Records.Single());
@@ -29,6 +29,7 @@ public sealed class ObservationTests
         CollectionAssert.AreEqual(new[] { 2, 3 }, final.Records.ToArray());
         Assert.AreEqual(100UL, final.FinalEdge);
         Assert.IsFalse(await reader.WaitToReadAsync());
+        Assert.IsFalse(reader.Publish(4));
 
         using var empty = new ObservationReader<int>(capacity: 1);
         Task<bool> closed = empty.WaitToReadAsync();

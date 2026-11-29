@@ -1188,6 +1188,44 @@ checks recovery and reader closure with either source of the settled
 state. Canonical video and WAV digests matched at all four startup
 alignments. The audio controls smoke passed on Windows and WSLg.
 
+### Single-pass observation delivery
+
+A Windows local-game profile surfaced reader removal in the worker's
+publication path. The sampled trace put most of its worker stack
+weight in monitor entry, so it could not reliably rank CPU work.
+Source inspection showed a separate reader lock acquisition for
+checking closure before taking the same lock to publish.
+
+The reader now reports whether it accepted the record while holding
+its queue lock. The machine visits subscribers once in their existing
+order, removes closed readers and leaves the bounded queue behavior
+unchanged. The same path handles DAC records, pixel events and
+completed frames.
+
+In three interleaved headless A/V pairs of 192 million equivalent
+transitions, median throughput rose from 48.34 to 51.17 million/s.
+Each trial produced 268 frames and 214,552 PCM samples with zero
+video or audio drops.
+
+In three interleaved Windows local-game pairs of eight simulated
+seconds, median throughput rose from 38.76 to 39.19 million/s.
+Median estimated missing audio fell from 35,886 to 32,926 samples.
+All six trials had zero transport drops, skipped PCM and audio queue
+overruns.
+
+In a separate 30-second Windows local-game run, the candidate
+advanced 42.05 million transitions/s, or 97.9% of native speed.
+Avalonia recorded all 1,805 generated frames. SDL reported 83
+shortfall requests and an estimated 26,635 missing input samples.
+
+All 383 fixture-enabled Release tests passed in an isolated rerun.
+An earlier concurrent validation run timed out in the wall-clock
+pacing test before the deliberate stall. The render and transfer
+traces and digital video and WAV digests matched the canonical
+reference at all four startup alignments. Native AccuracyCoin
+matched the canonical result page. Audio controls passed on Windows
+and WSLg.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -1195,16 +1233,16 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Audio sample supply package |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Observation delivery package |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,433** |
+| **Core total** | **5,983** | **5,417** | **5,436** |
 | CPU | 1,650 | 1,659 | 1,653 |
 | PPU | 1,366 | 1,362 | 1,362 |
 | APU | 789 | 789 | 789 |
 | Board and bus code | 642 | 603 | 572 |
-| Machine API | 706 | 645 | 658 |
+| Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
-| Observation | 615 | 144 | 184 |
+| Observation | 615 | 144 | 185 |
 | Desktop | 1,628 | 1,015 | 1,747 |
 | Presentation | 1,255 | 746 | 768 |
 | CLI | 251 | 187 | 187 |
