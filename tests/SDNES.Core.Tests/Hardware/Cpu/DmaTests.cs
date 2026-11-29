@@ -445,7 +445,7 @@ public sealed class DmaTests
     {
         for (int edge = 0; edge < 24000; edge++)
         {
-            board.StepClockEdge();
+            board.AdvanceClockBy();
             if (board.Cpu.ExternalAddress == address && board.Cpu.ExternalRead == read && board.Cpu.CpuCyclePhase == 12)
                 return;
         }
@@ -455,14 +455,14 @@ public sealed class DmaTests
     private static void AdvanceToDataPhase(Motherboard board)
     {
         while (board.Cpu.CpuCyclePhase != 12)
-            board.StepClockEdge();
+            board.AdvanceClockBy();
     }
 
     private static void CloseCycle(Motherboard board)
     {
         do
         {
-            board.StepClockEdge();
+            board.AdvanceClockBy();
         }
         while (!board.Cpu.CpuCycleBoundary);
     }

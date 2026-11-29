@@ -2,14 +2,15 @@
 
 Turbo preserves the timing and observable digital behavior of the qualified
 NTSC NES-001 and NROM configurations. Read the core from `NesMachine` through
-`Motherboard.StepClockEdge`, then follow the CPU and PPU ports to the circuit
+`Motherboard.AdvanceClockBy`, then follow the CPU and PPU ports to the circuit
 that owns the affected state. The [Turbo charter](Turbo.md) records the
 historical experiments and the evidence for each retained change.
 
 ## Qualified source revision
 
-`fd725488d68a2502f33c74cf2c236d9412741b72` is the qualified source on local
-`main`. The independent canonical reference is
+`fd725488d68a2502f33c74cf2c236d9412741b72` is the architecture qualification
+baseline. The [naming follow-up](#val-012-naming-follow-up) records its own
+qualification. The independent canonical reference is
 `cc27e0fec5a5e0d4b9e9314719190b3c05817fc8`. The continuation started at
 `e8a0979fd53c5cdb2ebded595f3bada12d01bf3d`. The
 [source-size comparison](Turbo.md#production-source-size) gives the totals by
@@ -288,12 +289,12 @@ to an updated Avalonia draw list after synthetic keyboard input.
 ## Component VAL-012 source review
 
 This reading review applies to `fd725488d68a2502f33c74cf2c236d9412741b72`.
-Paths below point to files whose production and test contents match that
-revision. Each trace starts from a named source method so it can be followed
-without building the emulator. The hardware contracts describe the inherited
-board. Turbo's wiring is expressed by construction, method arguments, bus
-drivers and settlement order. The functional evidence below comes from the
-[recorded Release qualification](#final-release-qualification). This review
+The [naming follow-up](#val-012-naming-follow-up) records the method and field
+names used in the current source. Each trace starts from a named source
+method so it can be followed without building the emulator. The hardware
+contracts describe the inherited board. Turbo's wiring is expressed by
+construction, method arguments, bus drivers and settlement order. The
+functional evidence comes from the [recorded Release qualification](#final-release-qualification). This review
 adds source analysis and uses the existing test results. Owner disposition is
 open for every component. [VAL-012 criteria](../Validation/ValidationStrategy.md#source-review-val-012)
 
@@ -302,7 +303,7 @@ open for every component. [VAL-012 criteria](../Validation/ValidationStrategy.md
 **Source trace.** The `Motherboard` constructor gives the CPU and PPU the same
 `ConsoleReset` and constructs the two settled buses. The board owns the
 master timestamp. `TransitionsToNextAction` chooses the next CPU strobe or PPU
-dot and checks for unsettled AD while ALE is held. In `StepClockEdge`, the CPU
+dot and checks for unsettled AD while ALE is held. In `AdvanceClockBy`, the CPU
 samples NMI before any publication on that timestamp. CPU closure and PPU
 sampling see the old bus samples. CPU strobes then settle the CPU port before
 raster and PPU memory publication. Finally the shared reset can change at a
@@ -315,9 +316,8 @@ the board republishes their interfaces. [Motherboard](../../src/SDNES.Core/Hardw
 **Evidence and disposition.** `ResetReleaseEstablishesTheSelectedCpuAndPpuClockRelationship`
 covers startup offsets 0, 2, 4 and 6. The warm-reset `STA $00` case shows
 that the closing byte reaches WRAM. The scripted board case independently
-checks unfinished CIRAM cancellation. `StepClockEdge` can advance several
-master transitions to a scheduled action. That input contract is worth
-making explicit at its declaration in a future naming pass. Owner review
+checks unfinished CIRAM cancellation. `AdvanceClockBy` can advance several
+master transitions as far as the next scheduled action. Owner review
 should confirm the same-timestamp order and the scoped deterministic reset
 baseline. [VAL-003/008](../Validation/ValidationStrategy.md) ·
 [Reference board tests](../../tests/SDNES.Core.Tests/Hardware/ReferenceBoardTests.cs) ·
@@ -402,11 +402,10 @@ bits on DMA reads, explaining controller and `$4015` overlap.
 **Evidence and disposition.** The `$4015` test holds an outside drive across
 cycle close and then releases it to check the prior external retention. DMA
 tests cover DMC insertion, controller-address overlap, the held APU read,
-and reset during an OAM PUT. `CompleteCoreRead(..., held: true)` services
-the read and its side effects without completing core progress. The method
-name understates that distinction. `PublishCpuBusStrobe` also signals an M2
-settle point when there is no write byte. Both naming findings are optional
-cleanup. The owner should confirm the split between servicing a held read,
+and reset during an OAM PUT. `ServiceCoreRead(..., held: true)` services
+the read and its side effects without completing core progress.
+`TryPublishCpuStrobe` also signals an M2 settle point when there is no write
+byte. The owner should confirm the split between servicing a held read,
 advancing the CPU, and refreshing external retention. [VAL-005](../Validation/ValidationStrategy.md) ·
 [RP2A03G tests](../../tests/SDNES.Core.Tests/Hardware/Cpu/Rp2A03GTests.cs) ·
 [DMA tests](../../tests/SDNES.Core.Tests/Hardware/Cpu/DmaTests.cs)
@@ -438,9 +437,8 @@ operation would hide. [Raster](../../src/SDNES.Core/Hardware/Ppu/Rp2C02G.cs) ·
 held sprite status, transparent ALE, and rendering `$2007` overlap. The
 `rendering-read` differential covers all four startup offsets. Names such
 as `v`, `t`, ALE and AD preserve correspondence with the hardware references.
-`ppuReadWasActive` denotes prior **memory** read activity in a class with
-both PPU ports. A more specific name would help a reader distinguish it from
-the CPU-port read. Owner review should confirm the selected settle order.
+`ppuMemoryReadWasActive` denotes prior memory-port read activity during
+settlement. Owner review should confirm the selected settle order.
 Exact coincident OAM strobes remain unqualified. D34 immediate row copy is an
 inherited limitation. D43 uses the previously approved selected-secondary Y
 convention. The tests assert that convention, and the physical transition
@@ -473,8 +471,8 @@ returned byte cross the CPU DMA boundary, while the timer advances DAC state.
 parities, the shared half-frame window, readable status versus IRQ request,
 pulse sweep and triangle DAC holding. DMC edge tests cover timer and direct
 DAC writes, terminal fetch and rate reload. `ProgrammedFiveStepMode` and
-`FiveStepMode` refer to different state. The latter could be named
-`ActiveFiveStepMode` for symmetry. Owner review should confirm the delayed
+`ActiveFiveStepMode` distinguish the requested mode from the mode used by
+the sequencer. Owner review should confirm the delayed
 effects and the digital DMC rate rule. The physical latch phase and analog
 output are outside this qualification. [APU tests](../../tests/SDNES.Core.Tests/Hardware/Apu/AudioProcessingUnitTests.cs) ·
 [DMC tests](../../tests/SDNES.Core.Tests/Hardware/Apu/DeltaModulationChannelTests.cs) ·
@@ -513,8 +511,8 @@ the D0–D4 drive and disconnected-port behavior. [Motherboard](../../src/SDNES.
 
 **Evidence and disposition.** Directed cases cover held controller load,
 contiguous select, and disconnected pads with retained upper bits.
-`StandardController.Update` obscures the fact that it applies port levels
-and detects read release. `ApplyPortLevels` is a possible name. Owner review
+`StandardController.ApplyPortLevels` detects read release while applying the
+current parallel-load and read-select levels. Owner review
 should confirm the polarity, clock rules and board-owned DMA overlap.
 [Controller tests](../../tests/SDNES.Core.Tests/Hardware/ControllerTests.cs) ·
 [DMA overlap tests](../../tests/SDNES.Core.Tests/Hardware/Cpu/DmaTests.cs)
@@ -544,7 +542,49 @@ input responsiveness remain separate [desktop review items](#remaining-presentat
 | Decision | Disposition in this review |
 | --- | --- |
 | Record component source acceptance | Open for each hardware component above. Use the representative trace and its corresponding functional evidence. |
-| Request any naming refinement before acceptance | `StepClockEdge`, `CompleteCoreRead`, `PublishCpuBusStrobe`, `ppuReadWasActive`, `FiveStepMode`, and `StandardController.Update` are readability findings. The traces identify their current behavior. The qualified source has no edits from this review. |
+| Review the naming refinements | The six review findings are addressed by the [naming follow-up](#val-012-naming-follow-up). |
 | Choose whether to seek additional hardware evidence | Carry forward the inherited OAM coincidence, D34 row-copy and D43 pre-render limits, plus the documented boundaries of the digital reset, NROM and APU models. |
 | Record desktop hands-on disposition | Review display cadence, audible delivery, and controls on the target setup. |
 | Decide on a release | Separate owner decision. |
+
+### VAL-012 naming follow-up
+
+| Name at `fd72548` | Name after the follow-up | Role |
+| --- | --- | --- |
+| `Motherboard.StepClockEdge` | `Motherboard.AdvanceClockBy` | Advance by a supplied count of master transitions up to the next scheduled action. |
+| `Rp2A03G.CompleteCoreRead` | `Rp2A03G.ServiceCoreRead` | Sample the read and apply its side effects even when the core is held. |
+| `Rp2A03G.PublishCpuBusStrobe` | `Rp2A03G.TryPublishCpuStrobe` | Request settlement only when a CPU strobe is due. A strobe can leave the data bus released. |
+| `ppuReadWasActive` | `ppuMemoryReadWasActive` | Remember the prior memory-port read strobe for ALE overlap. |
+| `AudioProcessingUnit.FiveStepMode` | `AudioProcessingUnit.ActiveFiveStepMode` | Expose the active sequencer mode alongside the programmed mode. |
+| `StandardController.Update` | `StandardController.ApplyPortLevels` | Apply parallel load and read selection, including the read-release shift. |
+
+Differential output retains its original record field names so the canonical
+and Turbo transcript digests remain directly comparable. The JIT timeline
+reader recognizes the motherboard method under both names for archived and
+current traces.
+
+The production diff reduces to the six identifier changes and three comments.
+The fixture-enabled Release suite passed 394 tests with zero skips. Native
+AccuracyCoin returned 147/147 with zero skips and the same result-page hash.
+The independently built canonical and Turbo probes matched all 588
+checkpoints, and the video and WAV output matched at startup offsets 0, 2,
+4 and 6. [Qualification procedures](#reproducing-qualification)
+
+One warmed headless run per workload measured 86.18 million transitions/s
+on the bare board, 68.18 million with controller polling, and 61.73 million
+with A/V readers. The A/V run delivered 537 frames and 429,105 PCM samples
+with zero drops. These runs exercised the updated benchmark and its call
+sites. The repeated baseline measurements remain in the performance section.
+
+The Windows local NROM opening averaged 40.50 million transitions/s over
+5.063 s. After 12 simulated seconds of warmup, the 60.030 s sustained window
+averaged 42.955 million transitions/s. It recorded one frame omission and
+zero video transport drops, skipped PCM, queue overruns and SDL input
+shortfalls. All 80 synthetic keyboard events reached an updated draw list
+with 9.20 ms median and 16.05 ms p95 latency. The Windows desktop control
+smokes passed and the WAV smoke wrote 120,138 bytes.
+
+The authored WSLg opening averaged 39.46 million transitions/s over 5.034 s.
+The 60.018 s window after the same warmup averaged 42.955 million
+transitions/s. It had zero video transport drops, omissions, skipped PCM,
+queue overruns or SDL input shortfalls. It submitted 2,880,956 PCM samples.

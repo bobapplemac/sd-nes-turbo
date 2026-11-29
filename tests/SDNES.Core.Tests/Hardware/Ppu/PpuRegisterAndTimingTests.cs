@@ -320,7 +320,7 @@ public sealed partial class PpuRegisterAndTimingTests
         bool sawWriteClose = false;
         for (int transition = 0; transition < 340; transition++)
         {
-            fixture.Board.StepClockEdge();
+            fixture.Board.AdvanceClockBy();
             if (!sawSelectedWriteData && fixture.Board.Cpu.ExternalAddress == 0x2000 && !fixture.Board.Cpu.ExternalRead
                 && fixture.Board.PpuRegistersSelected && fixture.Board.CpuData.DrivenMask == byte.MaxValue)
             {

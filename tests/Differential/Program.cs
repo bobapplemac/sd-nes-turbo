@@ -56,7 +56,7 @@ while (edge < end)
     try
     {
 #if TURBO_SCHEDULER
-        board.StepClockEdge(advance);
+        board.AdvanceClockBy(advance);
 #else
         board.StepClockEdge();
 #endif
@@ -223,6 +223,11 @@ internal readonly record struct SettledBehavior(
         bool programRomSelected = !board.CartridgeRomSelectN.Value;
         bool ppuRegistersSelected = !board.PpuCpuChipSelectN.Value;
 #endif
+#if TURBO_SCHEDULER
+        bool activeFiveStepMode = apu.ActiveFiveStepMode;
+#else
+        bool activeFiveStepMode = apu.FiveStepMode;
+#endif
         bool ppuMemoryActive = ppuRead || ppuWrite;
         return new(
             new(cpuAddress, cpuRead, m2High,
@@ -239,7 +244,7 @@ internal readonly record struct SettledBehavior(
                 ppuMemoryActive ? BusValue.Read(board.PpuAddressData) : null,
                 ppu.Control, ppu.Mask, ppu.OamAddress, ppu.CurrentVramAddress, ppu.VramReadBuffer),
             new(apu.ChannelLevels, apu.Status.FrameInterruptRequested, apu.Dmc.InterruptRequested,
-                apu.FrameSequenceAge, apu.FiveStepMode, apu.Dmc.ReaderAddress, cpu.DmcSampleGetPending),
+                apu.FrameSequenceAge, activeFiveStepMode, apu.Dmc.ReaderAddress, cpu.DmcSampleGetPending),
             ppu.PixelAtThisEdge);
     }
 }

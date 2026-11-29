@@ -139,7 +139,7 @@ internal sealed partial class Rp2A03G
         switch (busOwner)
         {
             case CpuBusOwner.HeldCoreRead:
-                return CompleteCoreRead(previousCpuData, held: true);
+                return ServiceCoreRead(previousCpuData, held: true);
             case CpuBusOwner.OamRead:
                 oamBufferedByte = SampleDmaRead(previousCpuData, wramDrivingOamRead);
                 return true;

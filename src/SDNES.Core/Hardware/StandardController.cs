@@ -11,7 +11,7 @@ internal sealed class StandardController
     public byte ShiftRegister => shiftRegister;
     public bool SerialDataN => (shiftRegister & 1) != 0;
 
-    public void Update(bool parallelLoad, bool selected)
+    public void ApplyPortLevels(bool parallelLoad, bool selected)
     {
         if (parallelLoad || previousParallelLoad)
         {

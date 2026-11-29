@@ -32,7 +32,7 @@ if (scenario == "board")
         while (edges > 0)
         {
             int transitions = Math.Min(edges, board.TransitionsToNextAction);
-            board.StepClockEdge(transitions);
+            board.AdvanceClockBy(transitions);
             edges -= transitions;
         }
     }

@@ -76,7 +76,7 @@ public sealed class ControllerTests
         var board = new Motherboard(cartridge);
 
         while (board.MasterTransition < 480 && board.Cpu.ControllerReadPort != 1)
-            board.StepClockEdge();
+            board.AdvanceClockBy();
 
         Assert.AreEqual(1, board.Cpu.ControllerReadPort);
         Assert.AreEqual(0, board.Cpu.CpuCyclePhase);
@@ -84,7 +84,7 @@ public sealed class ControllerTests
         Assert.AreEqual(0, board.CpuData.Value & 1);
 
         board.Controller1!.PressedButtons = ControllerButtons.A;
-        board.StepClockEdge();
+        board.AdvanceClockBy();
 
         Assert.AreEqual(1, board.Cpu.CpuCyclePhase);
         Assert.AreEqual(1, board.CpuData.Value & 1);
@@ -107,7 +107,7 @@ public sealed class ControllerTests
 
         while (board.MasterTransition < 480)
         {
-            board.StepClockEdge();
+            board.AdvanceClockBy();
             if (board.Cpu.ExternalAddress == 0x4016 && !board.Cpu.ExternalRead && board.Cpu.CpuCyclePhase == 12)
                 break;
         }
@@ -116,20 +116,20 @@ public sealed class ControllerTests
         bool writeOnGet = board.Cpu.DmaGetCycle;
         Assert.AreEqual(!addThreeCycleInstruction, writeOnGet);
         for (int edge = 0; edge < 12; edge++)
-            board.StepClockEdge();
+            board.AdvanceClockBy();
 
         Assert.AreEqual(writeOnGet ? (byte)7 : (byte)0, board.Cpu.ControllerOutputs);
         if (!writeOnGet)
         {
             for (int edge = 0; edge < 24; edge++)
-                board.StepClockEdge();
+                board.AdvanceClockBy();
         }
         Assert.AreEqual((byte)7, board.Cpu.ControllerOutputs);
         Assert.IsFalse(board.Cpu.DmaGetCycle);
 
         board.Controller1!.PressedButtons = ControllerButtons.A;
         board.Controller2!.PressedButtons = ControllerButtons.Right;
-        board.StepClockEdge();
+        board.AdvanceClockBy();
         // The parallel load remains live before the next CPU strobe.
         Assert.AreEqual(1, board.Cpu.CpuCyclePhase);
         Assert.AreEqual((byte)0xFE, board.Controller1.ShiftRegister);
@@ -137,11 +137,11 @@ public sealed class ControllerTests
 
         board.Reset.RequestWarmReset();
         while (!board.Cpu.CpuCycleBoundary)
-            board.StepClockEdge();
+            board.AdvanceClockBy();
         Assert.IsFalse(board.Reset.Released);
         Assert.AreEqual((byte)7, board.Cpu.ControllerOutputs);
         for (int edge = 0; edge < 24; edge++)
-            board.StepClockEdge();
+            board.AdvanceClockBy();
         Assert.IsTrue(board.Reset.Released);
         Assert.AreEqual((byte)7, board.Cpu.ControllerOutputs);
     }

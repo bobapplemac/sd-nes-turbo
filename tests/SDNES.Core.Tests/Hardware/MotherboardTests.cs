@@ -15,7 +15,7 @@ public sealed class MotherboardTests
 
         for (ulong edge = 1; edge <= 48; edge++)
         {
-            motherboard.StepClockEdge();
+            motherboard.AdvanceClockBy();
 
             Assert.AreEqual(edge, motherboard.MasterTransition);
             Assert.AreEqual(edge >= 24, motherboard.Reset.Released);

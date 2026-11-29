@@ -240,7 +240,7 @@ public sealed partial class NesMachine : IDisposable
 
         try
         {
-            board.StepClockEdge(advanced);
+            board.AdvanceClockBy(advanced);
         }
         catch (UndefinedHardwareSampleException exception)
         {

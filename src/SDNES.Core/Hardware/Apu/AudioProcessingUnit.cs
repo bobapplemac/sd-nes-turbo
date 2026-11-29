@@ -18,7 +18,7 @@ internal sealed class AudioProcessingUnit
     public NoiseChannel Noise { get; } = new();
     public DeltaModulationChannel Dmc { get; } = new();
     public int FrameSequenceAge { get; private set; }
-    public bool FiveStepMode => fiveStepMode;
+    public bool ActiveFiveStepMode => fiveStepMode;
     public bool ProgrammedFiveStepMode => (lastFrameControl & 0x80) != 0;
     public int FrameRestartCyclesRemaining => frameRestartCyclesRemaining;
     public bool FrameIrqInhibited => (lastFrameControl & 0x40) != 0;

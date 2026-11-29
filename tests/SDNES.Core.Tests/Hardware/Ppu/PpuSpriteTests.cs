@@ -106,7 +106,7 @@ public sealed partial class PpuRegisterAndTimingTests
         bool sampledWriteDrive = false;
         for (int edge = 0; edge < 512; edge++)
         {
-            fixture.Board.StepClockEdge();
+            fixture.Board.AdvanceClockBy();
             if (fixture.Board.Cpu.ExternalAddress == 0x2003 && !fixture.Board.Cpu.ExternalRead
                 && fixture.Board.PpuRegistersSelected)
             {
@@ -196,7 +196,7 @@ public sealed partial class PpuRegisterAndTimingTests
         for (int edge = 0; edge < 1200 && fixture.Ppu.RenderingEnabled; edge++)
         {
             addressBeforeDisable = fixture.Ppu.OamAddress;
-            fixture.Board.StepClockEdge();
+            fixture.Board.AdvanceClockBy();
         }
         Assert.IsFalse(fixture.Ppu.RenderingEnabled);
         Assert.AreEqual(expectedPrimaryAdvance != 0, fixture.Ppu.Dot is >= 65 and <= 256);
@@ -207,7 +207,7 @@ public sealed partial class PpuRegisterAndTimingTests
         byte firstDmaByte = (firstDmaDestination & 3) == 2 ? (byte)0xA1 : (byte)0xA5;
         Assert.AreNotEqual(firstDmaByte, fixture.Ppu.ReadPhysicalOam(firstDmaDestination));
         for (int edge = 0; edge < 1200 && fixture.Ppu.ReadPhysicalOam(firstDmaDestination) != firstDmaByte; edge++)
-            fixture.Board.StepClockEdge();
+            fixture.Board.AdvanceClockBy();
 
         Assert.AreEqual(firstDmaByte, fixture.Ppu.ReadPhysicalOam(firstDmaDestination));
         Assert.AreEqual(unchecked((byte)(firstDmaDestination + 1)), fixture.Ppu.OamAddress);

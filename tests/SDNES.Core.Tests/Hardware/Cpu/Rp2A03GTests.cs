@@ -15,7 +15,7 @@ public sealed class Rp2A03GTests
 
         for (int edge = 1; edge <= 192; edge++)
         {
-            console.StepClockEdge();
+            console.AdvanceClockBy();
             Motherboard board = console.Board;
             Assert.AreEqual(edge >= 24, board.Reset.Released, $"Edge {edge}");
             Assert.AreEqual(edge >= 24 && edge % 24 >= 9, board.Cpu.M2High, $"Edge {edge}");
@@ -41,7 +41,7 @@ public sealed class Rp2A03GTests
 
         while (console.Board.MasterTransition < 432)
         {
-            console.StepClockEdge();
+            console.AdvanceClockBy();
             Motherboard board = console.Board;
             if (board.Cpu.ExternalAddress != 0x0010 || board.Cpu.ExternalRead)
                 continue;
@@ -75,7 +75,7 @@ public sealed class Rp2A03GTests
         Motherboard board = console.Board;
         var externalFixtureDriver = board.CpuData.ConnectDriver();
         while (board.MasterTransition < 273)
-            console.StepClockEdge();
+            console.AdvanceClockBy();
 
         Assert.AreEqual((ushort)0x4015, board.Cpu.ExternalAddress);
         Assert.IsTrue(board.Cpu.ExternalRead);
@@ -90,7 +90,7 @@ public sealed class Rp2A03GTests
         board.CpuData.Resolve();
 
         while (board.MasterTransition < 288)
-            console.StepClockEdge();
+            console.AdvanceClockBy();
 
         Assert.AreEqual((byte)0x40, board.Cpu.Core.A);
         externalFixtureDriver.Release();
@@ -114,6 +114,6 @@ public sealed class Rp2A03GTests
             Board = new Motherboard(cartridge);
         }
 
-        public void StepClockEdge() => Board.StepClockEdge();
+        public void AdvanceClockBy() => Board.AdvanceClockBy();
     }
 }

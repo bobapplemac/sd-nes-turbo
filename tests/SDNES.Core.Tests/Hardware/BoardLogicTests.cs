@@ -13,7 +13,7 @@ public sealed class BoardLogicTests
         {
             var board = new Motherboard();
             for (int transition = 0; transition < edge; transition++)
-                board.StepClockEdge();
+                board.AdvanceClockBy();
             bool selected = edge is >= 33 and < 48;
 
             for (int segment = 0; segment < 8; segment++)

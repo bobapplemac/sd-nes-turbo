@@ -19,12 +19,12 @@ public sealed class AudioProcessingUnitTests
         for (int elapsed = 1; elapsed < delay; elapsed++)
         {
             apu.ClockCpuBoundary(writeOnGet == (elapsed % 2 == 0));
-            Assert.IsFalse(apu.FiveStepMode);
+            Assert.IsFalse(apu.ActiveFiveStepMode);
             Assert.AreEqual((byte)10, apu.Pulse1.Length.Value);
         }
 
         apu.ClockCpuBoundary(enteringGet: true);
-        Assert.IsTrue(apu.FiveStepMode);
+        Assert.IsTrue(apu.ActiveFiveStepMode);
         Assert.AreEqual(0, apu.FrameSequenceAge);
         Assert.AreEqual((byte)9, apu.Pulse1.Length.Value);
     }
@@ -133,7 +133,7 @@ public sealed class AudioProcessingUnitTests
         for (int elapsed = 1; elapsed <= 4; elapsed++)
             apu.ClockCpuBoundary(enteringGet: elapsed % 2 == 0);
 
-        Assert.IsTrue(apu.FiveStepMode);
+        Assert.IsTrue(apu.ActiveFiveStepMode);
         Assert.AreEqual(0x40, apu.SampleStatusAndAcknowledgeFrameInterrupt(0) & 0x40);
     }
 
@@ -177,12 +177,12 @@ public sealed class AudioProcessingUnitTests
                 apu.LatchRegisterWrite(0x4017, 0x80, writeOnGet);
         }
 
-        Assert.IsFalse(apu.FiveStepMode);
+        Assert.IsFalse(apu.ActiveFiveStepMode);
         Assert.AreEqual((byte)9, apu.Pulse1.Length.Value);
         Assert.AreEqual((byte)4, apu.Triangle.LinearCounter);
 
         apu.ClockCpuBoundary(enteringGet: true);
-        Assert.IsTrue(apu.FiveStepMode);
+        Assert.IsTrue(apu.ActiveFiveStepMode);
         Assert.AreEqual(0, apu.FrameSequenceAge);
         Assert.AreEqual((byte)9, apu.Pulse1.Length.Value);
         Assert.AreEqual((byte)4, apu.Triangle.LinearCounter);

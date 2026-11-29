@@ -64,7 +64,8 @@ internal sealed class Motherboard
 
     internal void AdvanceMasterTime(int transitions) => MasterTransition += (uint)transitions;
 
-    public void StepClockEdge(int transitions = 1, bool? testNmiLevel = null)
+    // Advance by up to the distance to the next scheduled action.
+    public void AdvanceClockBy(int transitions = 1, bool? testNmiLevel = null)
     {
         AdvanceMasterTime(transitions);
         bool wramDrivingOamRead = false;
@@ -89,7 +90,7 @@ internal sealed class Motherboard
         // Held OUT0 can reload the controllers between CPU bus strobes.
         bool controllerLoad = ControllerParallelLoad;
         bool restartedRenderingRead = false;
-        if (Cpu.PublishCpuBusStrobe(out byte? cpuDataDrive))
+        if (Cpu.TryPublishCpuStrobe(out byte? cpuDataDrive))
         {
             CpuData.SetChipDrive(cpuDataDrive);
             restartedRenderingRead = SettleCpuMemoryPins(controllerLoad);
@@ -169,8 +170,8 @@ internal sealed class Motherboard
 
     internal void SettleControllerPorts(int readPort, bool parallelLoad)
     {
-        Controller1?.Update(parallelLoad, readPort == 1);
-        Controller2?.Update(parallelLoad, readPort == 2);
+        Controller1?.ApplyPortLevels(parallelLoad, readPort == 1);
+        Controller2?.ApplyPortLevels(parallelLoad, readPort == 2);
         if (readPort != 0)
         {
             // The port inverts its inputs onto D0–D4. Disconnected inputs are raw high.
@@ -190,7 +191,7 @@ internal sealed class Motherboard
     }
 
     private ulong? ppuOverlapCaptureEdge;
-    private bool ppuReadWasActive;
+    private bool ppuMemoryReadWasActive;
 
     internal void PublishPpuMemoryPhase()
     {
@@ -202,8 +203,8 @@ internal sealed class Motherboard
 
     internal void SettlePpuMemoryPins(ushort upperAddress, PpuMemoryStrobes strobes)
     {
-        bool readWasAlreadyDrivingData = ppuReadWasActive;
-        ppuReadWasActive = strobes.Read;
+        bool readWasAlreadyDrivingData = ppuMemoryReadWasActive;
+        ppuMemoryReadWasActive = strobes.Read;
         if (strobes.LatchAddress && !strobes.Read)
         {
             // Close any write on the old settled AD byte before capturing the new address.

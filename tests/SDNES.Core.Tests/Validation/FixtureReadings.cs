@@ -110,7 +110,7 @@ internal static class FixtureReadings
         Counter("Rp2C02G.FetchedPatternLow", 8, board => board.Ppu.FetchedPatternLow),
         Counter("Rp2C02G.FetchedPatternHigh", 8, board => board.Ppu.FetchedPatternHigh),
         Counter("Rp2C02G.RegisterWarmupComplete", 1, board => board.Ppu.RegisterWarmupComplete ? 1U : 0U),
-        Counter("Apu.FrameFiveStepMode", 1, board => board.Cpu.Apu.FiveStepMode ? 1U : 0U),
+        Counter("Apu.FrameFiveStepMode", 1, board => board.Cpu.Apu.ActiveFiveStepMode ? 1U : 0U),
         Counter("Apu.FrameProgrammedFiveStepMode", 1, board => board.Cpu.Apu.ProgrammedFiveStepMode ? 1U : 0U),
         Counter("Apu.FrameRestartCyclesRemaining", 3, board => (uint)board.Cpu.Apu.FrameRestartCyclesRemaining),
         Counter("Apu.FrameIrqInhibited", 1, board => board.Cpu.Apu.FrameIrqInhibited ? 1U : 0U),

@@ -10,7 +10,7 @@ internal static class JitTimeline
         source.Clr.MethodLoadVerbose += e =>
         {
             if (e.MethodNamespace.StartsWith("SDNES.", StringComparison.Ordinal)
-                && e.MethodName is "RunMachine" or "Advance" or "StepClockEdge" or "SettlePpuMemoryPins")
+                && e.MethodName is "RunMachine" or "Advance" or "StepClockEdge" or "AdvanceClockBy" or "SettlePpuMemoryPins")
             {
                 Record(e, $"{e.MethodNamespace}.{e.MethodName}", e.OptimizationTier.ToString());
             }

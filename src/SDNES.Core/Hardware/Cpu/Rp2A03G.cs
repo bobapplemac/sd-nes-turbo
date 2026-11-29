@@ -81,7 +81,8 @@ internal sealed partial class Rp2A03G(
         }
     }
 
-    public bool PublishCpuBusStrobe(out byte? dataDrive)
+    // A strobe requests board settlement even when the CPU releases the data bus.
+    public bool TryPublishCpuStrobe(out byte? dataDrive)
     {
         if (CpuCycleBoundary)
         {
@@ -144,10 +145,11 @@ internal sealed partial class Rp2A03G(
             return true;
         }
 
-        return CompleteCoreRead(previousCpuData, held: false);
+        return ServiceCoreRead(previousCpuData, held: false);
     }
 
-    private bool CompleteCoreRead(DataBus8 previousCpuData, bool held)
+    // A held read still samples the port and applies its side effects.
+    private bool ServiceCoreRead(DataBus8 previousCpuData, bool held)
     {
         bool externalRead = Core.BusAddress != ApuStatusAddress;
         byte data;

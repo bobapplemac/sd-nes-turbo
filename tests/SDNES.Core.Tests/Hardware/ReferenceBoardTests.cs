@@ -18,7 +18,7 @@ public sealed class ReferenceBoardTests
         var board = new Motherboard(CreateProgramCartridge(), ppuStartupOffset: ppuOffset);
         for (int edge = 1; edge <= 24 + ppuOffset + 16; edge++)
         {
-            board.StepClockEdge();
+            board.AdvanceClockBy();
             Assert.AreEqual(edge >= 24, board.Reset.Released, $"edge {edge}");
             Assert.AreEqual(edge >= 33, board.Cpu.M2High, $"edge {edge}");
             bool expectedDotBoundary = edge >= 24 + ppuOffset && (edge - 24 - ppuOffset) % 8 == 0;
@@ -62,7 +62,7 @@ public sealed class ReferenceBoardTests
         StepToEdge(24);
         Assert.IsTrue(board.Reset.Released);
         Assert.AreEqual(resetReleaseStartsOnGet, board.Cpu.DmaGetCycle);
-        Assert.IsFalse(apu.FiveStepMode || apu.FrameIrqInhibited || apu.Status.FrameInterruptStatus);
+        Assert.IsFalse(apu.ActiveFiveStepMode || apu.FrameIrqInhibited || apu.Status.FrameInterruptStatus);
         Assert.AreEqual((byte)0, apu.Pulse1.Length.Value);
         StepToEdge(24 + 7 * 24);
         Assert.AreEqual((ushort)0x8000, board.Cpu.ExternalAddress);
@@ -71,9 +71,9 @@ public sealed class ReferenceBoardTests
 
         // By the first frame IRQ opportunity the program has completed its register writes.
         while (apu.FrameSequenceAge != 29828 && board.MasterTransition < 730_000)
-            board.StepClockEdge();
+            board.AdvanceClockBy();
         Assert.AreEqual(29828, apu.FrameSequenceAge);
-        Assert.AreEqual(expectedFiveStep, apu.FiveStepMode);
+        Assert.AreEqual(expectedFiveStep, apu.ActiveFiveStepMode);
         Assert.AreEqual(expectedInhibit, apu.FrameIrqInhibited);
         Assert.IsGreaterThan((byte)0, apu.Pulse1.Length.Value);
         Assert.AreEqual(!expectedFiveStep, apu.Status.FrameInterruptStatus);
@@ -91,7 +91,7 @@ public sealed class ReferenceBoardTests
         Assert.AreEqual((ushort)0x8000, board.Cpu.ExternalAddress);
         Assert.IsTrue(board.Cpu.ExternalRead);
         Assert.AreEqual(expectedAgeAtFirstFetch, apu.FrameSequenceAge);
-        Assert.AreEqual(expectedFiveStep, apu.FiveStepMode);
+        Assert.AreEqual(expectedFiveStep, apu.ActiveFiveStepMode);
         Assert.AreEqual(expectedInhibit, apu.FrameIrqInhibited);
 
         ulong firstFrameIrqEdge = warmReleaseEdge + (ulong)(29828 + (resetReleaseStartsOnGet ? 0 : 1)) * 24;
@@ -104,7 +104,7 @@ public sealed class ReferenceBoardTests
         void StepToEdge(ulong targetEdge)
         {
             while (board.MasterTransition < targetEdge)
-                board.StepClockEdge();
+                board.AdvanceClockBy();
         }
     }
 
@@ -137,7 +137,7 @@ public sealed class ReferenceBoardTests
 
         while (board.MasterTransition < 4_400_000
             && !(board.Ppu.Scanline == 260 && board.Ppu.Dot == 300 && board.Ppu.DotBoundary && board.Ppu.SpriteZeroHit))
-            board.StepClockEdge();
+            board.AdvanceClockBy();
         Assert.IsTrue(board.Ppu.SpriteZeroHit && board.Ppu.SpriteOverflow && board.Ppu.Vblank);
         Assert.AreEqual(260, board.Ppu.Scanline);
         Assert.AreEqual(300, board.Ppu.Dot);
@@ -151,13 +151,13 @@ public sealed class ReferenceBoardTests
         // closes at cpuSampleEdge, while the PPU and motherboard keep normal clocks.
         ulong opcodeCycleStart = cpuSampleEdge - 4 * 24;
         while (board.MasterTransition < opcodeCycleStart)
-            board.StepClockEdge();
+            board.AdvanceClockBy();
         board.Cpu.Core.PrepareOpcodeFetchAt(0x8100);
         board.PublishCpuBusCycle();
         board.SettleCpuMemoryPins();
 
         while (board.MasterTransition < readSelectEdge)
-            board.StepClockEdge();
+            board.AdvanceClockBy();
         Assert.AreEqual((ushort)0x2002, board.Cpu.ExternalAddress);
         Assert.IsTrue(board.Cpu.ExternalRead && board.Cpu.M2High);
         Assert.IsTrue(board.PpuRegistersSelected);
@@ -165,7 +165,7 @@ public sealed class ReferenceBoardTests
         Assert.IsFalse(board.Ppu.Vblank);
 
         while (board.MasterTransition < clearEdge)
-            board.StepClockEdge();
+            board.AdvanceClockBy();
         Assert.AreEqual(261, board.Ppu.Scanline);
         Assert.AreEqual(1, board.Ppu.Dot);
         Assert.IsFalse(board.Ppu.SpriteZeroHit || board.Ppu.SpriteOverflow);
@@ -180,7 +180,7 @@ public sealed class ReferenceBoardTests
         byte dataAtDotClear = board.CpuData.Value;
 
         while (board.MasterTransition < cpuSampleEdge)
-            board.StepClockEdge();
+            board.AdvanceClockBy();
         Assert.IsFalse(board.Cpu.M2High);
         Assert.IsFalse(board.PpuRegistersSelected);
         Assert.AreEqual((byte)0x9E, board.Cpu.Core.A);
@@ -211,7 +211,7 @@ public sealed class ReferenceBoardTests
         bool sawTentativeStatusRead = false;
         for (int edge = 0; edge < 1_500_000; edge++)
         {
-            board.StepClockEdge();
+            board.AdvanceClockBy();
             if (board.Cpu.ExternalAddress == 0x3F02)
             {
                 if (board.Cpu.CpuCyclePhase == 0)
@@ -241,7 +241,7 @@ public sealed class ReferenceBoardTests
         var board = new Motherboard(CreateProgramCartridge());
         for (int edge = 0; edge < 600; edge++)
         {
-            board.StepClockEdge();
+            board.AdvanceClockBy();
             if (board.WramSelected && !board.Cpu.ExternalRead && board.Cpu.CpuCyclePhase == 12)
                 break;
         }
@@ -257,12 +257,12 @@ public sealed class ReferenceBoardTests
 
         board.Reset.RequestWarmReset();
         for (int edge = 0; edge < 11; edge++)
-            board.StepClockEdge();
+            board.AdvanceClockBy();
 
         Assert.AreEqual(23, board.Cpu.CpuCyclePhase);
         Assert.IsTrue(board.Reset.Released);
         Assert.AreEqual((byte)0, board.Wram.ReadPhysicalByte(0));
-        board.StepClockEdge();
+        board.AdvanceClockBy();
 
         Assert.AreEqual(0, board.Cpu.CpuCyclePhase);
         Assert.IsFalse(board.Reset.Released);
@@ -285,7 +285,7 @@ public sealed class ReferenceBoardTests
         bool observedProgrammedColor = false;
         for (int edge = 0; edge < 2_200_000; edge++)
         {
-            board.StepClockEdge();
+            board.AdvanceClockBy();
             observedNmiLow |= !board.NmiN;
             observedPulse |= board.Cpu.Apu.ChannelLevels.Pulse1 == 0x0F;
             observedProgrammedColor |= board.Ppu.PixelAtThisEdge is { Color: 0x30 };
@@ -304,7 +304,7 @@ public sealed class ReferenceBoardTests
 
         board.Reset.RequestWarmReset();
         for (int edge = 0; edge < 48; edge++)
-            board.StepClockEdge();
+            board.AdvanceClockBy();
         Assert.IsTrue(board.Reset.Released);
         Assert.AreEqual((byte)0x42, board.Wram.ReadPhysicalByte(0));
         Assert.AreEqual((byte)0x30, board.Ppu.ReadPhysicalPalette(0));
@@ -333,7 +333,7 @@ public sealed class ReferenceBoardTests
         {
             bool pulseThisEdge = !pulsed && board.Cpu.OamDmaReading
                 && board.Cpu.CpuCyclePhase == pulsePhase - 1;
-            board.StepClockEdge(testNmiLevel: pulseThisEdge ? false : null);
+            board.AdvanceClockBy(testNmiLevel: pulseThisEdge ? false : null);
             pulsed |= pulseThisEdge;
         }
 
