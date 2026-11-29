@@ -85,21 +85,25 @@ internal sealed partial class Rp2A03G(
         }
     }
 
-    public bool DriveCpuBusPinsForCurrentPhase()
+    public bool PublishCpuBusStrobe()
     {
-        // Address and R/W latch at cycle closure. M2 and write data
-        // have separate strobes. The pins hold their levels between these phases.
-        if (!(CpuCycleBoundary || CpuCyclePhase == M2RisePhase ||
-            (CpuCyclePhase == WriteDriveStartPhase && !ExternalRead)))
+        if (CpuCycleBoundary)
+        {
+            DriveCpuBusPins();
+            return true;
+        }
+        // M2 follows the phase. Its rise only requires motherboard settlement.
+        if (CpuCyclePhase == M2RisePhase)
+            return true;
+        if (CpuCyclePhase != WriteDriveStartPhase || ExternalRead)
             return false;
 
-        DriveCpuBusPins();
+        UpdateCpuDataDrive();
         return true;
     }
 
     public void DriveCpuBusPins()
     {
-        bool resetReleased = reset.Released;
         ExternalAddress = busOwner switch
         {
             CpuBusOwner.OamRead => (ushort)((oamSourcePage << 8) | oamSourceOffset),
@@ -110,7 +114,7 @@ internal sealed partial class Rp2A03G(
         ExternalRead = busOwner == CpuBusOwner.Core ? Core.BusRead : busOwner != CpuBusOwner.OamWrite;
 
         // Controller reads follow the entire cycle, including during DMA overlap.
-        bool reading = resetReleased && ExternalRead;
+        bool reading = reset.Released && ExternalRead;
         ControllerReadPort = !reading ? 0 : InternalReadAddress switch
         {
             Controller1Address => 1,
@@ -118,7 +122,12 @@ internal sealed partial class Rp2A03G(
             _ => 0
         };
 
-        if (resetReleased && !ExternalRead && CpuCyclePhase >= WriteDriveStartPhase)
+        UpdateCpuDataDrive();
+    }
+
+    private void UpdateCpuDataDrive()
+    {
+        if (reset.Released && !ExternalRead && CpuCyclePhase >= WriteDriveStartPhase)
             dataDriver.Drive(busOwner == CpuBusOwner.OamWrite ? oamBufferedByte!.Value : Core.BusWriteData);
         else
             dataDriver.Release();

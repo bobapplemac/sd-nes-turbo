@@ -2485,6 +2485,66 @@ resume, warm reset, and power cycling.
 | Reverse control | 60.002 | 43.70 | 48.69 | 3,606 / 3,605 | 1,433–2,846 |
 | Reverse candidate | 60.023 | 42.58 | 47.42 | 3,607 / 3,607 | 1,388–2,838 |
 
+### Revisiting CPU bus publication by strobe
+
+The previous full-strobe trial was repeated after moving the
+published CPU address, direction, and controller selection into
+the RP2A03G. Cycle closure still publishes those values and
+releases the old CPU data drive. Phase 9 requests motherboard
+settlement with M2 derived from the phase. Phase 12 updates the
+write data drive before settlement. The reset transition still
+republishes the complete bus. These paths no longer rebuild the
+cycle's address and controller selection at the later strobes.
+
+All 388 fixture-enabled Release tests passed. The accelerated
+render and transfer probes matched all 392 canonical checkpoints.
+Digital video and WAV hashes matched across four startup alignments.
+Native AccuracyCoin matched the canonical 147/147 result page with
+zero skips.
+
+#### Warmed headless execution
+
+Three pairs per workload warmed up for 768 million transitions
+and measured 384 million. Bare-board median throughput moved
+from 87.20 to 86.04 million transitions/s, with overlapping
+ranges. Median calling-thread CPU time moved from 4.42 to 4.48
+seconds. The complete machine pairs moved from 71.11 to 77.21,
+74.51 to 74.31, and 76.27 to 79.18 million transitions/s.
+Median calling-thread CPU time fell from 5.17 to 4.98 seconds.
+Allocation and collection counts matched within each workload.
+
+#### Cold desktop startup
+
+In fresh Windows local NROM processes, first-five-second throughput
+moved from 28.24 to 31.46 and from 34.88 to 35.88 million
+transitions/s. Estimated missing SDL input moved from 59,430 to
+40,857 and from 21,865 to 17,942 samples. Readiness was 1.05–1.10
+seconds after managed entry. The first poll to see a submitted
+frame occurred 324–343 ms after readiness. The opening windows
+still showed shortfalls, and these trials do not isolate the
+reason for the pairwise differences.
+
+#### Sustained desktop delivery
+
+After 12 simulated seconds of warmup, both builds sustained
+42.95 million transitions/s in each 60-second window. All runs
+reported zero video transport drops, SDL shortfalls, skipped PCM,
+and audio queue overruns. The worst per-poll pacing deficit was
+1.69–2.87 ms. Each run reported one omitted frame.
+
+| Pair and build | Wall seconds | Worker CPU seconds | Process CPU seconds | Generated / submitted frames | Sampled queued PCM range |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First control | 60.040 | 42.97 | 47.66 | 3,608 / 3,608 | 1,412–2,820 |
+| First candidate | 60.042 | 42.11 | 47.36 | 3,608 / 3,608 | 1,485–2,827 |
+| Reverse control | 60.084 | 44.92 | 50.05 | 3,611 / 3,610 | 1,362–2,854 |
+| Reverse candidate | 60.040 | 43.72 | 48.77 | 3,608 / 3,608 | 1,505–2,856 |
+
+The candidate delivered all 80 changes in the warmed authored
+input probe. Key-to-updated-draw timing was 9.13 ms at the median
+and 16.20 ms at the 95th percentile. The split was retained for
+clearer strobe responsibilities and lower median machine CPU time.
+The earlier playback regression did not reproduce.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -2492,10 +2552,10 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Settled PPU address |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | CPU publication by strobe |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,359** |
-| CPU | 1,650 | 1,659 | 1,640 |
+| **Core total** | **5,983** | **5,417** | **5,368** |
+| CPU | 1,650 | 1,659 | 1,649 |
 | PPU | 1,366 | 1,362 | 1,329 |
 | APU | 789 | 789 | 789 |
 | Board and bus code | 642 | 603 | 541 |
