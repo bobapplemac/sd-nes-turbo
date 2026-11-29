@@ -4,7 +4,6 @@ namespace SDNES.Hardware.Cpu;
 
 internal sealed partial class Rp2A03G(
     Signal resetN,
-    Signal cartridgeIrqN,
     AddressBus16 address,
     DataBus8 dataBus,
     Signal read,
@@ -139,7 +138,8 @@ internal sealed partial class Rp2A03G(
 
     private void CompleteCpuCycle(bool wramDrivingOamRead)
     {
-        bool irqN = cartridgeIrqN.Value && !Apu.Status.FrameInterruptRequested && !Apu.Dmc.InterruptRequested;
+        // NROM leaves cartridge /IRQ undriven, so only the two APU sources can pull it low.
+        bool irqN = !Apu.Status.FrameInterruptRequested && !Apu.Dmc.InterruptRequested;
         Core.SampleIrqPin(irqN);
         if (busOwner != CpuBusOwner.Core)
         {

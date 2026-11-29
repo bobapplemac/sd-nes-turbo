@@ -1418,6 +1418,35 @@ of the eight render and transfer comparisons. Video and WAV matched
 at all four startup alignments, and native AccuracyCoin matched the
 canonical 147/147 result page.
 
+### IRQ sources on NROM
+
+NROM leaves cartridge `/IRQ` undriven. The emulator no longer routes
+a constant high signal through the motherboard to the CPU. The CPU
+samples the two APU interrupt sources at cycle closure, before
+acknowledging a status read or clocking the APU. DMA retains that
+same sampling order. The generic CPU core still accepts either
+interrupt level. [NROM cartridge contract](../Hardware/CartridgeScope.md)
+
+In three interleaved Windows Release pairs of 384 million
+transitions, median bare-board throughput moved from 70.78 to 70.90
+million transitions/s. In three eight-second native-paced local
+NROM pairs, the median moved from 39.92 to 39.19 million/s and
+median estimated missing SDL input went from 25,637 to 32,495
+samples. The ranges overlapped in both workloads. All six desktop
+runs submitted every generated frame and had zero transport drops,
+skipped PCM, or audio queue overruns.
+
+In a 30-second pair, throughput rose from 42.24 to 42.35 million
+transitions/s and estimated missing SDL input fell from 21,294 to
+18,564 samples. Both runs submitted every generated frame. The
+mixed desktop results leave the sustained speed target open. The
+change removes state for an undriven input in the qualified scope.
+
+All 383 fixture-enabled Release tests passed with zero skips.
+The canonical render and transfer traces, video, and WAV output
+matched at all four startup alignments. Native AccuracyCoin matched
+the canonical 147/147 result page.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -1425,13 +1454,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Direct NMI sampling package |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | NROM IRQ package |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,438** |
+| **Core total** | **5,983** | **5,417** | **5,437** |
 | CPU | 1,650 | 1,659 | 1,653 |
 | PPU | 1,366 | 1,362 | 1,357 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 579 |
+| Board and bus code | 642 | 603 | 578 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |

@@ -26,7 +26,6 @@ internal sealed class Motherboard
     public Signal PpuCpuChipSelectN { get; } = new() { Value = true };
     public Signal CartridgeRomSelectN { get; } = new() { Value = true };
     public bool NmiN => Ppu.NmiN;
-    public Signal CartridgeIrqN { get; } = new() { Value = true };
     public Signal ControllerRead1N { get; } = new() { Value = true };
     public Signal ControllerRead2N { get; } = new() { Value = true };
 
@@ -56,7 +55,7 @@ internal sealed class Motherboard
         int ppuStartupOffset = 0,
         bool resetReleaseStartsOnGet = true)
     {
-        Cpu = new Rp2A03G(Reset.ResetN, CartridgeIrqN, CpuAddress,
+        Cpu = new Rp2A03G(Reset.ResetN, CpuAddress,
             CpuData, CpuRead, M2, M2Driven, CpuBusValid, ControllerRead1N, ControllerRead2N,
             resetReleaseStartsOnGet);
         Ppu = new Rp2C02G(Reset.ResetN, CpuAddress, CpuData, CpuRead,
