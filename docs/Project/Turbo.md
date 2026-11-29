@@ -458,3 +458,28 @@ to use Avalonia and NAudio during the evaluation.
 [Binding](https://github.com/ppy/SDL3-CS) ·
 [SDL license](https://github.com/libsdl-org/SDL/blob/main/LICENSE.txt) ·
 [Audio device stream](https://wiki.libsdl.org/SDL3/SDL_OpenAudioDeviceStream)
+
+### Native-paced desktop comparison workloads
+
+The benchmark reports frames submitted to the game renderer, generated
+frames, video transport drops, and application-level omissions. It also
+records deltas for submitted PCM, dropped DAC records, skipped PCM, and
+audio queue overruns. Physical presentation and audio underruns were
+unmeasured.
+
+At the native pacing target, the authored workload advanced 1,290,386,064
+equivalent transitions in 29.70 wall seconds. It generated 1,806 frames,
+submitted 1,571, omitted 235, and had two audio queue overruns. The local
+Super Mario Bros. workload advanced 1,289,569,336 transitions in 29.69 wall
+seconds. It generated 1,805 frames, submitted 1,613, and omitted 192.
+It submitted 1,440,911 PCM samples in the measured window, with one queue
+overrun and zero reported DAC drops and skipped PCM samples. Both workloads
+had zero video transport drops. The authored controller smoke still
+confirmed a Right press and release at the emulated port.
+
+Use the existing desktop benchmark build command and pass
+`game 1288640000 42954545.4545` for the authored run or append
+`--rom <local NROM path>` for the local run. The latter queues Start
+after one simulated second and holds Right+B from seconds three through
+eight. Keep commercial assets outside tracked source. These are Windows
+baselines for evaluating a multimedia change under the same workloads.

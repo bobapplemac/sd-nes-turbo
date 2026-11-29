@@ -20,10 +20,12 @@ internal sealed class DesktopBenchmark : Application
     private static int measuredEdges = 2_400_000;
     private static double? pacedControl;
     private static bool controllerSmoke;
+    private static string? localRom;
     private Window window = null!;
     private NesMachine machine = null!;
     private MachinePerformanceSnapshot start;
-    private (ulong Presented, ulong Dropped, ulong Omitted) startFrames;
+    private (ulong Submitted, ulong Dropped, ulong Omitted) startFrames;
+    private (long Samples, ulong DacDrops, ulong SkippedSamples, ulong Overruns) startAudio;
     private Trial? trial;
     private ulong controllerPressEdge;
     private bool controllerReleased;
@@ -35,9 +37,22 @@ internal sealed class DesktopBenchmark : Application
             scenario = args[0];
         if (args.Length > 1)
             measuredEdges = int.Parse(args[1]);
-        if (args.Length > 2)
+        if (args.Length > 2 && args[2] != "uncapped")
             pacedControl = double.Parse(args[2], CultureInfo.InvariantCulture);
-        controllerSmoke = args.Length > 3 && args[3] == "controller";
+        if (args.Length > 3)
+        {
+            switch (args[3..])
+            {
+                case ["controller"]:
+                    controllerSmoke = true;
+                    break;
+                case ["--rom", var path]:
+                    localRom = Path.GetFullPath(path);
+                    break;
+                default:
+                    throw new ArgumentException("After the pacing target, use controller or --rom <local NROM file>.");
+            }
+        }
         if (measuredEdges <= 0 || scenario is not ("game" or "wav"))
             throw new ArgumentException("Use game or wav and a positive edge count.");
         AppBuilder.Configure<DesktopBenchmark>().UsePlatformDetect()
@@ -63,8 +78,18 @@ internal sealed class DesktopBenchmark : Application
     {
         // Adapt the published window without editing production code or user settings.
         Call(Read<object>(window, "paletteControls"), "ShowPalette", BuiltInNesPalettes.Default.Colors);
-        using var image = new MemoryStream(BenchmarkFixture.MakeNromImage(pollController: controllerSmoke));
-        Call(window, "LoadCartridge", image, "Authored NROM benchmark");
+        using Stream image = localRom is null
+            ? new MemoryStream(BenchmarkFixture.MakeNromImage(pollController: controllerSmoke))
+            : File.OpenRead(localRom);
+        Call(window, "LoadCartridge", image, localRom is null ? "Authored NROM benchmark" : Path.GetFileName(localRom));
+        if (localRom is not null)
+        {
+            // Give the title screen time to start, then exercise controller reads during play.
+            machine.QueueControllerButtons(1, ControllerButtons.Start, 42_954_545);
+            machine.QueueControllerButtons(1, ControllerButtons.None, 51_545_454);
+            machine.QueueControllerButtons(1, ControllerButtons.Right | ControllerButtons.B, 128_863_636);
+            machine.QueueControllerButtons(1, ControllerButtons.None, 343_636_364);
+        }
         object audio = Read<object>(window, "audioControls");
         if (scenario == "wav")
         {
@@ -93,6 +118,7 @@ internal sealed class DesktopBenchmark : Application
                 trial = new Trial();
                 start = machine.GetPerformanceSnapshot();
                 startFrames = ReadFrames();
+                startAudio = ReadAudio(audio);
             }
             if (trial is null || observation.MasterTransitions < start.MasterTransitions + (ulong)measuredEdges)
             {
@@ -108,10 +134,13 @@ internal sealed class DesktopBenchmark : Application
             Call(window, "RefreshPresentation");
             var end = machine.GetPerformanceSnapshot();
             var endFrames = ReadFrames();
+            var endAudio = ReadAudio(audio);
             trial.Report(scenario, end.MasterTransitions - start.MasterTransitions,
-                $"frames={end.GeneratedFrames - start.GeneratedFrames};presented={endFrames.Presented - startFrames.Presented}"
+                $"frames={end.GeneratedFrames - start.GeneratedFrames};submitted={endFrames.Submitted - startFrames.Submitted}"
                 + $";videoDrops={endFrames.Dropped - startFrames.Dropped};omitted={endFrames.Omitted - startFrames.Omitted}"
-                + $";cpuCycles={end.CpuCycles - start.CpuCycles};ppuDots={end.PpuDots - start.PpuDots}");
+                + $";cpuCycles={end.CpuCycles - start.CpuCycles};ppuDots={end.PpuDots - start.PpuDots}"
+                + $";pcm={endAudio.Samples - startAudio.Samples};dacDrops={endAudio.DacDrops - startAudio.DacDrops}"
+                + $";pcmSkipped={endAudio.SkippedSamples - startAudio.SkippedSamples};audioOverruns={endAudio.Overruns - startAudio.Overruns}");
             Console.Error.WriteLine(Read<TextBlock>(audio, "status").Text);
             Console.Error.WriteLine(Read<TextBlock>(window, "presentationLoss").Text);
             window.Close();
@@ -121,9 +150,17 @@ internal sealed class DesktopBenchmark : Application
         poll.Start();
     }
 
-    private (ulong Presented, ulong Dropped, ulong Omitted) ReadFrames() =>
+    private (ulong Submitted, ulong Dropped, ulong Omitted) ReadFrames() =>
         (Read<ulong>(window, "presentedFrames"), Read<ulong>(window, "droppedVideoFrames"),
             Read<ulong>(window, "omittedDisplayFrames"));
+
+    private static (long Samples, ulong DacDrops, ulong SkippedSamples, ulong Overruns) ReadAudio(object audio)
+    {
+        return (Read<long>(audio, "submittedSamples"), ReadCounter("DroppedDacRecords"), ReadCounter("SkippedPcmSamples"),
+            ReadCounter("AudioQueueOverruns"));
+
+        ulong ReadCounter(string name) => (ulong)audio.GetType().GetProperty(name)!.GetValue(audio)!;
+    }
 
     private void ExerciseController(ulong edge)
     {
