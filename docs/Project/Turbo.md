@@ -2424,6 +2424,67 @@ The address abstraction was retained for clearer ownership
 and shorter settlement logic after requalifying hardware
 behavior and sustained delivery.
 
+### Demand-driven DAC observation
+
+The machine samples DAC levels at CPU cycle closure only while
+an audio reader is registered. Opening a reader samples the
+current levels at its settled subscription edge and seeds the
+change comparison. This also covers readers opened after
+unobserved execution. APU clocks and register effects continue
+to run at their established times. Explicit closure unregisters
+the reader immediately. Disposed readers may remain registered
+until the next audio publication or subscription.
+
+All 388 fixture-enabled Release tests passed. The new case
+subscribes after a DMC DAC write and checks the seeded level and
+two subsequent transitions. Digital video and WAV hashes matched
+canonical SD-NES across four startup alignments. Native AccuracyCoin
+matched the canonical 147/147 result page with zero skips.
+
+#### Warmed headless execution
+
+Three reader-free machine pairs measured 384 million transitions
+after 768 million transitions of warmup. Throughput moved from
+70.33 to 73.72, 73.12 to 73.60, and 70.82 to 74.73 million
+transitions/s. Median calling-thread CPU time moved from 5.45
+to 5.22 seconds for the same work. Every run allocated 8,546,792
+bytes and recorded one Gen 0 collection.
+
+Two headless A/V pairs measured 192 million transitions after
+384 million of warmup. Throughput moved from 61.83 to 61.17
+and from 60.42 to 61.94 million transitions/s. Calling-thread
+CPU time moved from 3.13 to 3.16 and from 3.19 to 3.11 seconds.
+Every run produced 268 frames and 214,553 PCM samples with zero
+transport drops. Allocation and collection counts matched.
+
+#### Cold desktop startup
+
+In fresh default-JIT Windows local NROM runs, opening throughput
+moved from 27.30 to 36.30 and from 29.09 to 36.19 million
+transitions/s. Estimated missing SDL input moved from 63,355 to
+15,644 and from 56,348 to 15,679 samples. Readiness remained
+within 1.04–1.07 seconds after managed entry. The first poll to
+see a submitted frame occurred 323–342 ms after readiness.
+The comparison did not isolate the cause of the opening
+throughput difference.
+
+#### Sustained desktop delivery
+
+After 12 simulated seconds of warmup, all four 60-second windows
+paced at about 42.95 million transitions/s. Each had zero SDL
+shortfalls, estimated missing input, queue overruns, skipped PCM,
+and video transport drops. The worst pacing deficit across the
+100 ms poll intervals was 2.03–2.87 ms. The Windows audio controls
+test passed native playback, volume, mute, pause, half speed,
+resume, warm reset, and power cycling.
+
+| Pair and build | Wall seconds | Worker CPU seconds | Process CPU seconds | Generated / submitted frames | Sampled queued PCM range |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First control | 60.094 | 44.53 | 49.45 | 3,611 / 3,611 | 1,497–2,876 |
+| First candidate | 60.016 | 41.92 | 47.11 | 3,607 / 3,607 | 1,467–2,853 |
+| Reverse control | 60.002 | 43.70 | 48.69 | 3,606 / 3,605 | 1,433–2,846 |
+| Reverse candidate | 60.023 | 42.58 | 47.42 | 3,607 / 3,607 | 1,388–2,838 |
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and

@@ -1145,6 +1145,26 @@ public sealed class ObservationTests
     }
 
     [TestMethod]
+    public void FirstAudioReaderStartsAtCurrentDacLevelsAfterUnobservedExecution()
+    {
+        using var machine = StartMachine([
+            0xA9, 0x10, 0x8D, 0x11, 0x40, // LDA #$10, STA $4011
+            0xA9, 0x20, 0x8D, 0x11, 0x40,
+            0xA9, 0x30, 0x8D, 0x11, 0x40,
+            0x4C, 0x0F, 0x80]);
+
+        machine.StepEdges(440);
+        using ObservationReader<AudioEvent> reader = machine.OpenAudioReader(8);
+        AudioEvent initial = reader.ReadAvailable().Records.Single();
+        Assert.AreEqual(440UL, initial.Edge);
+        Assert.AreEqual((byte)0x10, initial.Dmc);
+
+        machine.StepEdges(360);
+        CollectionAssert.AreEqual(new byte[] { 0x20, 0x30 },
+            reader.ReadAvailable().Records.Select(change => change.Dmc).ToArray());
+    }
+
+    [TestMethod]
     public void DigitalAudioAndVideoUseIndependentBoundedStreamsOfSettledEdges()
     {
         using var machine = StartMachine([0xA9, 0x37, 0x8D, 0x11, 0x40, 0x4C, 5, 0x80]);

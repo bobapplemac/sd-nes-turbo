@@ -58,8 +58,9 @@ public sealed partial class NesMachine
 
     public ObservationReader<AudioEvent> OpenAudioReader(int capacity) => AdmitControl(() =>
     {
-        RequireOperationalBoard();
+        Motherboard board = RequireOperationalBoard();
         var reader = new ObservationReader<AudioEvent>(capacity);
+        settledAudioLevels = board.Cpu.Apu.ChannelLevels;
         reader.Publish(ReadAudioEvent());
         audioReaders.RemoveAll(reader => reader.Closed);
         audioReaders.Add(reader);
@@ -88,7 +89,6 @@ public sealed partial class NesMachine
         frameNumber = 0;
         elapsedPpuDots = 0;
         generatedVideoFrames = 0;
-        settledAudioLevels = motherboard!.Cpu.Apu.ChannelLevels;
     }
 
     private void CloseObservationReaders()
@@ -139,7 +139,7 @@ public sealed partial class NesMachine
         }
 
         // Register writes, DMC fetches, channel clocks and reset change the DACs at CPU closure.
-        if (!board.Cpu.CpuCycleBoundary)
+        if (!board.Cpu.CpuCycleBoundary || audioReaders.Count == 0)
             return;
 
         AudioLevels channelLevels = board.Cpu.Apu.ChannelLevels;
