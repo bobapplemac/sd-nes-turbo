@@ -3208,6 +3208,59 @@ percentile. The change was retained for removing the last production
 driver object and keeping controller drive and conditional retention
 in one place. Polling performance varied between headless pairs.
 
+### Masked drive injection in validation fixtures
+
+The test project now owns masked driver objects and combines their
+high, low, and undefined bit masks. The production bus accepts those
+masks through an optional fixture input and applies the same contention,
+retention, and undefined-bit rules to the combined drives. With no
+fixture attached, the production resolver uses its fixed drive values
+directly. Moving the fixture network removes 31 production lines.
+
+All 390 fixture-enabled Release tests passed, including the injected
+contention, transparent ALE, and undefined-write cases. All 588 canonical
+checkpoints and the digital video and WAV hashes matched at four startup
+alignments. Native AccuracyCoin matched 147/147 with zero skips.
+
+#### Warmed headless execution
+
+Two pairs per workload used opposite run orders and the same harness
+binary at the default alignment. Each process warmed up for 768 million
+transitions and measured 384 million.
+
+| Workload | Median throughput, control to candidate (million transitions/s) | Median calling-thread CPU, control to candidate (seconds) |
+| --- | ---: | ---: |
+| Bare board | 87.53 to 86.05 | 4.391 to 4.469 |
+| Complete machine, controller polling | 70.90 to 72.75 | 5.430 to 5.273 |
+
+Both bare-board pairs favored the control. Both polling pairs favored
+the candidate. The measured ranges overlapped on the bare board.
+Allocation and collection counts matched within each workload.
+
+#### Cold desktop startup
+
+One Windows pair with a local NROM opened at 40.91 and 40.92 million
+transitions/s. Readiness was 1,109 and 1,135 ms after managed entry.
+The first frame was observed 337 and 343 ms after readiness. Both
+runs reported zero SDL input shortfalls and video transport drops.
+
+#### Sustained desktop delivery
+
+Both builds held native speed after 12 simulated seconds of warmup.
+Each window recorded one frame omission and zero SDL input shortfalls,
+PCM skips, queue overruns, and video transport drops.
+
+| Build | Wall seconds | Worker CPU seconds | Process CPU seconds | Generated / submitted frames | Sampled queued PCM range | Worst poll deficit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 60.050 | 43.20 | 48.20 | 3,609 / 3,608 | 1,388–2,878 | 2.09 ms |
+| Candidate | 60.044 | 41.81 | 46.81 | 3,608 / 3,608 | 1,428–2,856 | 2.09 ms |
+
+The candidate delivered all 80 warmed input changes. Key to updated
+draw-list timing was 9.51 ms at the median and 15.78 ms at the 95th
+percentile. The change was retained for simpler production ownership
+and better controller-polling CPU time. The bare-board slowdown and
+single-pair desktop comparison are recorded separately.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -3215,13 +3268,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Controller drive value |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Fixture drive injection |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,381** |
+| **Core total** | **5,983** | **5,417** | **5,350** |
 | CPU | 1,650 | 1,659 | 1,639 |
 | PPU | 1,366 | 1,362 | 1,321 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 572 |
+| Board and bus code | 642 | 603 | 541 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |

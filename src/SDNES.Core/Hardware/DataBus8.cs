@@ -7,7 +7,6 @@ internal sealed class DataBus8
     private int chipDrive = Released;
     private int externalDrive = Released;
     private int controllerDrive = Released;
-    private DataBusDriver[] maskedDrivers = [];
     private readonly bool retainsUndrivenBits;
     private byte retainedValue;
     private bool resolutionPending = true;
@@ -31,6 +30,7 @@ internal sealed class DataBus8
     public byte ConflictMask { get; private set; }
     public bool ResolutionPending => resolutionPending;
     public string? SignalId { get; init; }
+    internal IInjectedDrives? InjectedDrives { get; set; }
 
     public HardwareFaultSample ReadFaultSample() => new(SignalId, Value, DrivenMask, KnownMask, ConflictMask);
 
@@ -53,13 +53,6 @@ internal sealed class DataBus8
         resolutionPending = true;
     }
 
-    public DataBusDriver ConnectDriver()
-    {
-        var driver = new DataBusDriver(this);
-        maskedDrivers = [.. maskedDrivers, driver];
-        return driver;
-    }
-
     public void Resolve(byte lowDominantConflictMask = 0)
     {
         // Driver changes leave the closing sample intact until this settle point.
@@ -67,7 +60,7 @@ internal sealed class DataBus8
             return;
 
         // The PPU address/data bus normally has just one active source.
-        if (!retainsUndrivenBits && maskedDrivers.Length == 0 && controllerDrive == Released
+        if (!retainsUndrivenBits && InjectedDrives is null && controllerDrive == Released
             && (chipDrive == Released || externalDrive == Released))
         {
             int data = Math.Max(chipDrive, externalDrive);
@@ -89,11 +82,12 @@ internal sealed class DataBus8
         }
         int undefinedDrive = 0;
 
-        foreach (DataBusDriver driver in maskedDrivers)
+        if (InjectedDrives is { } injectedDrives)
         {
-            drivenHigh |= driver.KnownMask & driver.DrivenValue;
-            drivenLow |= driver.KnownMask & ~driver.DrivenValue;
-            undefinedDrive |= driver.DriveMask & ~driver.KnownMask;
+            var (high, low, undefined) = injectedDrives.Read();
+            drivenHigh |= high;
+            drivenLow |= low;
+            undefinedDrive = undefined;
         }
 
         DrivenMask = (byte)(drivenHigh | drivenLow | undefinedDrive);
@@ -111,6 +105,11 @@ internal sealed class DataBus8
     }
 
     internal void MarkDriveChanged() => resolutionPending = true;
+
+    internal interface IInjectedDrives
+    {
+        (byte High, byte Low, byte Undefined) Read();
+    }
 
     public void RetainCompletedTransfer(bool retainControllerBits = false)
     {
