@@ -130,10 +130,39 @@ immutable PRG data, mirroring, full drive and release. Existing NROM cases
 still cover all four width and mirroring combinations, CHR read-strobe
 release, cartridge write contention and image parsing. Both differential
 workloads matched at all four alignments, as did the inherited video and WAV
-transcript. All 376 applicable Release cases passed with zero skips.
+transcript. All 376 applicable Release cases passed with zero skips. The
+native AccuracyCoin menu reported 147/147 with zero skips and its reference
+result-page digest.
 
 Three 48-million-transition interleaved Release pairs moved board throughput
 from 20.31 to 20.20 million/s (−0.5%), headless from 16.99 to 16.56 million/s
 (−2.5%), and desktop from 14.06 to 13.86 million/s (−1.4%). The samples
 overlap in all three workloads. The change reduces representation and
 duplicate storage. No throughput gain is established.
+
+### PPU memory settling
+
+The motherboard settles PPU memory at raster-dot and CPU-cycle boundaries,
+where the PPU publishes its memory strobes. It still settles between those
+boundaries while ALE holds the low-address latch transparent. This retains
+sub-dot sampling, read/write closure, ALE and read overlap, and CPU port
+access ordering. When ALE is low between strobe boundaries, the selected
+NROM or CIRAM driver holds the settled value.
+
+All 376 applicable Release cases, including the four held-address-phase
+fault cases, passed. The eight independent differential runs and the
+inherited video, WAV, trace and snapshot transcript matched.
+
+| Workload | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Bare board | 20.22M | 21.81M | +7.8% |
+| Headless | 16.95M | 18.22M | +7.5% |
+| Desktop live | 13.65M | 15.70M | +15.0% |
+| Desktop WAV | 11.82M | 12.74M | +7.7% |
+
+Rates are median master transitions/s over three interleaved 48-million
+transition trials. The desktop generated 67–68 measured frames per trial
+and submitted PCM or completed WAV output. Presentation omitted up to five
+of those display frames with live audio and two with WAV. To reproduce a
+pair, build each revision as in the baseline and pass both `-BuildPath` and
+`-ReferenceBuildPath` to `docs/Performance/Run-Benchmarks.ps1`.

@@ -107,8 +107,16 @@ internal sealed class Motherboard
             ResolveCpuDataPins();
         // A CPU /CS release can restart the PPUDATA read strobe between raster dots.
         if (Ppu.DotBoundary || Cpu.CpuCycleBoundary)
+        {
             Ppu.DriveMemoryPins();
-        SettlePpuMemoryPins();
+            SettlePpuMemoryPins();
+        }
+        else if (PpuAle.Value)
+        {
+            // The transparent latch still follows AD while ALE is held. With ALE
+            // low, these memories have no new address, strobe or data to settle.
+            SettlePpuMemoryPins();
+        }
 
         if (Cpu.CpuCycleBoundary)
         {
