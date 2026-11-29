@@ -25,6 +25,7 @@ internal sealed class DesktopBenchmark : Application
     private static bool gamepadSmoke;
     private static string? localRom;
     private static bool fullScreenSmoke;
+    private static bool integerScalingSmoke;
     private static bool audioControlsSmoke;
     private Window window = null!;
     private NesMachine machine = null!;
@@ -57,6 +58,9 @@ internal sealed class DesktopBenchmark : Application
                 case ["fullscreen"]:
                     controllerSmoke = fullScreenSmoke = true;
                     break;
+                case ["integer-scaling"]:
+                    controllerSmoke = fullScreenSmoke = integerScalingSmoke = true;
+                    break;
                 case ["audio-controls"]:
                     audioControlsSmoke = true;
                     break;
@@ -64,7 +68,7 @@ internal sealed class DesktopBenchmark : Application
                     localRom = Path.GetFullPath(path);
                     break;
                 default:
-                    throw new ArgumentException("After the pacing target, use controller, gamepad, fullscreen, audio-controls, or --rom <local NROM file>.");
+                    throw new ArgumentException("After the pacing target, use controller, gamepad, fullscreen, integer-scaling, audio-controls, or --rom <local NROM file>.");
             }
         }
         if (measuredEdges <= 0 || scenario is not ("game" or "wav"))
@@ -115,8 +119,12 @@ internal sealed class DesktopBenchmark : Application
         }
         else
             Console.Error.WriteLine(Read<TextBlock>(audio, "status").Text);
+        if (integerScalingSmoke)
+            await SetUpIntegerScalingSmokeTest();
         if (fullScreenSmoke)
             await EnterFullScreenForSmokeTest();
+        if (integerScalingSmoke)
+            await ExpectViewportScale(integerScaling: true);
         if (audioControlsSmoke)
         {
             _ = VerifyAudioControls(audio);
@@ -169,6 +177,11 @@ internal sealed class DesktopBenchmark : Application
                 window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.F11 });
                 await ExpectWindowState(WindowState.Maximized);
                 Console.Error.WriteLine("Full-screen shortcuts, window restoration, game frames and controller input verified.");
+                if (integerScalingSmoke)
+                {
+                    await ExpectViewportScale(integerScaling: true);
+                    Console.Error.WriteLine($"Integer scaling and resize verified at {window.RenderScaling:P0} display scaling, including the small viewport calculation.");
+                }
             }
             trial.Report(scenario, end.MasterTransitions - start.MasterTransitions,
                 $"frames={end.GeneratedFrames - start.GeneratedFrames};submitted={endFrames.Submitted - startFrames.Submitted}"
@@ -347,6 +360,72 @@ internal sealed class DesktopBenchmark : Application
             .Single(button => Equals(button.Content, "Full screen"))
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await ExpectWindowState(WindowState.FullScreen);
+    }
+
+    private async Task SetUpIntegerScalingSmokeTest()
+    {
+        var page = (DockPanel)window.Content!;
+        var header = (StackPanel)page.Children[0];
+        var viewport = (Border)page.Children[^1];
+        var toggle = header.Children.OfType<WrapPanel>()
+            .SelectMany(panel => panel.Children.OfType<CheckBox>())
+            .Single(checkBox => Equals(checkBox.Content, "Integer scaling"));
+        if (toggle.IsChecked != false)
+            throw new InvalidOperationException("The game window did not default to fit scaling.");
+
+        MethodInfo destination = viewport.GetType().GetMethod("GetIntegerDestination", BindingFlags.Static | BindingFlags.NonPublic)!;
+        if (!Equals(destination.Invoke(null, [new Size(900, 700), 1.25]), new Rect(178 / 1.25, 77 / 1.25, 768 / 1.25, 720 / 1.25))
+            || destination.Invoke(null, [new Size(200, 500), 1.25]) is not null)
+            throw new InvalidOperationException("Integer scaling should center the largest whole scale in display pixels and fall back below 1×.");
+
+        machine.StepEdges(WarmupEdges);
+        Call(window, "RefreshPresentation");
+        await ExpectViewportScale(integerScaling: false);
+        toggle.IsChecked = true;
+        await ExpectViewportScale(integerScaling: true);
+        Size previousSize = viewport.Bounds.Size;
+        window.Width += 61;
+        window.Height += 109;
+        await ExpectViewportScale(integerScaling: true, previousSize);
+        toggle.IsChecked = false;
+        await ExpectViewportScale(integerScaling: false);
+        toggle.IsChecked = true;
+    }
+
+    private async Task ExpectViewportScale(bool integerScaling, Size? previousSize = null)
+    {
+        var viewport = (Border)((DockPanel)window.Content!).Children[^1];
+        var timeout = Stopwatch.StartNew();
+        while (!MatchesScale())
+        {
+            if (timeout.Elapsed >= TimeSpan.FromSeconds(3))
+                throw new InvalidOperationException($"Unexpected image bounds {viewport.Child!.Bounds} in viewport {viewport.Bounds}.");
+            await Task.Delay(10);
+        }
+
+        bool MatchesScale()
+        {
+            if (!viewport.IsArrangeValid || viewport.Bounds.Width <= 0 || viewport.Bounds.Height <= 0
+                || viewport.Bounds.Size == previousSize)
+                return false;
+            Rect image = viewport.Child!.Bounds;
+            double dpiScale = window.RenderScaling;
+            double viewportWidth = Math.Round(viewport.Bounds.Width * dpiScale);
+            double viewportHeight = Math.Round(viewport.Bounds.Height * dpiScale);
+            double fit = Math.Min(viewportWidth / VideoFrame.Width, viewportHeight / VideoFrame.Height);
+            if (!integerScaling || fit < 1)
+                return Math.Abs(image.Width * dpiScale - VideoFrame.Width * fit) <= 1
+                    && Math.Abs(image.Height * dpiScale - VideoFrame.Height * fit) <= 1;
+
+            double scale = Math.Floor(fit);
+            double expectedWidth = VideoFrame.Width * scale;
+            double expectedHeight = VideoFrame.Height * scale;
+            return Close(image.Width * dpiScale, expectedWidth) && Close(image.Height * dpiScale, expectedHeight)
+                && Close(image.X * dpiScale, Math.Floor((viewportWidth - expectedWidth) / 2))
+                && Close(image.Y * dpiScale, Math.Floor((viewportHeight - expectedHeight) / 2));
+        }
+
+        static bool Close(double actual, double expected) => Math.Abs(actual - expected) < 0.001;
     }
 
     private async Task ExpectWindowState(WindowState expected)

@@ -82,7 +82,9 @@ internal sealed class GameWindow : Window
         var fullScreen = new Button { Content = "Full screen" };
         ToolTip.SetTip(fullScreen, "Press F11 to toggle full screen. Press Esc to return.");
         fullScreen.Click += (_, _) => ToggleFullScreen();
-        foreach (Control control in new Control[] { load, power, run, reset, stepCpu, stepDot, speed, fullScreen })
+        var integerScaling = new CheckBox { Content = "Integer scaling" };
+        ToolTip.SetTip(integerScaling, "Use an exact whole-number pixel scale whenever it fits.");
+        foreach (Control control in new Control[] { load, power, run, reset, stepCpu, stepDot, speed, fullScreen, integerScaling })
             toolbar.Children.Add(control);
 
         var page = new DockPanel { Margin = new Thickness(16) };
@@ -108,7 +110,9 @@ internal sealed class GameWindow : Window
         footer.Children.Add(message);
         DockPanel.SetDock(footer, Dock.Bottom);
         page.Children.Add(footer);
-        var screen = new Border { Background = Brushes.Black, Child = display.View };
+        var screen = new GameViewport { Background = Brushes.Black, Child = display.View, UseLayoutRounding = true };
+        integerScaling.IsCheckedChanged += (_, _) => screen.SetIntegerScaling(integerScaling.IsChecked == true);
+        ScalingChanged += (_, _) => screen.InvalidateArrange();
         screen.PointerPressed += (_, _) => display.View.Focus();
         page.Children.Add(screen);
         Content = page;

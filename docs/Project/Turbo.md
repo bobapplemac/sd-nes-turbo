@@ -946,6 +946,29 @@ samples. Public video and WAV digests matched the canonical reference
 at all four startup alignments. Audio control smoke tests passed on
 Windows and Linux under WSLg.
 
+### Integer video scaling
+
+The game window starts in uniform fit mode. Its **Integer scaling**
+checkbox uses the largest whole-number multiple of the 256×240 raster
+that fits. The viewport computes that size and centers it in physical
+display pixels, including at fractional DPI. Both modes keep the existing
+square-pixel aspect ratio and nearest-neighbor sampling. Fit mode also
+handles viewports smaller than 1×. Fullscreen and windowed play share the
+window's selection.
+
+The `integer-scaling` desktop smoke loads an authored NROM and checks
+actual image bounds after toggling the option, resizing, entering
+fullscreen and restoring the window. It checks that frames continue to
+reach Avalonia and the running ROM still reads controller input.
+It passed on Windows and Linux under WSLg, including an additional WSLg
+run with 125% Avalonia scaling. The smoke also checks the geometry for a
+viewport below 1×. All 381 fixture-enabled Release tests passed and both
+x64 desktop packages built.
+
+```powershell
+dotnet run -c Release --project docs/Performance/Desktop -- game 185000000 42954545.4545 integer-scaling
+```
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -953,7 +976,7 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | PCM mixing package |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Integer scaling package |
 | --- | ---: | ---: | ---: |
 | **Core total** | **5,983** | **5,417** | **5,404** |
 | CPU | 1,650 | 1,659 | 1,653 |
@@ -963,7 +986,7 @@ counts `Hardware` outside the CPU, PPU, and APU directories.
 | Machine API | 706 | 645 | 658 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 155 |
-| Desktop | 1,628 | 1,015 | 1,348 |
+| Desktop | 1,628 | 1,015 | 1,399 |
 | Presentation | 1,255 | 746 | 756 |
 | CLI | 251 | 187 | 187 |
 
