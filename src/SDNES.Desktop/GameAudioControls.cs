@@ -182,7 +182,7 @@ internal sealed class GameAudioControls : StackPanel
         if (audioOutput is LiveAudioOutput output)
         {
             if (power == MachinePowerState.Running && nativeSpeed)
-                PlayAvailableAudio(output);
+                PlayAvailableAudio(output, snapshot.State);
             else if (playback is not null)
                 ClearLiveAudio();
         }
@@ -196,12 +196,12 @@ internal sealed class GameAudioControls : StackPanel
         ShowStatus(power);
     }
 
-    private void PlayAvailableAudio(LiveAudioOutput output)
+    private void PlayAvailableAudio(LiveAudioOutput output, MachineState watermark)
     {
         try
         {
             playback ??= new NtscAudioPlayback(machine, capacity: 4096);
-            AudioPlaybackBatch pcm = playback.ReadAvailable();
+            AudioPlaybackBatch pcm = playback.ReadAvailable(watermark);
             DroppedDacRecords += pcm.DroppedCount - readerDacDrops;
             readerDacDrops = pcm.DroppedCount;
             SkippedPcmSamples += pcm.SkippedBacklogSamples;

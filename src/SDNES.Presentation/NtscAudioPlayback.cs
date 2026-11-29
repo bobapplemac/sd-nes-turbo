@@ -45,6 +45,18 @@ public sealed class NtscAudioPlayback : IDisposable
             // Machine disposal closes its observation readers.
             watermark = null;
         }
+        return Drain(watermark);
+    }
+
+    /// <summary>Drains using a settled state just obtained from this playback's machine.</summary>
+    public AudioPlaybackBatch ReadAvailable(MachineState watermark)
+    {
+        ArgumentNullException.ThrowIfNull(watermark);
+        return Drain(watermark);
+    }
+
+    private AudioPlaybackBatch Drain(MachineState? watermark)
+    {
         ObservationBatch<AudioEvent> batch = reader.ReadAvailable();
         bool discontinuity = batch.DroppedCount != droppedRecords;
         droppedRecords = batch.DroppedCount;

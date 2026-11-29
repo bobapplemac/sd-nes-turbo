@@ -1153,6 +1153,41 @@ Release tests passed, and both x64 desktop packages built locally.
 dotnet run -c Release --project docs/Performance/Desktop -- game 185000000 42954545.4545 preferences
 ```
 
+### Live audio sample supply
+
+The desktop takes one settled machine state per control refresh and
+passes its timestamp to the live PCM drain. It still consumes buffered
+DAC changes newer than that timestamp. Standalone callers can let the
+playback reader obtain its own state.
+
+Three interleaved Windows local-NROM pairs had median throughput of
+38.77 million equivalent transitions/s before the change and
+38.73 million/s after it. Median estimated missing audio was 35,765
+and 37,698 samples, respectively, with overlapping ranges. Sharing
+the snapshot did not establish a desktop audio gain.
+
+Across all six Windows local-NROM trials, the stream received
+39,982–43,745 PCM samples per wall second. At nominal 48 kHz output,
+the slowest permitted playback ratio of 0.97 consumes 46,560 input
+samples per second. Applying that rate over the measured windows
+yields a nominal supply deficit of 24,702–63,415 samples. SDL
+reported 32,213–73,524 estimated missing samples. Queue occupancy at
+the window boundaries, the actual ratio and SDL's resampler allowance
+affect the comparison. The sustained supply gap explains much of the
+problem in these Windows trials.
+[SDL playback ratio](https://wiki.libsdl.org/SDL3/SDL_SetAudioStreamFrequencyRatio)
+
+The four lighter Windows trials supplied 44,802–46,146 samples/s and
+reported 33–63 shortfall requests. A 20-second authored WSLg trial
+supplied 46,958 samples/s, exceeding the nominal minimum, and
+reported 24 requests for an estimated 11,495 missing samples. The
+average supply rate alone cannot account for every shortfall.
+
+All 383 fixture-enabled Release tests passed. The live PCM test
+checks recovery and reader closure with either source of the settled
+state. Canonical video and WAV digests matched at all four startup
+alignments. The audio controls smoke passed on Windows and WSLg.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -1160,7 +1195,7 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Desktop preferences package |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Audio sample supply package |
 | --- | ---: | ---: | ---: |
 | **Core total** | **5,983** | **5,417** | **5,433** |
 | CPU | 1,650 | 1,659 | 1,653 |
@@ -1171,7 +1206,7 @@ counts `Hardware` outside the CPU, PPU, and APU directories.
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 184 |
 | Desktop | 1,628 | 1,015 | 1,747 |
-| Presentation | 1,255 | 746 | 756 |
+| Presentation | 1,255 | 746 | 768 |
 | CLI | 251 | 187 | 187 |
 
 The continuation shrank the board and bus code through direct memory

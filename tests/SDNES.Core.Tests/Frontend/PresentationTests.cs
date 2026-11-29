@@ -139,12 +139,14 @@ public sealed class PresentationTests
     }
 
     [TestMethod]
-    public void AudioPlaybackRestartsAtTheFirstSurvivingLevelAndClosesWithItsSession()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AudioPlaybackRestartsAtTheFirstSurvivingLevelAndClosesWithItsSession(bool useSharedState)
     {
         using var machine = FrontendFixtureMachine.StartDmcLevelWrites();
         using var playback = new NtscAudioPlayback(machine, capacity: 1);
         using ObservationReader<AudioEvent> reference = machine.OpenAudioReader(8);
-        AudioPlaybackBatch initial = playback.ReadAvailable();
+        AudioPlaybackBatch initial = Drain();
         Assert.IsFalse(initial.Discontinuity);
         Assert.HasCount(1, initial.Samples);
 
@@ -155,7 +157,7 @@ public sealed class PresentationTests
         AudioEvent survivingLevel = events.Records[^1];
         var expected = new NtscAudioResampler(survivingLevel);
 
-        AudioPlaybackBatch recovered = playback.ReadAvailable();
+        AudioPlaybackBatch recovered = Drain();
         Assert.IsTrue(recovered.Discontinuity);
         Assert.AreEqual(2UL, recovered.DroppedCount);
         Assert.AreEqual(0UL, recovered.SkippedBacklogSamples);
@@ -163,7 +165,7 @@ public sealed class PresentationTests
         Assert.AreEqual((float)NesAudioMixer.Mix(survivingLevel), recovered.Samples.Single());
 
         boundary = machine.StepEdges(1_000);
-        AudioPlaybackBatch heldLevel = playback.ReadAvailable();
+        AudioPlaybackBatch heldLevel = Drain();
         Assert.IsFalse(heldLevel.Discontinuity);
         Assert.AreEqual(2UL, heldLevel.DroppedCount);
         CollectionAssert.AreEqual(expected.ResampleThrough(boundary.Edge, []).ToArray(), heldLevel.Samples.ToArray());
@@ -171,7 +173,7 @@ public sealed class PresentationTests
 
         machine.PowerOff();
         machine.PowerOn();
-        AudioPlaybackBatch closed = playback.ReadAvailable();
+        AudioPlaybackBatch closed = Drain();
         Assert.IsTrue(closed.Closed);
         Assert.HasCount(0, closed.Samples);
 
@@ -180,6 +182,10 @@ public sealed class PresentationTests
         AudioPlaybackBatch disposed = freshPlayback.ReadAvailable();
         Assert.IsTrue(disposed.Closed);
         Assert.HasCount(0, disposed.Samples);
+
+        AudioPlaybackBatch Drain() => useSharedState
+            ? playback.ReadAvailable(machine.GetControlSnapshot().State)
+            : playback.ReadAvailable();
     }
 
     [TestMethod]
