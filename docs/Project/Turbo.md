@@ -1328,6 +1328,20 @@ render and transfer traces and video and WAV output matched at all
 four startup alignments. Native AccuracyCoin matched the entire
 canonical result page.
 
+### Sprite output unit layout
+
+An experiment stored the eight sprite output units in a single array
+of structs and updated their registers by reference. This kept the
+same fetch order, X countdowns, and pattern shift timing. All 87
+focused PPU tests passed.
+
+In three interleaved pairs, median bare-board throughput rose from
+69.63 to 73.22 million equivalent master transitions per second.
+Median throughput in eight-second native-paced Windows gameplay fell
+from 39.66 to 38.58 million transitions per second. Median estimated
+missing audio rose from 29,519 to 40,045 samples. The sprite units
+remain separate objects because the array layout slowed gameplay.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
