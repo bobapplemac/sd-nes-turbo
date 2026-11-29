@@ -109,9 +109,14 @@ internal sealed class Motherboard
             SettleCpuMemoryPins(controllerLoad);
         else
             Ppu.AdvanceCpuPortTime(MasterTransition);
-        Ppu.AdvanceDot();
-        if (Ppu.DriveLiveSpriteStatusBits())
-            ResolveCpuDataPins();
+        if (Ppu.DotBoundary)
+        {
+            // A held $2002 read only needs a new sprite status drive
+            // when the raster can change those bits.
+            Ppu.AdvanceDot();
+            if (Ppu.DriveLiveSpriteStatusBits())
+                ResolveCpuDataPins();
+        }
         // A CPU /CS release can restart the PPUDATA read strobe between raster dots.
         if (Ppu.DotBoundary || Cpu.CpuCycleBoundary)
         {

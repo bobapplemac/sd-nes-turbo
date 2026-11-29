@@ -1256,6 +1256,36 @@ build recorded every generated video frame.
 The longer runs did not reproduce the short-run gains. The runner
 keeps its 32-cycle limit in both modes.
 
+### Sprite status at the PPU dot boundary
+
+The board advances the raster and refreshes the sprite bits of a held
+`$2002` read on the dot boundary. A newly selected read still samples
+sprite status at the CPU port. The held status bits can change when
+the PPU advances a dot, and reset clears the held port access.
+
+Three interleaved bare-board pairs of 192 million transitions raised
+median throughput from 67.89 to 72.57 million transitions/s. Two
+384-million-transition pairs also improved, from 67.71 to 71.06
+million/s and from 70.70 to 71.61 million/s.
+
+In three short Windows local-NROM pairs, median throughput fell from
+39.90 to 39.28 million/s and median estimated missing audio rose
+from 25,223 to 32,608 samples. The paced results were more variable
+than the bare-board results.
+
+The 30-second Windows local-game pair improved from 41.75 to 42.31
+million transitions/s. Runner CPU time fell from 26.38 to 25.33
+seconds. SDL reports moved from 103 to 55 shortfall requests and
+from 39,047 to 19,985 estimated missing input samples. Avalonia
+recorded 1,804 and 1,805 of the 1,805 generated frames, respectively.
+The candidate reached 98.5% of the native transition rate in this
+pair. Full-rate playback and uninterrupted audio remain open.
+
+All 383 fixture-enabled Release tests passed. Native AccuracyCoin
+matched the complete canonical result page. The render and transfer
+traces, digital video and WAV output matched at all four startup
+alignments.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -1263,13 +1293,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Observation delivery package |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | PPU status package |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,436** |
+| **Core total** | **5,983** | **5,417** | **5,441** |
 | CPU | 1,650 | 1,659 | 1,653 |
 | PPU | 1,366 | 1,362 | 1,362 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 572 |
+| Board and bus code | 642 | 603 | 577 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |
