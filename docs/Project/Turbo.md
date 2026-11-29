@@ -344,8 +344,8 @@ qualification. Live throughput varies with the host.
 | Managed bytes per transition | 0.20 | 0.19 |
 | Collections, each generation | 69 | 20 |
 
-These rates describe the measurement window after warmup. The pacer can
-catch up to its wall-clock schedule after startup and host delays. Both
+These rates describe the measurement window after warmup. This baseline's
+pacer tried to recover its wall-clock schedule after startup and host delays. Both
 trials had zero video transport drops. The live renderer omitted 257 of
 1,806 frames and WAV omitted 74 of 538. The live audio device accepted about
 1.44 million samples and reported three queue overruns. The WAV was read
@@ -511,9 +511,9 @@ SDL3 handles conversion, resampling and playback. The stream uses a
 3%. Live PCM is paused outside native NTSC pacing. Deterministic WAV
 recording still follows simulated time at any speed. The benchmark records
 SDL stream requests that ask for more input than the stream had queued.
-SDL estimates these requests and can include resampler padding. This
-counter does not measure hardware underruns. Peak occupancy measures SDL's
-input queue, without device or physical output latency.
+SDL estimates these requests and can include resampler padding. Peak
+occupancy measures SDL's input queue. Hardware underruns and physical
+output latency remain unmeasured.
 [SDL stream callback](https://wiki.libsdl.org/SDL3/SDL_AudioStreamCallback) ·
 [SDL rate adjustment](https://wiki.libsdl.org/SDL3/SDL_SetAudioStreamFrequencyRatio)
 
@@ -528,7 +528,28 @@ submitted zero PCM, and the uncapped WAV trial continued writing samples.
 Audio starvation under host load and physical presentation remain open.
 The fixture-enabled Release suite passed 379 cases, including a new test
 that holds the paced runner for 500 ms and checks how it resumes.
-The independently built public video and WAV digests matched at every
-startup alignment. Native AccuracyCoin matched all 147 results and the
-canonical result page. The framework-dependent Windows x64 publish
+The normalized hardware traces and independently built public video and
+WAV digests matched at every startup alignment. Native AccuracyCoin
+matched all 147 results and the canonical result page.
+The framework-dependent Windows x64 publish
 included the SDL libraries and notices and started with a local NROM.
+
+### Desktop frame allocation
+
+A completed 256 × 240 frame uses a 122,880-byte pixel array. Desktop
+playback usually holds only a few frames, so repeated allocation at
+60 frames/s filled the default .NET large object heap and caused
+frequent full collections. The desktop executable and its benchmark
+set the large object heap threshold to 128 KiB.
+
+Three interleaved pairs processed 858 million equivalent transitions
+per local-ROM trial at the native pacing target. The 128 KiB threshold
+changed generation 0/1/2 collections from 46/46/46 to 10/1/0 in each
+pair. Median equivalent throughput moved from 41.27 to 41.45 million
+transitions/s. Median frame omissions fell from 48 to 40, and stream
+shortfalls fell from 105 to 94. Both settings reported zero queue
+overruns. The higher threshold removes frequent generation-2 collections
+on this workload. A final run using the generated runtime configuration
+recorded 10/1/0 collections, 31 omissions, zero overruns and 118
+shortfalls, illustrating the variability in audio delivery.
+[Runtime configuration](https://learn.microsoft.com/en-us/dotnet/core/runtime-config/garbage-collector#large-object-heap-threshold)
