@@ -370,11 +370,52 @@ dotnet $desktop game 48000000 42954545.4545 controller
 
 ## Remaining architecture decisions
 
-The next structural boundary is a semantic replacement for the remaining
-shared bus and SRAM models. The current implementation encodes the
-qualified closing-write behavior, open-bus masks and simultaneous ALE
-and read effects in those models. Moving these effects into transactions
-requires an explicit contract for the sequence of samples and writes within
-a timestamp and comparison coverage at that boundary. Further CPU, PPU,
-and APU work can be evaluated in that context. Release and final source
-acceptance remain owner decisions.
+Replacing the shared buses and the remaining PPU address and data handling
+with transactions requires an explicit order for samples and writes within a
+timestamp. Preserve open-bus masks, contention, and simultaneous ALE and read
+effects. Further CPU, PPU, and APU work can be evaluated in that context.
+Release and final source acceptance remain owner decisions.
+
+## Continuation from `e8a0979`
+
+The continuation starts at `e8a0979fd53c5cdb2ebded595f3bada12d01bf3d`.
+At that revision the production C# source totaled 5,417 core lines,
+1,015 desktop lines, 746 presentation lines, and 187 CLI lines, counting
+blank lines and comments and excluding generated files.
+
+A fresh Release JIT sampled-thread profile advanced 192 million transitions
+on the bare board. The motherboard step accounted for 87% of the selected
+CPU-classified stacks, including 31% in PPU dot advancement, 11% in PPU
+memory settlement, and 7% in CPU memory settlement. The desktop profile
+generated 270 frames and submitted 217 in 4.17 wall seconds uncapped. Its
+export attributed 95% of worker samples to the monitor slow path while
+process accounting reported 4.03 worker CPU seconds. The desktop stack
+attribution is too weak to rank worker functions.
+
+### Direct WRAM and CIRAM access
+
+The motherboard applies address mirroring and selects the RAM read driver.
+WRAM and CIRAM own indexed bytes and one pending write address each. The
+address follows the access while a write stays open. A natural close
+consumes the prior settled bus byte and known mask before new drivers
+resolve. Reset still cancels an unfinished write window. The PPU
+address phase still settles the old address before capturing the new low
+byte. Core source shrank from 5,417 to 5,409 lines.
+
+Directed tests now exercise the motherboard for mirror selection, read
+release, write closure, changing an address while the write stays open,
+reset cancellation, and unknown closing data. All 378 fixture-enabled
+Release cases passed with zero skips. Both independent differential
+workloads matched at the four startup alignments, and the independently
+built public video and WAV replays matched. Native AccuracyCoin was 147/147
+with zero skips and the canonical result-page SHA-256.
+
+Three interleaved Release JIT pairs used a 96-million-transition window
+with `Run-Benchmarks.ps1`. Board median throughput moved from 64.77 to
+66.37 million equivalent transitions/s. Headless moved from 55.63 to
+54.60 million/s, with zero collections and 0.02 managed bytes per
+transition. Uncapped desktop medians were 48.90 and 39.39 million/s.
+Two desktop pairs were within 1% and one favored the control by 19%.
+Ranges overlapped and memory settlement showed no consistent speedup
+across workloads. The change removes pin wiring from the RAM model and
+makes the bus ordering explicit at the motherboard.

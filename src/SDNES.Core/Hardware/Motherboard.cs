@@ -11,6 +11,8 @@ internal sealed class Motherboard
     private readonly Sn74Ls373AddressLatch ppuAddressLatch;
     private readonly ControllerReadBuffer controller1ReadBuffer;
     private readonly ControllerReadBuffer controller2ReadBuffer;
+    private readonly DataBusDriver wramDataDriver;
+    private readonly DataBusDriver ciramDataDriver;
 
     public ulong MasterTransition { get; private set; }
     public ConsoleReset Reset { get; } = new();
@@ -46,8 +48,8 @@ internal sealed class Motherboard
     public AddressBus16 CiramAddress { get; } = new();
     public AddressBus16 PpuMemoryAddress { get; } = new();
 
-    public Mb8416A Wram { get; }
-    public Mb8416A Ciram { get; }
+    public Ram Wram { get; } = new();
+    public Ram Ciram { get; } = new();
     public Rp2A03G Cpu { get; }
     public Rp2C02G Ppu { get; }
     public NromBoard? Cartridge { get; }
@@ -61,16 +63,15 @@ internal sealed class Motherboard
         int ppuStartupOffset = 0,
         bool resetReleaseStartsOnGet = true)
     {
-        var ground = new Signal();
         Cpu = new Rp2A03G(Reset.ResetN, NmiN, CartridgeIrqN, CpuAddress,
             CpuData, CpuRead, M2, M2Driven, CpuBusValid, ControllerRead1N, ControllerRead2N, Out0, Out1, Out2,
             resetReleaseStartsOnGet);
         Ppu = new Rp2C02G(Reset.ResetN, NmiN, CpuAddress, CpuData, CpuRead,
             PpuCpuChipSelectN, PpuUpperAddress, PpuAddressData, PpuAle, PpuReadN, PpuWriteN, ppuStartupOffset);
-        Wram = new Mb8416A(CpuAddress, CpuData, WramChipEnableN, outputEnableN: ground, writeEnableN: CpuRead);
+        wramDataDriver = CpuData.ConnectDriver();
 
         ppuAddressLatch = new Sn74Ls373AddressLatch(PpuAddressData, PpuAle, LatchedPpuLowAddress);
-        Ciram = new Mb8416A(CiramAddress, PpuAddressData, CiramChipEnableN, PpuReadN, PpuWriteN);
+        ciramDataDriver = PpuAddressData.ConnectDriver();
         if (cartridge is not null)
         {
             Cartridge = new NromBoard(cartridge, CpuData, PpuUpperAddress, PpuAddressData,
@@ -155,7 +156,13 @@ internal sealed class Motherboard
         WramChipEnableN.Value = !accessSelected || address >= 0x2000;
         PpuCpuChipSelectN.Value = !accessSelected || (address & 0xE000) != 0x2000;
         CartridgeRomSelectN.Value = !accessSelected || address < 0x8000;
-        Wram.EvaluatePins();
+        int wramAddress = address & (Ram.Capacity - 1);
+        bool wramSelected = !WramChipEnableN.Value;
+        Wram.UpdateWriteWindow(wramAddress, wramSelected && !CpuRead.Value, CpuData);
+        if (wramSelected && CpuRead.Value)
+            wramDataDriver.Drive(Wram.ReadPhysicalByte(wramAddress));
+        else
+            wramDataDriver.Release();
         Ppu.SampleCpuPortPins(MasterTransition);
         Cartridge?.DriveProgramData(address, !CartridgeRomSelectN.Value);
         Controller1?.SampleLoadAndClock();
@@ -203,9 +210,7 @@ internal sealed class Motherboard
         {
             // A new address phase releases the previous memory drive. A closing write
             // still needs the old settled AD value before the address replaces it.
-            Ciram.EvaluatePins();
-            Cartridge?.DriveCharacterData(PpuMemoryAddress.Value, !PpuReadN.Value);
-            PpuAddressData.Resolve();
+            SettlePpuDataDrive();
             ppuAddressLatch.LatchLowAddress();
             DrivePpuAndCiramAddressBuses();
             return;
@@ -217,7 +222,19 @@ internal sealed class Motherboard
     private void SettlePpuDataDriveAtLatchedAddress()
     {
         DrivePpuAndCiramAddressBuses();
-        Ciram.EvaluatePins();
+        SettlePpuDataDrive();
+    }
+
+    private void SettlePpuDataDrive()
+    {
+        int address = CiramAddress.Value & (Ram.Capacity - 1);
+        bool ciramSelected = !CiramChipEnableN.Value;
+        bool writing = !PpuWriteN.Value;
+        Ciram.UpdateWriteWindow(address, ciramSelected && writing, PpuAddressData);
+        if (ciramSelected && !writing && !PpuReadN.Value)
+            ciramDataDriver.Drive(Ciram.ReadPhysicalByte(address));
+        else
+            ciramDataDriver.Release();
         Cartridge?.DriveCharacterData(PpuMemoryAddress.Value, !PpuReadN.Value);
         PpuAddressData.Resolve();
     }

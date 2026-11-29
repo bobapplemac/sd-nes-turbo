@@ -26,8 +26,8 @@ public sealed partial class NesMachine
     {
         (int Capacity, Func<int, byte> ReadByte) storage = region switch
         {
-            MemoryRegion.Wram => (Mb8416A.Capacity, board.Wram.ReadPhysicalByte),
-            MemoryRegion.Ciram => (Mb8416A.Capacity, board.Ciram.ReadPhysicalByte),
+            MemoryRegion.Wram => (Ram.Capacity, board.Wram.ReadPhysicalByte),
+            MemoryRegion.Ciram => (Ram.Capacity, board.Ciram.ReadPhysicalByte),
             MemoryRegion.PrgRom => (insertedCartridge!.PrgRom.Length, board.Cartridge!.ReadProgramByte),
             MemoryRegion.ChrRom => (NromCartridge.ChrRomSize, board.Cartridge!.ReadCharacterByte),
             MemoryRegion.PrimaryOam => (256, board.Ppu.ReadPhysicalOam),
