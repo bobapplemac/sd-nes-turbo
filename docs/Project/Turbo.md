@@ -1342,6 +1342,42 @@ from 39.66 to 38.58 million transitions per second. Median estimated
 missing audio rose from 29,519 to 40,045 samples. The sprite units
 remain separate objects because the array layout slowed gameplay.
 
+### Empty sprite pattern shifts
+
+The candidate advanced sprite X countdowns as usual and skipped a
+pattern shift when both bytes were zero. Shifting either direction
+would leave both bytes zero. All eight units still received clocks and
+fetches, and tests could still inspect their registers.
+
+Each short workload used three interleaved Release JIT pairs on
+Windows x64. The desktop runs used a local Super Mario Bros. NROM.
+The table shows median equivalent master transitions per second.
+
+| Workload | Transitions per trial | Control, millions/s | Candidate, millions/s |
+| --- | ---: | ---: | ---: |
+| Uncapped bare board | 384 million | 72.08 | 73.80 |
+| Uncapped headless A/V | 384 million | 53.38 | 51.72 |
+| Uncapped desktop | 192 million | 45.33 | 44.94 |
+| Native-paced desktop | 8 simulated seconds | 39.43 | 40.15 |
+
+Each headless A/V run produced 537 frames and 429,105 PCM samples
+without transport drops. In the short native-paced trials, median
+estimated missing SDL input fell from 30,422 to 24,285 samples.
+
+The first 30-second Windows pair moved from 41.88 to 42.02 million/s
+and from 32,053 to 29,313 estimated missing SDL input samples. The
+second pair reversed the run order. It moved from 42.15 to 42.06
+million/s and from 22,745 to 24,799 estimated missing samples. The
+four runs submitted every generated frame and had zero transport
+drops, skipped PCM, or audio queue overruns.
+
+The candidate passed all 383 fixture-enabled Release tests with
+zero skips. The canonical render and transfer traces, video, and
+WAV digests matched across all four startup alignments. Native
+AccuracyCoin matched the canonical 147/147 result page. The
+candidate was discarded because the sustained gameplay gains did
+not repeat and uncapped headless A/V throughput fell.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
