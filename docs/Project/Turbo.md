@@ -1,0 +1,68 @@
+# SD-NES-Turbo charter
+
+Turbo advances the same qualified North American NTSC NES behavior as canonical
+SD-NES through simpler software representations. Prioritize correctness and
+readability, then remove work that has no qualified effect. Use conventional C#
+and .NET 10 with explicit system, CPU, PPU, APU, DMA, memory, cartridge and
+controller responsibilities. The MIT license and inherited attribution apply.
+
+The derivation and differential reference are published SD-NES `main` at
+`cc27e0fec5a5e0d4b9e9314719190b3c05817fc8`, including the OAMDATA fix at
+`20a17e7e3041ef7eb5c6c52b48eddf1172700741`. GitHub confirmed the branch
+tip when Turbo was established. Canonical SD-NES is an independent development
+reference. Turbo operates without a canonical checkout at runtime.
+
+## Requirements delta
+
+| Disposition | Requirement | Verification |
+| --- | --- | --- |
+| Inherited | TUR-001. Preserve NES-CPU-07, RP2A03G, RP2C02G-0, NROM-128/256 and fixed mirroring, standard controllers, deterministic cold power and warm reset, and all four startup alignments. Carry forward the documented omissions and uncertainties. | VAL-003–008 and the independent fixture matrix in the [validation strategy](../Validation/ValidationStrategy.md). |
+| Inherited | TUR-002. Preserve qualified CPU, PPU, APU, DMA, memory and controller behavior, open bus and contention consequences, interrupts, and functional digital audio and pixels. Keep the C# implementation deterministic, readable and independently executable. | VAL-002–009, CPU vectors, native AccuracyCoin, and VAL-012 source review. |
+| Behavioral | TUR-003. Preserve timestamps and same-transition order for externally meaningful interactions. Logical time retains the master-transition coordinate. The original clock dividers, chip packages, shared signal objects and pin publication may be abstracted. | Four-alignment differential comparison and directed tests at affected boundaries. |
+| Behavioral | TUR-004. Preserve gameplay, headless execution, run and pause, power and reset, speed and palette selection, input, video, audio, WAV capture and meaningful stepping. | VAL-010 gameplay, CLI and A/V tests and desktop smoke. |
+| Retired | TUR-005. Retire the workbench, logic analyzer, oscilloscope, signal catalog, pin inspection, dynamic diagnostic attachment, triggered/pre-trigger capture, interactive chip inspection, historical diagnostic snapshots and master-edge single-stepping. Keep ordinary error reporting. | Inspect production dependencies after each retirement. Classify inherited structural tests and preserve the associated behavioral checks. |
+| New | TUR-006. Compare independently executed builds with identical cartridge, alignment, power, reset, input and duration. Use timed semantic observations, checkpoint digests, and replay through the first divergent observation. | Reproducible differential tooling and targeted mismatch checks. |
+| New | TUR-007. Measure equivalent CPU cycles, PPU dots and master transitions per wall second, percent of NTSC speed, frames, simulated/wall time, CPU, allocations, GC and A/V completeness. Measure uncapped and paced play. Aim for sustained real-time NTSC gameplay. | Interleaved Release runs using matched headless and graphical workloads. |
+| Owner review | TUR-008. Record provisional design decisions and distinguish passed tests from source acceptance and release approval. | Owner records component acceptance and publication decisions separately. |
+
+See the inherited [charter](Charter.md), [decisions](../Planning/Decisions.md),
+[requirements traceability](../Validation/RequirementsTraceability.csv) and
+[execution baseline](../Architecture/ExecutionBaseline.md) for the original
+contracts. Agreement with canonical SD-NES establishes equivalence only over
+the observations and workloads tested.
+
+The [Turbo baseline](../Validation/TurboBaseline.md) records the local
+qualification, independent replay procedure, and initial performance.
+
+## Work order
+
+1. Reproduce the qualification and performance baseline. Set up independent
+   replay with timestamped CPU transactions, PPU memory activity, DMA, reset,
+   interrupts, controller effects, digital pixels and DAC levels.
+2. Remove the retired desktop and CLI diagnostic surfaces and the production
+   infrastructure they require. Preserve A/V readers and ordinary faults.
+3. Start with redundant motherboard settling. Prior profiling identifies PPU
+   memory settling and the per-transition machine wrapper as major costs.
+   Preserve transparent PPU address capture, SRAM closure, CPU-port side
+   effects and reset ordering. Then investigate direct decoding and indexed
+   memory access. [Profile and prior trials](../Performance/PostD44Performance.md)
+4. Investigate fixed-phase scheduling after both ports have explicit timing
+   contracts. A CPU cycle spans 24 master transitions and a PPU dot spans 8.
+   CPU closure, M2 rise, write-data drive and NMI sampling retain their
+   sub-cycle positions, including when a PPU strobe shares the timestamp.
+5. Investigate semantic bus transactions and simplifications to CPU, PPU,
+   APU and DMA in independently validated packages. Measure production
+   playback, pacing and output completeness as execution changes.
+
+Each execution package records the old and new representation, timing
+contract, directed and broader validation, paired measurements, and source and
+diagnostic effects. Keep each validated change as its own local commit.
+Continue eligible work while decisions are pending.
+
+## Owner review queue
+
+- Review source readability and timing contracts as each subsystem changes.
+- Confirm the final gameplay stepping and software inspection controls.
+- Carry forward unresolved coincident OAM strobes, D34 row copies and D43
+  pre-render timing. [Inherited qualification limits](../Validation/AccuracyCoinOamData.md)
+- Record final source acceptance and any authorization to publish separately.

@@ -1,5 +1,17 @@
 # Agent operating instructions
 
+## SD-NES-Turbo authorization
+
+Work on local `main` in the independent Turbo repository under the
+[Turbo charter](docs/Project/Turbo.md). The canonical instructions below are
+retained as provenance. Apply their behavior, evidence, source quality, scope,
+and licensing requirements with the Turbo delta. The canonical prohibition on
+performance work and its closed autonomous phase apply to canonical SD-NES.
+Turbo packages may proceed provisionally and must record their validation,
+measurements, and owner review items. Commit validated packages locally. Final
+source acceptance, pushing, and releases require explicit owner authorization.
+Use the canonical repository as a read-only reference.
+
 Read README.md, docs/Project/Charter.md, docs/Planning/Decisions.md, docs/Planning/Roadmap.md and the assigned work package before taking action. This package is suitable for Paseo/OpenCode, Codex, Claude or another coding agent; it is not tool-specific.
 
 ## Current authorization

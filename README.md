@@ -1,10 +1,20 @@
-# SD-NES
+# SD-NES-Turbo
 
-*Software-Defined Nintendo Entertainment System — Hardware defined in software.*
+SD-NES-Turbo is an independent MIT-licensed C# and .NET 10 derivative of
+[canonical SD-NES](https://github.com/bobapplemac/sd-nes). It investigates simpler,
+faster software representations of the North American NTSC NES while preserving
+qualified digital behavior and event timing. Its source should remain readable as
+an explanation of that behavior.
 
-**Working development preview**
+Turbo starts from published SD-NES commit
+`cc27e0fec5a5e0d4b9e9314719190b3c05817fc8`. The sections below describe the
+inherited implementation and qualification. Follow the
+[Turbo charter and roadmap](docs/Project/Turbo.md) for the derivative's scope,
+validation, and acceptance status.
 
-**All 147 native AccuracyCoin cases passed with zero skips.** The complete pinned ROM ran through its own test menu at the default NTSC startup alignment. [Qualification and reproduction](#accuracycoin-qualification)
+## Inherited SD-NES baseline
+
+**All 147 native AccuracyCoin cases passed with zero skips at the reference revision.** The complete pinned ROM ran through its own test menu at the default NTSC startup alignment. [Qualification and reproduction](#accuracycoin-qualification)
 
 A readable, clock-stepped simulation of the North American NTSC NES-001. The motherboard connects independently modeled chips through shared digital signals and buses. Chips own their registers, clock division, and hardware operations. The portable library exposes the resulting digital state and timing for inspection.
 
