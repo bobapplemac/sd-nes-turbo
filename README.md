@@ -105,6 +105,8 @@ Open the graphical game window on Windows with `dotnet run -c Release --project 
 
 Player 1 uses the arrow keys, **Z** for A, **X** for B, **Enter** for Start, and **Right Shift** for Select. At slow execution rates, hold each key long enough for the game to poll the controller. Live audio plays at Native NTSC speed. WAV recording follows simulated time at any speed. Commercial images are optional local files.
 
+Use **Full screen** or **F11** to fill the display with the game. Press **Esc** or **F11** to restore the window and controls.
+
 To listen afterward at the intended speed, select **WAV recording** under **Audio**, then choose **Start recording…** and pick a destination. Run or step the machine, then choose **Stop recording**. The game window also displays measured throughput against native NTSC speed and keeps the configured rate visible separately. [Recording and measurements](docs/Frontends/FrontendPlan.md#offline-audio-and-simulation-throughput)
 
 Turbo's desktop controls step by CPU cycle and PPU dot. Use canonical SD-NES

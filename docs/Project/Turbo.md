@@ -600,3 +600,16 @@ to 53.81 million/s. A 30-second local-ROM pair omitted 61 and 51 frames
 and reported 72 and 134 audio stream shortfalls. Both had zero
 overruns and transport drops. The package simplifies controller
 settlement and showed no consistent performance improvement.
+
+### Full-screen gameplay
+
+The Full screen button and F11 use Avalonia's full-screen state. Esc
+or F11 restores the previous normal or maximized window. The game
+keeps its uniform nearest-neighbor scaling and the controls return
+when the machine faults.
+
+Run the Windows desktop benchmark with
+`game 185000000 42954545.4545 fullscreen` to exercise both shortcuts,
+the toolbar button, window restoration and controller input. The
+authored ROM read Right and its release while full screen. Avalonia
+recorded all 248 submitted frames during the smoke test.

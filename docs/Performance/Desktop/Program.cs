@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using SDNES;
@@ -21,6 +22,7 @@ internal sealed class DesktopBenchmark : Application
     private static double? pacedControl;
     private static bool controllerSmoke;
     private static string? localRom;
+    private static bool fullScreenSmoke;
     private Window window = null!;
     private NesMachine machine = null!;
     private MachinePerformanceSnapshot start;
@@ -46,11 +48,14 @@ internal sealed class DesktopBenchmark : Application
                 case ["controller"]:
                     controllerSmoke = true;
                     break;
+                case ["fullscreen"]:
+                    controllerSmoke = fullScreenSmoke = true;
+                    break;
                 case ["--rom", var path]:
                     localRom = Path.GetFullPath(path);
                     break;
                 default:
-                    throw new ArgumentException("After the pacing target, use controller or --rom <local NROM file>.");
+                    throw new ArgumentException("After the pacing target, use controller, fullscreen, or --rom <local NROM file>.");
             }
         }
         if (measuredEdges <= 0 || scenario is not ("game" or "wav"))
@@ -100,6 +105,8 @@ internal sealed class DesktopBenchmark : Application
         }
         else
             Console.Error.WriteLine(Read<TextBlock>(audio, "status").Text);
+        if (fullScreenSmoke)
+            EnterFullScreenForSmokeTest();
 
         var timeout = Stopwatch.StartNew();
         var poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
@@ -135,6 +142,14 @@ internal sealed class DesktopBenchmark : Application
             var end = machine.GetPerformanceSnapshot();
             var endFrames = ReadFrames();
             var endAudio = ReadAudio(audio);
+            if (fullScreenSmoke)
+            {
+                if (endFrames.Recorded <= startFrames.Recorded)
+                    throw new InvalidOperationException("Avalonia did not record any full-screen game frames.");
+                window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.F11 });
+                ExpectWindowState(WindowState.Maximized);
+                Console.Error.WriteLine("Full-screen shortcuts, window restoration, game frames and controller input verified.");
+            }
             trial.Report(scenario, end.MasterTransitions - start.MasterTransitions,
                 $"frames={end.GeneratedFrames - start.GeneratedFrames};submitted={endFrames.Submitted - startFrames.Submitted}"
                 + $";drawLists={endFrames.Recorded - startFrames.Recorded}"
@@ -195,6 +210,35 @@ internal sealed class DesktopBenchmark : Application
         if (buttons[0] != 0 || (buttons[1] & 1) == 0)
             throw new InvalidOperationException("The running ROM did not read Right and its release from the controller port.");
         Console.Error.WriteLine($"The running ROM read player 1 Right and its release. Input edges {press.TargetEdge} and {release.TargetEdge}.");
+    }
+
+    private void EnterFullScreenForSmokeTest()
+    {
+        window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.F11 });
+        window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.F11 });
+        ExpectWindowState(WindowState.Normal);
+        window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.F11 });
+        ExpectWindowState(WindowState.FullScreen);
+        window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
+        ExpectWindowState(WindowState.Normal);
+
+        window.WindowState = WindowState.Maximized;
+        var page = (DockPanel)window.Content!;
+        var header = (StackPanel)page.Children[0];
+        header.Children.OfType<WrapPanel>()
+            .SelectMany(panel => panel.Children.OfType<Button>())
+            .Single(button => Equals(button.Content, "Full screen"))
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        ExpectWindowState(WindowState.FullScreen);
+    }
+
+    private void ExpectWindowState(WindowState expected)
+    {
+        var page = (DockPanel)window.Content!;
+        bool fullScreen = expected == WindowState.FullScreen;
+        if (window.WindowState != expected || page.Children[0].IsVisible == fullScreen
+            || page.Children[1].IsVisible == fullScreen || (page.Margin == default) != fullScreen)
+            throw new InvalidOperationException($"The game window did not transition to {expected}.");
     }
 
     private static T Read<T>(object target, string field) => (T)target.GetType().GetField(field, Private)!.GetValue(target)!;

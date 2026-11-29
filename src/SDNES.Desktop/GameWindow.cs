@@ -43,6 +43,7 @@ internal sealed class GameWindow : Window
     private ulong omittedDisplayFrames;
     private (MachinePowerState Power, bool Cartridge, double? Pacing)? displayedControls;
     private (ulong Video, ulong Omitted, ulong Dac, ulong Pcm, ulong Queue, ulong Shortfalls) displayedLoss;
+    private WindowState windowedState = WindowState.Normal;
     private bool showingPacing;
     private bool closed;
 
@@ -76,7 +77,10 @@ internal sealed class GameWindow : Window
             }
         };
         var toolbar = new WrapPanel { ItemSpacing = 6, LineSpacing = 6 };
-        foreach (Control control in new Control[] { load, power, run, reset, stepCpu, stepDot, speed })
+        var fullScreen = new Button { Content = "Full screen" };
+        ToolTip.SetTip(fullScreen, "Press F11 to toggle full screen. Press Esc to return.");
+        fullScreen.Click += (_, _) => ToggleFullScreen();
+        foreach (Control control in new Control[] { load, power, run, reset, stepCpu, stepDot, speed, fullScreen })
             toolbar.Children.Add(control);
 
         var page = new DockPanel { Margin = new Thickness(16) };
@@ -107,8 +111,18 @@ internal sealed class GameWindow : Window
         page.Children.Add(screen);
         Content = page;
 
-        AddHandler(KeyDownEvent, PressControllerKey, RoutingStrategies.Tunnel);
-        AddHandler(KeyUpEvent, ReleaseControllerKey, RoutingStrategies.Tunnel);
+        PropertyChanged += (_, change) =>
+        {
+            if (change.Property != WindowStateProperty)
+                return;
+            bool isFullScreen = WindowState == WindowState.FullScreen;
+            header.IsVisible = footer.IsVisible = !isFullScreen;
+            page.Margin = isFullScreen ? default : new Thickness(16);
+            if (isFullScreen)
+                display.View.Focus();
+        };
+        AddHandler(KeyDownEvent, HandleKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, HandleKeyUp, RoutingStrategies.Tunnel);
         Deactivated += (_, _) => ReleaseController();
         Opened += (_, _) =>
         {
@@ -263,6 +277,8 @@ internal sealed class GameWindow : Window
     private void ShowMachineState(MachineControlSnapshot snapshot)
     {
         MachineState state = snapshot.State;
+        if (state.PowerState == MachinePowerState.Faulted && WindowState == WindowState.FullScreen)
+            ToggleFullScreen();
         performance.Refresh(machine, snapshot);
         var controls = (state.PowerState, snapshot.CartridgeInserted, snapshot.TargetMasterEdgesPerSecond);
         if (displayedControls == controls)
@@ -307,8 +323,30 @@ internal sealed class GameWindow : Window
         ShowMachineState(machine.GetControlSnapshot());
     }
 
-    private void PressControllerKey(object? sender, KeyEventArgs args)
+    private void ToggleFullScreen()
     {
+        if (WindowState == WindowState.FullScreen)
+        {
+            WindowState = windowedState;
+            return;
+        }
+        windowedState = WindowState == WindowState.Maximized ? WindowState.Maximized : WindowState.Normal;
+        WindowState = WindowState.FullScreen;
+    }
+
+    private void HandleKeyDown(object? sender, KeyEventArgs args)
+    {
+        if (args.Key == Key.F11 && args.KeyModifiers == KeyModifiers.None)
+        {
+            args.Handled = true;
+            return;
+        }
+        if (args.Key == Key.Escape && WindowState == WindowState.FullScreen)
+        {
+            ToggleFullScreen();
+            args.Handled = true;
+            return;
+        }
         ControllerButtons button = ButtonForKey(args.Key);
         if (controller is null || paletteControls.HasKeyboardFocus || audioControls.HasKeyboardFocus || button == ControllerButtons.None)
             return;
@@ -319,8 +357,14 @@ internal sealed class GameWindow : Window
         args.Handled = true;
     }
 
-    private void ReleaseControllerKey(object? sender, KeyEventArgs args)
+    private void HandleKeyUp(object? sender, KeyEventArgs args)
     {
+        if (args.Key == Key.F11 && args.KeyModifiers == KeyModifiers.None)
+        {
+            ToggleFullScreen();
+            args.Handled = true;
+            return;
+        }
         if (controller is not null && heldKeys.Remove(args.Key))
         {
             ControllerButtons button = ButtonForKey(args.Key);
