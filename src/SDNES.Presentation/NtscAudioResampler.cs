@@ -20,6 +20,7 @@ public sealed class NtscAudioResampler
     private readonly ulong startEdge;
     private readonly Guid sessionId;
     private AudioEvent retainedLevels;
+    private float retainedSample;
     private ulong emittedSampleCount;
     private ulong lastProcessedEdge;
 
@@ -32,7 +33,7 @@ public sealed class NtscAudioResampler
         sessionId = initialLevels.SessionId;
         startEdge = initialLevels.Edge;
         lastProcessedEdge = startEdge;
-        retainedLevels = initialLevels;
+        SetLevels(initialLevels);
     }
 
     public int SampleRate { get; }
@@ -66,16 +67,25 @@ public sealed class NtscAudioResampler
         {
             ulong sampleEdge = startEdge +
                 (ulong)((UInt128)(emittedSampleCount + (ulong)sample) * NtscTiming.MasterTransitionsNumerator / sampleRateNumerator);
+            int firstChange = nextChange;
             while (nextChange < changes.Length && changes[nextChange].Edge <= sampleEdge)
-                retainedLevels = changes[nextChange++];
-            samples[sample] = (float)NesAudioMixer.Mix(retainedLevels);
+                nextChange++;
+            if (nextChange != firstChange)
+                SetLevels(changes[nextChange - 1]);
+            samples[sample] = retainedSample;
         }
 
         // A change after the last due sample becomes the initial DAC state for the next batch.
         if (nextChange < changes.Length)
-            retainedLevels = changes[^1];
+            SetLevels(changes[^1]);
         emittedSampleCount += (ulong)samples.Length;
         lastProcessedEdge = endEdge;
         return Array.AsReadOnly(samples);
+    }
+
+    private void SetLevels(AudioEvent levels)
+    {
+        retainedLevels = levels;
+        retainedSample = (float)NesAudioMixer.Mix(levels);
     }
 }

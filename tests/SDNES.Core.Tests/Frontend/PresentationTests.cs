@@ -112,6 +112,7 @@ public sealed class PresentationTests
     {
         Guid session = Guid.NewGuid();
         AudioEvent zero = new(session, 5, 0, 0, 0, 0, 0);
+        AudioEvent unsampled = zero with { Edge = 500, Pulse2 = 7 };
         AudioEvent pulse = zero with { Edge = 850, Pulse1 = 15 };
         AudioEvent mixed = pulse with { Edge = 1_000, Triangle = 10, Noise = 3, Dmc = 40 };
         AudioEvent silent = zero with { Edge = 3_250 };
@@ -121,10 +122,11 @@ public sealed class PresentationTests
 
         var oneBatch = new NtscAudioResampler(zero);
         var severalBatches = new NtscAudioResampler(zero);
-        float[] expected = oneBatch.ResampleThrough(4_000, [pulse, mixed, silent]).ToArray();
+        float[] expected = oneBatch.ResampleThrough(4_000, [unsampled, pulse, mixed, silent]).ToArray();
         float[] actual =
         [
-            .. severalBatches.ResampleThrough(850, [pulse]),
+            .. severalBatches.ResampleThrough(5, []),
+            .. severalBatches.ResampleThrough(850, [unsampled, pulse]),
             .. severalBatches.ResampleThrough(1_800, [mixed]),
             .. severalBatches.ResampleThrough(4_000, [silent])
         ];

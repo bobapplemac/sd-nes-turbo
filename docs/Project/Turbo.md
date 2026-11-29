@@ -915,6 +915,37 @@ A separate scheduled-input trial removed a redundant queue lookup from
 transitions with no input due. Its uncapped runner median moved from
 56.28 to 56.34 million/s over three pairs. The trial was discarded.
 
+### PCM mixing for held DAC levels
+
+The resampler mixes the most recent DAC state once and reuses that PCM
+value while the levels are held. When several changes precede a sample,
+only the last one determines its value. A change after the last sample
+still supplies the levels for the next batch and for playback recovery.
+
+An isolated Release JIT probe generated 48,275,000 mono samples per
+trial at 48 kHz, draining every 360,000 equivalent master transitions.
+Each of three interleaved pairs per interval produced matching digests
+of the exact float bits. Measurements are median elapsed times.
+
+| Transitions between DAC changes | Control | Cached mix |
+| ---: | ---: | ---: |
+| 360,000 | 335 ms | 89 ms |
+| 3,072 | 358 ms | 185 ms |
+| 384 | 514 ms | 483 ms |
+
+Two interleaved eight-second Windows local-game pairs measured
+38.58–39.68 million equivalent transitions/s before the change and
+38.38–38.78 million/s after it. Display omissions fell from 21–23 to
+17–20, while SDL shortfalls rose from 84–111 to 119–125. Both builds
+had zero video and DAC transport drops, skipped PCM, and audio queue
+overruns. These runs establish no desktop playback improvement.
+
+All 381 fixture-enabled Release tests passed. The batch-size test now
+covers several DAC changes between samples and a drain that emits no
+samples. Public video and WAV digests matched the canonical reference
+at all four startup alignments. Audio control smoke tests passed on
+Windows and Linux under WSLg.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -922,7 +953,7 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Pacing threshold package |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | PCM mixing package |
 | --- | ---: | ---: | ---: |
 | **Core total** | **5,983** | **5,417** | **5,404** |
 | CPU | 1,650 | 1,659 | 1,653 |
@@ -933,7 +964,7 @@ counts `Hardware` outside the CPU, PPU, and APU directories.
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 155 |
 | Desktop | 1,628 | 1,015 | 1,348 |
-| Presentation | 1,255 | 746 | 746 |
+| Presentation | 1,255 | 746 | 756 |
 | CLI | 251 | 187 | 187 |
 
 The continuation shrank the board and bus code through direct memory
