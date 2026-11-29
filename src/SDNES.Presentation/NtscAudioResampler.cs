@@ -60,8 +60,19 @@ public sealed class NtscAudioResampler
             previousChangeEdge = change.Edge;
         }
 
-        ulong sampleRateNumerator = SampleRateNumerator;
         var samples = new float[newSampleCount];
+        if (changes.IsEmpty)
+            samples.AsSpan().Fill(retainedSample);
+        else
+            ResampleChanges(samples, changes);
+        emittedSampleCount += (ulong)samples.Length;
+        lastProcessedEdge = endEdge;
+        return Array.AsReadOnly(samples);
+    }
+
+    private void ResampleChanges(Span<float> samples, ReadOnlySpan<AudioEvent> changes)
+    {
+        ulong sampleRateNumerator = SampleRateNumerator;
         int nextChange = 0;
         for (int sample = 0; sample < samples.Length; sample++)
         {
@@ -78,9 +89,6 @@ public sealed class NtscAudioResampler
         // A change after the last due sample becomes the initial DAC state for the next batch.
         if (nextChange < changes.Length)
             SetLevels(changes[^1]);
-        emittedSampleCount += (ulong)samples.Length;
-        lastProcessedEdge = endEdge;
-        return Array.AsReadOnly(samples);
     }
 
     private void SetLevels(AudioEvent levels)

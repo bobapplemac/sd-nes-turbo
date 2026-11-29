@@ -2256,6 +2256,37 @@ and after each sample boundary at 8, 44.1, 48, and 192 kHz. They check
 both single-sample drains and a multi-sample batch at a large absolute
 master timestamp.
 
+### Constant PCM batches
+
+A trial mapped each DAC change to its first affected sample and
+filled the preceding constant-value run. Against the current
+resampler, median wall time moved from 93 to 59 ms with changes
+every 360,000 transitions and from 188 to 141 ms with changes
+every 3,072 transitions. At 384 transitions it rose from 468 to
+592 ms, so this broader replacement was discarded.
+
+The retained implementation fills the buffer with the last mixed PCM
+value only when the batch contains no DAC changes. Batches with
+changes still use the sample-edge calculation. All 387 fixture-enabled
+Release tests passed. Digital video and WAV hashes matched canonical
+SD-NES at the four startup alignments.
+
+For 48,275,000 samples at 48 kHz in three interleaved Release JIT pairs,
+median wall time for constant batches fell from 107 to 41 ms. With
+changes every 360,000, 3,072, and 384 transitions, the medians moved
+from 87 to 87, 187 to 194, and 475 to 476 ms, respectively. The probe
+matched the float-bit digests in every pair.
+
+In two 30-second Windows local NROM pairs run in opposite orders,
+throughput moved from 41.18 to 42.16 and from 42.10 to 42.31 million
+transitions/s. Estimated missing SDL input moved from 59,468 to
+23,786 and from 27,292 to 19,934 samples. Runner CPU time moved
+from 23.00 to 22.25 and from 22.33 to 23.25 seconds. One control run
+reported seven display omissions, and one candidate run reported one.
+All four runs had zero video transport drops, audio overruns, and
+skipped PCM. The Windows audio controls smoke test passed. These
+desktop runs do not isolate the cause of the pacing differences.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -2263,7 +2294,7 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | PPU-owned memory strobes |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Constant PCM batches |
 | --- | ---: | ---: | ---: |
 | **Core total** | **5,983** | **5,417** | **5,368** |
 | CPU | 1,650 | 1,659 | 1,640 |
@@ -2274,7 +2305,7 @@ counts `Hardware` outside the CPU, PPU, and APU directories.
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |
 | Desktop | 1,628 | 1,015 | 1,747 |
-| Presentation | 1,255 | 746 | 768 |
+| Presentation | 1,255 | 746 | 776 |
 | CLI | 251 | 187 | 187 |
 
 The continuation shrank the board and bus code through direct memory
