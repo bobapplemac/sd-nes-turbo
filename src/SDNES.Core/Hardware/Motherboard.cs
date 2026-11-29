@@ -124,18 +124,14 @@ internal sealed class Motherboard
             SettlePpuMemoryPins();
         }
 
-        if (Cpu.CpuCycleBoundary)
+        if (Cpu.CpuCycleBoundary && AdvanceSharedResetAtCpuBoundary())
         {
-            AdvanceSharedResetAtCpuBoundary();
-            bool cpuResetChanged = Cpu.SampleResetLine();
-            bool ppuResetChanged = Ppu.SampleResetLine();
-            if (cpuResetChanged || ppuResetChanged)
-            {
-                Cpu.DriveCpuBusPins();
-                SettleCpuMemoryPins();
-                Ppu.DriveMemoryPins();
-                SettlePpuMemoryPins();
-            }
+            Cpu.ApplyResetLineChange();
+            Ppu.ApplyResetLineChange();
+            Cpu.DriveCpuBusPins();
+            SettleCpuMemoryPins();
+            Ppu.DriveMemoryPins();
+            SettlePpuMemoryPins();
         }
     }
 
@@ -254,15 +250,18 @@ internal sealed class Motherboard
         PpuAddressData.Resolve();
     }
 
-    public void AdvanceSharedResetAtCpuBoundary()
+    public bool AdvanceSharedResetAtCpuBoundary()
     {
         // The caller has settled any natural closing strobes at this edge.
-        Reset.AdvanceAtCpuCycleBoundary();
+        if (!Reset.AdvanceAtCpuCycleBoundary())
+            return false;
+
         if (!Reset.ResetN.Value)
         {
             Wram.CancelWriteWindow();
             Ciram.CancelWriteWindow();
         }
+        return true;
     }
 
     private void CapturePpuLowAddress()

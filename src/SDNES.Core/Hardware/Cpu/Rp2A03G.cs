@@ -21,7 +21,6 @@ internal sealed partial class Rp2A03G(
     private const ushort Controller2Address = 0x4017;
 
     private readonly DataBusDriver dataDriver = dataBus.ConnectDriver();
-    private bool previousResetN = resetN.Value;
     private byte internalRetainedData;
     private byte? pendingControllerOutput;
 
@@ -70,12 +69,8 @@ internal sealed partial class Rp2A03G(
         }
     }
 
-    public bool SampleResetLine()
+    public void ApplyResetLineChange()
     {
-        if (previousResetN == resetN.Value)
-            return false;
-
-        previousResetN = resetN.Value;
         if (resetN.Value)
         {
             // Preserve the deterministic GET baseline and allow validation on the other phase.
@@ -89,8 +84,6 @@ internal sealed partial class Rp2A03G(
             ClearDmaOnReset();
             pendingControllerOutput = null;
         }
-
-        return true;
     }
 
     public bool DriveCpuBusPinsForCurrentPhase()

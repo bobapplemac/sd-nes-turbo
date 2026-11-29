@@ -13,10 +13,14 @@ internal sealed class ConsoleReset
             warmResetRequested = true;
     }
 
-    public void AdvanceAtCpuCycleBoundary()
+    public bool AdvanceAtCpuCycleBoundary()
     {
+        if (!warmResetRequested && ResetN.Value)
+            return false;
+
         // Hold from an assertion boundary to the next boundary of the same divider.
         ResetN.Value = !warmResetRequested;
         warmResetRequested = false;
+        return true;
     }
 }

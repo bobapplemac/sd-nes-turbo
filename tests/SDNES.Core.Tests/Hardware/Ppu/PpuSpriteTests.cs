@@ -100,7 +100,7 @@ public sealed partial class PpuRegisterAndTimingTests
         fixture.AdvanceDots(261 * 341 + 1);
         fixture.WriteRegister(3, 0x40);
         fixture.WriteRegister(2, 0x30);
-        fixture.Board.Cpu.SampleResetLine();
+        fixture.Board.Cpu.ApplyResetLineChange();
 
         bool sampledOpen = false;
         bool sampledWriteDrive = false;
@@ -190,7 +190,7 @@ public sealed partial class PpuRegisterAndTimingTests
         fixture.WriteRegister(3, 0);
         fixture.WriteRegister(1, 0x08);
         fixture.AdvanceDots(341 - fixture.Ppu.Dot + cpuStartDot);
-        fixture.Board.Cpu.SampleResetLine();
+        fixture.Board.Cpu.ApplyResetLineChange();
 
         byte addressBeforeDisable = fixture.Ppu.OamAddress;
         for (int edge = 0; edge < 1200 && fixture.Ppu.RenderingEnabled; edge++)
@@ -534,9 +534,9 @@ public sealed partial class PpuRegisterAndTimingTests
 
         fixture.Board.Reset.RequestWarmReset();
         fixture.Board.AdvanceSharedResetAtCpuBoundary();
-        fixture.Ppu.SampleResetLine();
+        fixture.Ppu.ApplyResetLineChange();
         fixture.Board.AdvanceSharedResetAtCpuBoundary();
-        fixture.Ppu.SampleResetLine();
+        fixture.Ppu.ApplyResetLineChange();
         Assert.AreEqual(0, fixture.ReadRegister(2) & 0x20);
     }
 

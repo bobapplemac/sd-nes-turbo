@@ -1626,6 +1626,40 @@ The canonical hardware checkpoints, video, and WAV replays
 matched at all four startup alignments. Native AccuracyCoin
 matched the canonical 147/147 result page.
 
+### Shared reset changes at cycle closure
+
+The reset controller reports when the shared line changes at a CPU
+cycle boundary. The board applies that change to the CPU and PPU
+and settles their new outputs. Both chips still read the shared line
+for clock and bus gating, while the reset controller owns change
+detection. Stable cycles leave the line alone.
+
+The board still settles natural write closure before advancing reset.
+Assertion then cancels unfinished WRAM and CIRAM writes. Release
+still establishes the CPU startup sequence and the configured first
+PPU dot phase. PPU-only fixtures apply the same reset change at
+their manually driven boundaries.
+
+Three interleaved Windows Release JIT pairs of 384 million
+transitions moved median bare-board throughput from 76.99 to
+77.22 million transitions/s. Three eight-second native-paced
+local NROM pairs moved the median from 39.81 to 40.38 million/s,
+with median estimated missing SDL input falling from 27,547 to
+20,681 samples. All six runs submitted every generated frame.
+
+In the 30-second Windows pair, throughput moved from 42.11 to
+42.02 million/s. Both runs reported 78 SDL shortfalls. Estimated
+missing input rose from 26,362 to 28,671 samples, while runner
+CPU time fell from 24.64 to 23.41 seconds. The candidate omitted
+one display frame and the control submitted every frame. The
+change removes duplicate reset state. The Windows results still
+leave continuous native-speed playback open.
+
+All 383 fixture-enabled Release tests passed with zero skips.
+The canonical render and transfer checkpoints, video, and WAV
+matched at all four startup alignments. Native AccuracyCoin matched
+the canonical 147/147 result page.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -1633,13 +1667,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | PPU address/data resolution |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Shared reset changes |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,414** |
-| CPU | 1,650 | 1,659 | 1,647 |
-| PPU | 1,366 | 1,362 | 1,355 |
+| **Core total** | **5,983** | **5,417** | **5,403** |
+| CPU | 1,650 | 1,659 | 1,640 |
+| PPU | 1,366 | 1,362 | 1,348 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 563 |
+| Board and bus code | 642 | 603 | 566 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |

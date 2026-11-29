@@ -204,7 +204,7 @@ public sealed partial class PpuRegisterAndTimingTests
 
         fixture.Board.Reset.RequestWarmReset();
         fixture.Board.AdvanceSharedResetAtCpuBoundary();
-        fixture.Ppu.SampleResetLine();
+        fixture.Ppu.ApplyResetLineChange();
 
         Assert.AreEqual((ushort)0x2123, fixture.Ppu.CurrentVramAddress);
         Assert.AreEqual((byte)0x2A, fixture.Ppu.ReadPhysicalPalette(0));
@@ -314,7 +314,7 @@ public sealed partial class PpuRegisterAndTimingTests
         fixture.AdvanceDots(261 * 341 + 1);
         fixture.WriteRegister(1, 0x08);
         fixture.AdvanceDots(341 + expectedWriteDataDot - 38); // Start the CPU on visible scanline 0.
-        fixture.Board.Cpu.SampleResetLine();
+        fixture.Board.Cpu.ApplyResetLineChange();
         bool sawRasterBoundary = false;
         bool sawSelectedWriteData = false;
         bool sawWriteClose = false;
@@ -361,7 +361,7 @@ public sealed partial class PpuRegisterAndTimingTests
             Board = new Motherboard(cartridge, ppuStartupOffset: startupOffset);
             cpuDataDriver = Board.CpuData.ConnectDriver();
             Board.AdvanceSharedResetAtCpuBoundary();
-            Ppu.SampleResetLine();
+            Ppu.ApplyResetLineChange();
             for (int transition = 0; transition < startupOffset; transition++)
                 StepPpuEdge();
         }
@@ -420,7 +420,7 @@ public sealed partial class PpuRegisterAndTimingTests
             SelectRegister(0, read: false);
             Board.Reset.RequestWarmReset();
             Board.AdvanceSharedResetAtCpuBoundary();
-            Ppu.SampleResetLine();
+            Ppu.ApplyResetLineChange();
 
             cpuDataDriver.Drive(0x80);
             Board.CpuData.Resolve();
@@ -431,7 +431,7 @@ public sealed partial class PpuRegisterAndTimingTests
             cpuDataDriver.Release();
             Board.CpuData.Resolve();
             Board.AdvanceSharedResetAtCpuBoundary();
-            Ppu.SampleResetLine();
+            Ppu.ApplyResetLineChange();
             Assert.AreEqual((byte)0, Ppu.Control);
         }
 

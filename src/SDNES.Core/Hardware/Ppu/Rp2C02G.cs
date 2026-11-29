@@ -20,7 +20,6 @@ internal sealed partial class Rp2C02G
     private readonly DataBusDriver addressDataDriver;
     private readonly int startupPhaseOffset;
 
-    private bool previousResetN;
     private int dotPhase;
     private int transitionsUntilInitialDot;
     private bool firstDotBoundary;
@@ -70,7 +69,6 @@ internal sealed partial class Rp2C02G
         this.startupPhaseOffset = startupPhaseOffset;
         cpuDataDriver = cpuData.ConnectDriver();
         addressDataDriver = addressDataBus.ConnectDriver();
-        previousResetN = resetN.Value;
         ResetSpritePipeline();
     }
 
@@ -158,18 +156,14 @@ internal sealed partial class Rp2C02G
             incrementVramAddressPending = true;
     }
 
-    public bool SampleResetLine()
+    public void ApplyResetLineChange()
     {
-        if (resetN.Value == previousResetN)
-            return false;
-
-        previousResetN = resetN.Value;
         if (resetN.Value)
         {
             transitionsUntilInitialDot = startupPhaseOffset;
             // With no offset, the reset release itself establishes raster 0:0.
             DotBoundary = startupPhaseOffset == 0;
-            return true;
+            return;
         }
 
         Scanline = 0;
@@ -186,7 +180,6 @@ internal sealed partial class Rp2C02G
         ResetPortRegisters();
         ResetBackgroundPipeline();
         ResetSpritePipeline();
-        return true;
     }
 
     private void AdvanceRasterPosition()
