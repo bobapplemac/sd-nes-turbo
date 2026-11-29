@@ -153,19 +153,18 @@ internal sealed class Motherboard
             >= 0x8000 => CpuMemorySelection.ProgramRom,
             _ => CpuMemorySelection.None
         };
-        int wramAddress = address & (Ram.Capacity - 1);
         if (WramSelected && !read)
-            Wram.HoldWriteWindow(wramAddress);
+            Wram.HoldWriteWindow(address & (Ram.Capacity - 1));
         else
             CloseRamWrite(Wram, CpuData);
         var (registerRead, restartedRenderingRead) = Ppu.SettleCpuPort(
             PpuRegistersSelected, address, read, MasterTransition, CpuData);
+        byte? externalData = registerRead;
         if (WramSelected && read)
-            CpuData.SetExternalDrive(Wram.ReadPhysicalByte(wramAddress));
-        else if (ProgramRomSelected && Cartridge is NromBoard cartridge)
-            CpuData.SetExternalDrive(cartridge.ReadMappedProgramByte(address));
-        else
-            CpuData.SetExternalDrive(registerRead);
+            externalData = Wram.ReadPhysicalByte(address & (Ram.Capacity - 1));
+        else if (ProgramRomSelected)
+            externalData = Cartridge?.ReadMappedProgramByte(address);
+        CpuData.SetExternalDrive(externalData);
         SettleControllerPorts(Cpu.ControllerReadPort, controllerLoad);
 
         ResolveCpuDataPins(read);

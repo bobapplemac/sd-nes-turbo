@@ -3373,6 +3373,86 @@ draw-list timing was 9.11 ms at the median and 16.37 ms at the 95th
 percentile. The change was retained for the unified read drive and
 lower warmed CPU time. The desktop comparison covers one pair.
 
+### CPU external data from the decoded memory range
+
+The settled CPU memory range now selects a single optional external
+data byte. A WRAM read fetches the mirrored byte. A PPU register read
+uses the value supplied by the CPU port, and a selected NROM PRG range
+supplies data even during a CPU write. Write-window closure and PPU port
+settlement precede publication. Controller drive and qualified
+contention are resolved after publication, before the selected `$2000`
+write can latch. The diagnostic range selections still describe the
+settled address.
+
+All 390 fixture-enabled Release tests passed, including the CPU address
+decode, WRAM mirror, PPU register closure, and NROM contention cases.
+The render, transfer and rendering-time `$2007` workloads matched all
+588 canonical checkpoints across four startup alignments. Digital video
+and WAV hashes matched at each alignment, and native AccuracyCoin
+matched 147/147 with zero skips.
+
+The first version used a switch over the decoded range. Two interleaved
+bare-board pairs gave medians of 90.58 and 87.15 million transitions/s,
+with calling-thread CPU of 4.22 and 4.42 seconds. The polling-machine
+medians were 70.54 and 73.16 million/s with CPU of 5.46 and 5.26 seconds.
+The revised version still publishes one optional byte and uses the
+existing selection predicates for its two memory sources.
+
+The switch trial's Windows pair opened at 40.93 and 40.92 million
+transitions/s. Readiness was 1,123 and 1,129 ms after managed entry.
+Both runs had zero SDL input shortfalls and video transport drops.
+The separate sustained windows lasted 60.077 and 60.017 seconds after
+12 simulated seconds of warmup. Both held native speed, with worker CPU
+of 41.69 and 41.83 seconds and zero SDL shortfalls, queue overruns, or
+video transport drops. The candidate delivered all 80 warmed inputs.
+
+#### Warmed headless execution
+
+The three-build rerun used a byte-identical harness, default startup
+alignment, and both run orders. Each trial warmed up for 768 million
+transitions and measured 384 million.
+
+| Bare-board build | Median throughput (million transitions/s) | Median calling-thread CPU (seconds) |
+| --- | ---: | ---: |
+| Control | 89.67 | 4.305 |
+| Switch | 87.03 | 4.445 |
+| Conditional selection | 88.54 | 4.352 |
+
+| Complete machine, controller polling | Median throughput (million transitions/s) | Median calling-thread CPU (seconds) |
+| --- | ---: | ---: |
+| Control | 73.31 | 5.234 |
+| Switch | 70.80 | 5.445 |
+| Conditional selection | 73.57 | 5.234 |
+
+The switch's first polling improvement did not repeat. The conditional
+form was close to the control on both workloads. Allocation and
+collection counts matched within each workload.
+
+#### Cold desktop startup
+
+The conditional version's Windows pair opened at 40.94 and 40.92
+million transitions/s for control and candidate respectively. Readiness
+was 1,119 and 1,112 ms after managed entry. The first frame was observed
+340 and 334 ms after readiness. Both runs reported zero SDL input
+shortfalls and video transport drops.
+
+#### Sustained desktop delivery
+
+The conditional version and control held native speed after 12 simulated
+seconds of warmup. Both reported zero SDL input shortfalls, skipped PCM,
+queue overruns, and video transport drops.
+
+| Build | Wall seconds | Worker CPU seconds | Process CPU seconds | Generated / submitted frames | Sampled queued PCM range | Worst poll deficit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 60.054 | 40.77 | 45.98 | 3,609 / 3,609 | 1,467–2,872 | 1.90 ms |
+| Conditional selection | 60.014 | 41.42 | 46.22 | 3,607 / 3,606 | 1,192–2,799 | 1.98 ms |
+
+The candidate delivered all 80 warmed input changes. Key to updated
+draw list was 8.75 ms at the median and 16.18 ms at the 95th percentile.
+The conditional version was retained for one external publication and
+similar warmed core and desktop results. In this desktop pair it used
+0.66 more worker CPU seconds.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -3380,13 +3460,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | PPU memory routing |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | CPU memory routing |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,360** |
+| **Core total** | **5,983** | **5,417** | **5,359** |
 | CPU | 1,650 | 1,659 | 1,639 |
 | PPU | 1,366 | 1,362 | 1,321 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 551 |
+| Board and bus code | 642 | 603 | 550 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |
