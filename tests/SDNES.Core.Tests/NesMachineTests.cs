@@ -45,7 +45,9 @@ public sealed class NesMachineTests
     }
 
     [TestMethod]
-    public async Task SameEdgeInputsApplyInAdmissionOrderAndReplayThroughPacedExecution()
+    [DataRow(10_000)]
+    [DataRow(1_000_000)]
+    public async Task SameEdgeInputsApplyInAdmissionOrderAndReplayThroughPacedExecution(int rate)
     {
         using var manual = new NesMachine();
         using var paced = new NesMachine();
@@ -58,7 +60,7 @@ public sealed class NesMachineTests
             Assert.AreEqual(2UL, machine.QueueReset(60).AdmissionOrder);
         }
 
-        paced.SetPacing(10_000);
+        paced.SetPacing(rate);
         paced.Start();
         Assert.ThrowsExactly<InvalidOperationException>(() => paced.StepEdges(1));
         await PacedExecutionTest.WaitForSettledEdgeAsync(paced, 96);

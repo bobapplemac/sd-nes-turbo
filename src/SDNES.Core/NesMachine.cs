@@ -301,9 +301,12 @@ public sealed partial class NesMachine : IDisposable
                         pacingStartEdge = settledClock.Edge;
                         available = 1;
                     }
-                    if (available < 1)
+                    // Wait for a useful batch. At low rates use the transitions
+                    // due in one millisecond, with a minimum of one.
+                    int minimumBatch = (int)Math.Clamp(rate / 1_000, 1, RunnerBatchTransitions);
+                    if (available < minimumBatch)
                     {
-                        double dueInSeconds = (1 - available) / rate;
+                        double dueInSeconds = (minimumBatch - available) / rate;
                         int waitMilliseconds = (int)Math.Clamp(Math.Ceiling(dueInSeconds * 1_000), 1, 1_000);
                         Monitor.Wait(executionLock, waitMilliseconds);
                         continue;

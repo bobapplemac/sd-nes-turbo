@@ -842,6 +842,49 @@ Both builds fell below native speed in these runs and delivered
 audio shortfalls and display omissions with zero transport drops.
 The trial spread leaves the effect of idle polling on throughput unresolved.
 
+### Paced runner batch threshold
+
+The runner waits until elapsed host time permits a useful batch. At
+native pacing it waits for the full 768-transition batch, about 18 µs
+of simulated time. At low speeds the threshold falls to the transitions
+that fit in a millisecond, with a minimum of one transition. The runner
+continues to split batches at scheduled inputs and check for waiting
+controls after each settled action.
+
+An instrumented Windows local-ROM comparison measured 5.28–7.67 million
+pacing checks in the two eight-second control trials. At least 94% of
+the checks led to a partial batch. The same comparison after the change
+measured about 451,000 checks with zero partial batches. Runner CPU time
+fell from an average of 8.14 to 7.70 seconds. Both builds still fell
+below native speed in this comparison. The candidate gave up 0.70–0.80
+seconds of elapsed host time at the existing 50 ms catch-up limit.
+
+Two uninstrumented pairs ran for 30 simulated seconds each on Windows
+at the native NTSC target. The authored fixture used the default
+`game 1288640000 42954545.4545` workload, and the local NROM run added
+`--rom <local NROM path>`.
+
+| Workload and build | Equivalent transitions/s | Runner CPU seconds | Frames generated / submitted / recorded | SDL shortfalls / estimated missing samples |
+| --- | ---: | ---: | ---: | ---: |
+| Authored control | 42.53 million | 22.33 | 1,806 / 1,743 / 1,742 | 33 / 12,715 |
+| Authored candidate | 42.38 million | 21.52 | 1,805 / 1,740 / 1,739 | 41 / 15,980 |
+| Local NROM control | 41.14 million | 28.61 | 1,804 / 1,730 / 1,729 | 156 / 58,034 |
+| Local NROM candidate | 41.55 million | 27.33 | 1,804 / 1,741 / 1,740 | 118 / 43,469 |
+
+Runner CPU time fell in both pairs. Throughput, frame delivery and SDL
+shortfalls moved in opposite directions across the two workloads.
+Every run had zero video transport drops, DAC drops, skipped PCM or
+audio queue overruns. All four allocated 247–253 MB and had one full
+collection. Sustained native throughput and uninterrupted live audio
+remain open.
+
+The 381 fixture-enabled Release tests passed. The paced input replay
+now checks both the reduced and full batch thresholds. Native
+AccuracyCoin matched the canonical result page. The rendering and DMA
+transfer traces and the video and WAV replays matched at all four
+startup alignments. Windows gamepad and audio controls and WSLg gamepad
+input passed their smoke tests.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -849,14 +892,14 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Gamepad package |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Pacing threshold package |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,401** |
+| **Core total** | **5,983** | **5,417** | **5,404** |
 | CPU | 1,650 | 1,659 | 1,653 |
 | PPU | 1,366 | 1,362 | 1,362 |
 | APU | 789 | 789 | 789 |
 | Board and bus code | 642 | 603 | 572 |
-| Machine API | 706 | 645 | 655 |
+| Machine API | 706 | 645 | 658 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 155 |
 | Desktop | 1,628 | 1,015 | 1,348 |
