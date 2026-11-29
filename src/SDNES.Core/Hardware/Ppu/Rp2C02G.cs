@@ -8,7 +8,6 @@ internal sealed partial class Rp2C02G
     private const int PreRenderLine = 261;
 
     private readonly Signal resetN;
-    private readonly Signal nmiN;
     private readonly AddressBus16 cpuAddress;
     private readonly DataBus8 cpuData;
     private readonly Signal cpuRead;
@@ -36,6 +35,7 @@ internal sealed partial class Rp2C02G
     public bool DotBoundary { get; private set; }
     public bool RegisterWarmupComplete { get; private set; }
     public bool Vblank { get; private set; }
+    public bool NmiN => !(resetN.Value && Vblank && NmiEnabled);
     public bool SpriteZeroHit { get; private set; }
     public bool SpriteOverflow { get; private set; }
     private bool cpuVisibleSpriteOverflow;
@@ -46,7 +46,6 @@ internal sealed partial class Rp2C02G
 
     public Rp2C02G(
         Signal resetN,
-        Signal nmiN,
         AddressBus16 cpuAddress,
         DataBus8 cpuData,
         Signal cpuRead,
@@ -62,7 +61,6 @@ internal sealed partial class Rp2C02G
             throw new ArgumentOutOfRangeException(nameof(startupPhaseOffset));
 
         this.resetN = resetN;
-        this.nmiN = nmiN;
         this.cpuAddress = cpuAddress;
         this.cpuData = cpuData;
         this.cpuRead = cpuRead;
@@ -192,11 +190,6 @@ internal sealed partial class Rp2C02G
         ResetBackgroundPipeline();
         ResetSpritePipeline();
         return true;
-    }
-
-    public void DriveNmiPin()
-    {
-        nmiN.Value = !(resetN.Value && Vblank && NmiEnabled);
     }
 
     private void AdvanceRasterPosition()

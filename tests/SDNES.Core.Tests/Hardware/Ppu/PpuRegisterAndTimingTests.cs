@@ -97,7 +97,7 @@ public sealed partial class PpuRegisterAndTimingTests
         Assert.AreEqual((byte)0, (byte)(before.ReadRegister(2) & 0x80));
         before.AdvanceDots(1);
         Assert.IsFalse(before.Ppu.Vblank);
-        Assert.IsTrue(before.Board.NmiN.Value);
+        Assert.IsTrue(before.Board.NmiN);
 
         var after = new PpuFixture(startupOffset);
         after.AdvanceDots(241 * 341 + 1);
@@ -117,11 +117,10 @@ public sealed partial class PpuRegisterAndTimingTests
 
         Assert.AreEqual((byte)0, (byte)(fixture.ReadRegister(2) & 0x80));
         fixture.Ppu.AdvanceDot();
-        fixture.Ppu.DriveNmiPin();
 
         Assert.AreEqual(1, fixture.Ppu.Dot);
         Assert.IsFalse(fixture.Ppu.Vblank);
-        Assert.IsTrue(fixture.Board.NmiN.Value);
+        Assert.IsTrue(fixture.Board.NmiN);
     }
 
     [TestMethod]
@@ -131,16 +130,16 @@ public sealed partial class PpuRegisterAndTimingTests
         fixture.AdvanceDots(89342 + 241 * 341 + 1);
         fixture.StepPpuEdge();
         Assert.IsTrue(fixture.Ppu.Vblank);
-        Assert.IsTrue(fixture.Board.NmiN.Value);
+        Assert.IsTrue(fixture.Board.NmiN);
         ulong beforeWrite = fixture.Board.MasterTransition;
 
         fixture.WriteRegister(0, 0x81);
-        Assert.IsFalse(fixture.Board.NmiN.Value);
+        Assert.IsFalse(fixture.Board.NmiN);
         Assert.AreEqual(beforeWrite, fixture.Board.MasterTransition);
         Assert.AreEqual((ushort)0x0400, fixture.Ppu.TemporaryVramAddress);
 
         fixture.WriteRegister(0, 0);
-        Assert.IsTrue(fixture.Board.NmiN.Value);
+        Assert.IsTrue(fixture.Board.NmiN);
     }
 
     [TestMethod]
@@ -380,7 +379,6 @@ public sealed partial class PpuRegisterAndTimingTests
             Ppu.AdvanceDot();
             Ppu.DriveMemoryPins();
             Board.SettlePpuMemoryPins();
-            Ppu.DriveNmiPin();
         }
 
         public void CheckControlWriteWindow()
@@ -490,7 +488,6 @@ public sealed partial class PpuRegisterAndTimingTests
         {
             Board.PpuCpuChipSelectN.Value = true;
             Ppu.SampleCpuPortPins(sampleTransition ?? Board.MasterTransition);
-            Ppu.DriveNmiPin();
         }
     }
 }

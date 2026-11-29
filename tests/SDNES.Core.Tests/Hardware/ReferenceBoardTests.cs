@@ -286,7 +286,7 @@ public sealed class ReferenceBoardTests
         for (int edge = 0; edge < 2_200_000; edge++)
         {
             board.StepClockEdge();
-            observedNmiLow |= !board.NmiN.Value;
+            observedNmiLow |= !board.NmiN;
             observedPulse |= board.Cpu.Apu.ChannelLevels.Pulse1 == 0x0F;
             observedProgrammedColor |= board.Ppu.PixelAtThisEdge is { Color: 0x30 };
             if (observedNmiLow && observedPulse && observedProgrammedColor && board.Wram.ReadPhysicalByte(1) > 0)
@@ -331,13 +331,10 @@ public sealed class ReferenceBoardTests
         bool pulsed = false;
         for (int edge = 0; edge < 20_000; edge++)
         {
-            if (!pulsed && board.Cpu.OamDmaReading && board.Cpu.CpuCyclePhase == pulsePhase - 1)
-            {
-                board.NmiN.Value = false;
-                pulsed = true;
-            }
-
-            board.StepClockEdge();
+            bool pulseThisEdge = !pulsed && board.Cpu.OamDmaReading
+                && board.Cpu.CpuCyclePhase == pulsePhase - 1;
+            board.StepClockEdge(testNmiLevel: pulseThisEdge ? false : null);
+            pulsed |= pulseThisEdge;
         }
 
         Assert.IsTrue(pulsed);

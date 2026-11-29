@@ -4,7 +4,6 @@ namespace SDNES.Hardware.Cpu;
 
 internal sealed partial class Rp2A03G(
     Signal resetN,
-    Signal nmiN,
     Signal cartridgeIrqN,
     AddressBus16 address,
     DataBus8 dataBus,
@@ -47,6 +46,10 @@ internal sealed partial class Rp2A03G(
         _ => MasterTransitionsPerCpuCycle - CpuCyclePhase
     };
 
+    public bool SamplesNmiAtPhase(int phase) => phase == NmiSamplePhase && resetN.Value;
+
+    public void SampleNmi(bool nmiN) => Core.SampleNmiPin(nmiN);
+
     // The board stops at or before the next strobe, so at most one can be due.
     public void AdvanceClock(int transitions, bool wramDrivingOamRead)
     {
@@ -54,9 +57,6 @@ internal sealed partial class Rp2A03G(
         CpuCyclePhase = phase == MasterTransitionsPerCpuCycle ? 0 : phase;
         CpuCycleBoundary = CpuCyclePhase == 0;
         ExternalTransferCompleted = false;
-
-        if (resetN.Value && CpuCyclePhase == NmiSamplePhase)
-            Core.SampleNmiPin(nmiN.Value);
 
         if (!CpuCycleBoundary || !resetN.Value)
             return;

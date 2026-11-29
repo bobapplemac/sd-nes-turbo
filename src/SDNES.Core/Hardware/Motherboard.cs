@@ -25,7 +25,7 @@ internal sealed class Motherboard
     public Signal WramChipEnableN { get; } = new() { Value = true };
     public Signal PpuCpuChipSelectN { get; } = new() { Value = true };
     public Signal CartridgeRomSelectN { get; } = new() { Value = true };
-    public Signal NmiN { get; } = new() { Value = true };
+    public bool NmiN => Ppu.NmiN;
     public Signal CartridgeIrqN { get; } = new() { Value = true };
     public Signal ControllerRead1N { get; } = new() { Value = true };
     public Signal ControllerRead2N { get; } = new() { Value = true };
@@ -56,10 +56,10 @@ internal sealed class Motherboard
         int ppuStartupOffset = 0,
         bool resetReleaseStartsOnGet = true)
     {
-        Cpu = new Rp2A03G(Reset.ResetN, NmiN, CartridgeIrqN, CpuAddress,
+        Cpu = new Rp2A03G(Reset.ResetN, CartridgeIrqN, CpuAddress,
             CpuData, CpuRead, M2, M2Driven, CpuBusValid, ControllerRead1N, ControllerRead2N,
             resetReleaseStartsOnGet);
-        Ppu = new Rp2C02G(Reset.ResetN, NmiN, CpuAddress, CpuData, CpuRead,
+        Ppu = new Rp2C02G(Reset.ResetN, CpuAddress, CpuData, CpuRead,
             PpuCpuChipSelectN, PpuUpperAddress, PpuAddressData, PpuAle, PpuReadN, PpuWriteN, ppuStartupOffset);
         wramDataDriver = CpuData.ConnectDriver();
 
@@ -83,12 +83,13 @@ internal sealed class Motherboard
 
     internal void AdvanceMasterTime(int transitions) => MasterTransition += (uint)transitions;
 
-    public void StepClockEdge(int transitions = 1)
+    public void StepClockEdge(int transitions = 1, bool? testNmiLevel = null)
     {
         AdvanceMasterTime(transitions);
         bool wramDrivingOamRead = false;
         DataBusDriver? selectedControllerData = null;
-        if (Cpu.CpuCyclePhase + transitions == Rp2A03G.MasterTransitionsPerCpuCycle)
+        int cpuPhase = Cpu.CpuCyclePhase + transitions;
+        if (cpuPhase == Rp2A03G.MasterTransitionsPerCpuCycle)
         {
             // These selects still describe the closing cycle. Only qualified
             // controller bits can override the data retained at its close.
@@ -96,6 +97,9 @@ internal sealed class Motherboard
             if (Cartridge is not null && !CartridgeRomSelectN.Value && Cpu.DmaControllerReadOverlap)
                 selectedControllerData = ControllerRead1N.Value ? controller2DataDriver : controller1DataDriver;
         }
+        // The CPU samples the settled level before this transition changes the PPU or reset.
+        if (Cpu.SamplesNmiAtPhase(cpuPhase))
+            Cpu.SampleNmi(testNmiLevel ?? NmiN);
         Cpu.AdvanceClock(transitions, wramDrivingOamRead);
         Ppu.AdvanceClock(transitions);
         if (Cpu.ExternalTransferCompleted)
@@ -142,8 +146,6 @@ internal sealed class Motherboard
                 SettlePpuMemoryPins();
             }
         }
-
-        Ppu.DriveNmiPin();
     }
 
     private bool ControllerParallelLoad => (Cpu.ControllerOutputs & 1) != 0;

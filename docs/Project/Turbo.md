@@ -1378,6 +1378,46 @@ AccuracyCoin matched the canonical 147/147 result page. The
 candidate was discarded because the sustained gameplay gains did
 not repeat and uncapped headless A/V throughput fell.
 
+### Direct CPU sampling of PPU NMI
+
+The PPU derives the active-low NMI level from reset, vblank, and
+PPUCTRL. The board passes this level to the CPU at phase 17 before
+applying this transition's PPU or reset updates. This removes the
+shared signal object and its repeated publication. The CPU retains
+its edge detector, including sampling while DMA holds the core.
+The DMA fixture supplies a one-transition input at phase 16 or 17
+and checks the handler count. The differential probe reads the
+canonical pin and the corresponding Turbo level with the same
+timestamp and polarity.
+
+An earlier trial kept the signal and republished it only on raster
+dots and CPU memory settlement. In three interleaved pairs its
+bare-board median moved from 71.44 to 70.07 million transitions/s
+and its paced Windows median stayed at 39.6 million/s. That trial
+was discarded.
+
+The direct sampling trials used three interleaved Release JIT
+pairs on Windows x64. Over 384 million transitions per bare-board
+trial, median throughput rose from 68.64 to 72.72 million
+transitions/s. In eight-second native-paced Super Mario Bros.
+trials, throughput rose from 39.11 to 39.68 million/s. Median
+estimated missing SDL input fell from 32,512 to 25,979 samples.
+
+A separate 30-second Windows pair moved from 42.02 to 41.92
+million transitions/s. The candidate submitted all 1,804 generated
+frames, while the control omitted two of 1,805. Estimated missing
+SDL input rose from 27,016 to 31,361 samples. Runner CPU time fell
+from 25.19 to 24.98 seconds and both runs stayed below native NTSC
+throughput. The change was kept to remove shared signal state and
+for the bare-board throughput gain. The Windows trials did not
+establish a sustained playback gain.
+
+All 383 fixture-enabled Release tests passed with zero skips.
+The independently built probes matched all 49 checkpoints in each
+of the eight render and transfer comparisons. Video and WAV matched
+at all four startup alignments, and native AccuracyCoin matched the
+canonical 147/147 result page.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -1385,13 +1425,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Dot sampling package |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Direct NMI sampling package |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,443** |
+| **Core total** | **5,983** | **5,417** | **5,438** |
 | CPU | 1,650 | 1,659 | 1,653 |
-| PPU | 1,366 | 1,362 | 1,364 |
+| PPU | 1,366 | 1,362 | 1,357 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 577 |
+| Board and bus code | 642 | 603 | 579 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |
