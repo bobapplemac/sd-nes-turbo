@@ -7,17 +7,19 @@ const int DrainInterval = 15_000;
 string scenario = args.Length == 0 ? "board" : args[0];
 int measuredEdges = args.Length > 1 ? int.Parse(args[1]) : 2_400_000;
 int warmupEdges = args.Length > 2 ? int.Parse(args[2]) : 2_200_000;
-if (measuredEdges <= 0 || warmupEdges < 0 || scenario is not ("board" or "machine" or "video" or "av" or "runner"))
-    throw new ArgumentException("Use board, machine, video, av, or runner, a positive measured edge count, and optional warmup edges.");
+int ppuStartupOffset = args.Length > 3 ? int.Parse(args[3]) : 0;
+if (measuredEdges <= 0 || warmupEdges < 0 || ppuStartupOffset is not (0 or 2 or 4 or 6) ||
+    scenario is not ("board" or "machine" or "video" or "av" or "runner"))
+    throw new ArgumentException("Use board, machine, video, av, or runner, a positive measured edge count, optional warmup edges, and optional PPU startup offset (0, 2, 4, or 6).");
 
 int callingThread = Trial.GetCurrentThreadId();
 if (scenario == "board")
 {
-    var board = new Motherboard(BenchmarkFixture.Cartridge());
+    var board = new Motherboard(BenchmarkFixture.Cartridge(), ppuStartupOffset: ppuStartupOffset);
     StepBoard(warmupEdges);
     var trial = new Trial();
     StepBoard(measuredEdges);
-    trial.Report(scenario, (ulong)measuredEdges, $"settled={board.MasterTransition}", callingThread);
+    trial.Report(scenario, (ulong)measuredEdges, $"settled={board.MasterTransition};ppuOffset={ppuStartupOffset}", callingThread);
     return;
 
     void StepBoard(int edges)
@@ -31,7 +33,7 @@ if (scenario == "board")
     }
 }
 
-using var machine = new SDNES.NesMachine();
+using var machine = new SDNES.NesMachine(ppuStartupOffset: ppuStartupOffset);
 machine.InsertCartridge(BenchmarkFixture.Cartridge());
 machine.PowerOn();
 var assembler = new VideoFrameAssembler();
@@ -50,7 +52,7 @@ if (scenario == "runner")
     var trial = new Trial();
     WaitThrough(start + (ulong)measuredEdges);
     machine.Pause();
-    trial.Report(scenario, machine.GetState().Edge - start, "uncapped-runner");
+    trial.Report(scenario, machine.GetState().Edge - start, $"uncapped-runner;ppuOffset={ppuStartupOffset}");
     return;
 }
 
@@ -58,7 +60,8 @@ StepAndDrain(warmupEdges);
 frames = pcmSamples = 0;
 var measured = new Trial();
 StepAndDrain(measuredEdges);
-measured.Report(scenario, (ulong)measuredEdges, $"frames={frames};pcm={pcmSamples};videoDrops={videoDrops};audioDrops={audioDrops}", callingThread);
+measured.Report(scenario, (ulong)measuredEdges,
+    $"frames={frames};pcm={pcmSamples};videoDrops={videoDrops};audioDrops={audioDrops};ppuOffset={ppuStartupOffset}", callingThread);
 
 void WaitThrough(ulong edge)
 {

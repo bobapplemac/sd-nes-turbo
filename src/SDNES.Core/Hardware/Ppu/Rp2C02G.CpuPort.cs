@@ -44,16 +44,21 @@ internal sealed partial class Rp2C02G
 
     public void AdvanceCpuPortTime(ulong masterTransition) => currentMasterTransition = masterTransition;
 
-    public byte? SettleCpuPort(bool selected, ushort address, bool read, ulong masterTransition)
+    public (byte? ReadData, bool RestartedRenderingRead) SettleCpuPort(
+        bool selected, ushort address, bool read, ulong masterTransition)
     {
         AdvanceCpuPortTime(masterTransition);
         bool resetReleased = reset.Released;
         selected &= resetReleased;
+        bool restartedRenderingRead = false;
         if (cpuAccessSelected && !selected && cpuAccessRead && startRenderingReadOnClose)
         {
             startRenderingReadOnClose = false;
             if (resetReleased)
+            {
                 renderingReadStrobeDotsRemaining = 5 + (dotAdvancePending ? 1 : 0);
+                restartedRenderingRead = true;
+            }
         }
 
         if (cpuAccessSelected && !selected && !cpuAccessRead && resetReleased)
@@ -75,7 +80,7 @@ internal sealed partial class Rp2C02G
         }
 
         cpuAccessSelected = selected;
-        return selected && cpuAccessRead ? cpuReadData : null;
+        return (selected && cpuAccessRead ? cpuReadData : null, restartedRenderingRead);
     }
 
     public void LatchSelectedControlWrite()

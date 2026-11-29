@@ -96,8 +96,9 @@ internal sealed class Motherboard
         // /CS can start a PPU register access at the same timestamp as a raster dot.
         // Held OUT0 can reload the controllers between CPU bus strobes.
         bool controllerLoad = ControllerParallelLoad;
+        bool restartedRenderingRead = false;
         if (Cpu.PublishCpuBusStrobe())
-            SettleCpuMemoryPins(controllerLoad);
+            restartedRenderingRead = SettleCpuMemoryPins(controllerLoad);
         else
         {
             Ppu.AdvanceCpuPortTime(MasterTransition);
@@ -119,7 +120,7 @@ internal sealed class Motherboard
             }
         }
         // A CPU /CS release can restart the PPUDATA read strobe between raster dots.
-        if (Ppu.DotBoundary || Cpu.CpuCycleBoundary)
+        if (Ppu.DotBoundary || restartedRenderingRead)
         {
             Ppu.DriveMemoryPins();
             SettlePpuMemoryPins();
@@ -145,10 +146,10 @@ internal sealed class Motherboard
 
     public void SettleCpuMemoryPins() => SettleCpuMemoryPins(ControllerParallelLoad);
 
-    internal void SettleCpuMemoryPins(bool controllerLoad) =>
+    internal bool SettleCpuMemoryPins(bool controllerLoad) =>
         SettleCpuMemoryPins(Cpu.ExternalAddress, Cpu.ExternalRead, Cpu.M2High, controllerLoad);
 
-    internal void SettleCpuMemoryPins(ushort address, bool read, bool accessSelected, bool controllerLoad)
+    internal bool SettleCpuMemoryPins(ushort address, bool read, bool accessSelected, bool controllerLoad)
     {
         // M2 qualifies all three external ranges, including PPU and WRAM mirrors.
         // PRG is selected on writes as well as reads and can contend with the CPU.
@@ -164,7 +165,7 @@ internal sealed class Motherboard
             Wram.HoldWriteWindow(wramAddress);
         else
             Wram.CloseWriteWindow(CpuData);
-        byte? registerRead = Ppu.SettleCpuPort(PpuRegistersSelected, address, read, MasterTransition);
+        var (registerRead, restartedRenderingRead) = Ppu.SettleCpuPort(PpuRegistersSelected, address, read, MasterTransition);
         if (WramSelected && read)
             cpuMemoryDataDriver.Drive(Wram.ReadPhysicalByte(wramAddress));
         else if (ProgramRomSelected && Cartridge is NromBoard cartridge)
@@ -177,6 +178,7 @@ internal sealed class Motherboard
 
         ResolveCpuDataPins(read);
         Ppu.LatchSelectedControlWrite();
+        return restartedRenderingRead;
     }
 
     internal void SettleControllerPorts(int readPort, bool parallelLoad)

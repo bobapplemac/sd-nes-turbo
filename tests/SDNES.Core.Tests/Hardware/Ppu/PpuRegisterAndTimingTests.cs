@@ -481,7 +481,7 @@ public sealed partial class PpuRegisterAndTimingTests
         private void SelectRegister(byte register, bool read, ulong? sampleTransition = null)
         {
             if (Ppu.SettleCpuPort(selected: true, (ushort)(0x2000 | register), read,
-                sampleTransition ?? Board.MasterTransition) is byte data)
+                sampleTransition ?? Board.MasterTransition).ReadData is byte data)
                 ppuReadDriver.Drive(data);
             else
                 ppuReadDriver.Release();

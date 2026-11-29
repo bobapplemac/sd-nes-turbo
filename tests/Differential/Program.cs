@@ -19,6 +19,7 @@ byte[] image = args[3] switch
 {
     "render" => BenchmarkFixture.MakeNromImage(),
     "transfers" => MakeTransferFixture(),
+    "rendering-read" => MakeRenderingReadFixture(),
     var path => File.ReadAllBytes(path)
 };
 var board = new Motherboard(CartridgeImageLoader.Load(image), ppuStartupOffset: offset);
@@ -144,6 +145,21 @@ static byte[] MakeTransferFixture()
     image[prg + 0x0102] = 0x40;
     image[prg + 0x3FFA] = 0x00;
     image[prg + 0x3FFB] = 0x81;
+    return image;
+}
+
+static byte[] MakeRenderingReadFixture()
+{
+    byte[] image = BenchmarkFixture.MakeNromImage();
+    const int prg = 16;
+    int loop = Array.IndexOf(image, (byte)0x4C, prg);
+    byte[] program =
+    [
+        0xAD, 0x07, 0x20, // Read PPUDATA while the renderer is fetching.
+        0x95, 0x00, 0xE8, // Leave successive CPU-visible samples in WRAM.
+        0x4C, (byte)(loop - prg), 0x80
+    ];
+    program.CopyTo(image, loop);
     return image;
 }
 

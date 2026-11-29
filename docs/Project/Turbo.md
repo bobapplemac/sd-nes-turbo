@@ -2760,6 +2760,84 @@ on the bare board and 0.6% on the complete machine, with overlapping
 ranges. The single desktop pair used 0.75 more worker CPU seconds while
 sustaining native delivery.
 
+### PPU memory publication at raster and register edges
+
+CPU-port settlement reports whether closing a rendering-time PPUDATA
+read restarted the PPU memory sequence. The board refreshes the PPU
+memory drives on raster dots and on those read restarts. Ordinary CPU
+boundaries between dots leave the drives alone. Reset still republishes
+the memory pins, and a pending AD change can still settle while ALE is
+held.
+
+The `rendering-read` differential workload repeatedly reads `$2007`
+with rendering enabled and stores the CPU-visible samples in WRAM. Pass
+it to `Compare.ps1` via `-Workloads` to include it in a comparison.
+The existing render and transfer workloads matched all 392 checkpoints.
+The new workload matched another 196 across all four startup alignments.
+All 389 fixture-enabled Release tests passed. The video and WAV hashes
+matched at every alignment, and native AccuracyCoin matched the
+canonical 147/147 result with zero skips.
+
+The headless benchmark also accepts an optional PPU startup offset after
+the warmup count. It records the offset in each result so coincident and
+noncoincident raster and CPU boundaries can be compared separately.
+
+#### Warmed headless execution
+
+Two pairs per workload and alignment ran in opposite order, using the
+same benchmark binary with the corresponding core DLL. Each run warmed
+up for 768 million transitions and measured 384 million. Offset 0
+aligns CPU cycle boundaries and raster dots. Offset 4 puts those
+boundaries between dots.
+
+| Workload and offset | Median throughput, control to candidate (million/s) | Median calling-thread CPU, control to candidate (seconds) |
+| --- | ---: | ---: |
+| Bare board, 0 | 86.81 to 89.27 | 4.445 to 4.320 |
+| Bare board, 4 | 80.97 to 85.69 | 4.758 to 4.492 |
+| Complete machine, 0 | 76.70 to 75.89 | 5.023 to 5.078 |
+| Complete machine, 4 | 68.64 to 71.59 | 5.602 to 5.383 |
+
+Both offset-4 pairs favored the candidate in each workload. The
+complete-machine offset-0 comparison was effectively flat in one pair
+and slower in the other. Allocation and collections matched in each
+workload and alignment.
+
+#### Cold desktop startup
+
+Two Windows local NROM pairs used the default startup alignment and
+immediate tiering in both builds. Opening throughput moved from 40.92
+to 40.83 million transitions/s in the first pair and from 40.91 to
+40.94 in the reverse pair. Readiness moved from 1,115 to 1,152 ms and
+from 1,125 to 1,107 ms after managed entry. The first frame was observed
+342 to 361 ms and 334 to 339 ms after readiness. Worst startup poll
+deficit was 204–223 ms across the four runs. Each reported zero video
+transport drops and zero SDL estimated missing input samples. These
+estimates describe SDL stream input.
+
+#### Sustained desktop delivery
+
+Each sustained trial started after 12 simulated seconds of warmup. All
+four held native pacing with zero SDL shortfalls, PCM skips, queue
+overruns, and video transport drops. The first control recorded one
+frame omission. The other three recorded zero.
+
+| Build | Wall seconds | Worker CPU seconds | Process CPU seconds | Generated / submitted frames | Sampled queued PCM range | Worst poll deficit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| First control | 60.057 | 42.25 | 47.33 | 3,609 / 3,609 | 1,418–2,847 | 2.05 ms |
+| First candidate | 60.015 | 44.02 | 49.70 | 3,607 / 3,607 | 1,348–2,805 | 1.87 ms |
+| Reverse candidate | 60.030 | 41.64 | 46.50 | 3,608 / 3,607 | 1,522–2,794 | 1.76 ms |
+| Reverse control | 60.099 | 41.83 | 46.44 | 3,612 / 3,611 | 1,315–2,836 | 2.29 ms |
+
+The candidate delivered all 80 changes in the warmed authored input
+probe, with 8.56 ms median and 16.11 ms 95th-percentile key-to-draw-list
+timings.
+
+The change is retained for tying memory publication to the events that
+can change the drives and reducing warmed core CPU time at offset 4.
+The first desktop pair used 1.77 more worker CPU seconds. The reverse
+pair used 0.19 fewer. The two pairs establish sustained native delivery
+at the default offset and show mixed CPU results.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -2767,13 +2845,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Controller reload split |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | PPU memory publication |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,375** |
+| **Core total** | **5,983** | **5,417** | **5,382** |
 | CPU | 1,650 | 1,659 | 1,649 |
-| PPU | 1,366 | 1,362 | 1,329 |
+| PPU | 1,366 | 1,362 | 1,334 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 548 |
+| Board and bus code | 642 | 603 | 550 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |
