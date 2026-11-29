@@ -1784,6 +1784,47 @@ Bare-board throughput fell from 78.33 to 74.29 million/s and from
 The restored default build passed all 383 fixture-enabled Release
 tests and the Windows keyboard press and release smoke test.
 
+### ReadyToRun desktop startup trial
+
+The Windows x64 benchmark was published twice from the same
+source as a framework-dependent app. The candidate set
+`PublishReadyToRun=true`. Its core DLL contained a managed native
+header, grew from 141,312 to 339,968 bytes, and retained IL. The
+full publish grew from 137.65 to 152.79 MB. Both builds used
+the runtime's default tiered compilation settings.
+[ReadyToRun deployment](https://learn.microsoft.com/en-us/dotnet/core/deploying/ready-to-run)
+
+In three interleaved opening-window pairs, each measured roughly
+48 million transitions after the standard 2.2-million-transition
+warmup. Median throughput rose from 21.40 to 26.95 million
+transitions/s. Median SDL shortfalls fell from 133 to 107, and
+median estimated missing audio fell from 52,562 to 26,626 samples.
+Each ReadyToRun run dropped one video frame in transport. Each
+ordinary-build run had zero transport drops.
+
+The full publish's two 30-second local pairs moved from 41.96
+to 40.81 million transitions/s and from 41.61 to 41.20
+million/s. SDL shortfalls rose from 91 to 249 and from 112 to
+191. The authored pair moved from 42.47 to 41.14 million/s
+and from 38 to 225 shortfalls. Each precompiled run dropped
+one video frame in transport. The full ReadyToRun publish
+was discarded.
+
+A second candidate replaced only `SDNES.Core.dll` in a copy of
+the ordinary publish. The two 30-second local pairs moved from
+41.91 to 42.62 million transitions/s and from 42.30 to 42.41
+million/s. Estimated missing SDL input fell from 33,011 to 5,601
+samples and from 20,062 to 12,856. Runner CPU time fell in both
+pairs. The candidate dropped three video frames in transport in
+each run.
+
+The core-only authored pair moved from 42.46 to 41.81 million/s,
+and SDL shortfalls rose from 35 to 134. It also dropped one
+video frame in transport. Neither publish variant was adopted.
+
+The ordinary Windows publish passed the keyboard press and release
+smoke test. All 383 fixture-enabled Release tests passed.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
