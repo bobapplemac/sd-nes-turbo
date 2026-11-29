@@ -1,5 +1,11 @@
 using Microsoft.Diagnostics.Tracing;
 
+if (args is ["--jit-timeline", var tracePath, var readyUtc])
+{
+    JitTimeline.Report(tracePath, DateTime.Parse(readyUtc).ToUniversalTime());
+    return;
+}
+
 if (args.Length is < 1 or > 4)
     throw new ArgumentException("Supply a .nettrace file, optionally the start UTC, end UTC and simulation OS thread ID.");
 

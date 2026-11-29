@@ -20,6 +20,8 @@
   <ItemGroup>
     <!-- Keep the short-lived 122,880-byte pixel arrays off the large object heap. -->
     <RuntimeHostConfigurationOption Include="System.GC.LOHThreshold" Value="131072" />
+    <!-- Allow core methods to tier up while the desktop is still starting. -->
+    <RuntimeHostConfigurationOption Include="System.Runtime.TieredCompilation.CallCountingDelayMs" Value="0" />
     <None Include="../../LICENSE" Link="LICENSE" CopyToPublishDirectory="PreserveNewest" />
     <None Update="THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
     <None Update="SDL-LICENSE.txt" Link="third-party/SDL-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />

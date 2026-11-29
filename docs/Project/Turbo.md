@@ -2605,6 +2605,104 @@ probe, with median and 95th-percentile key-to-draw times of
 write-window closure and fewer idle CIRAM mappings. The core
 throughput and desktop CPU comparisons show mixed results.
 
+### Earlier tiered compilation during desktop startup
+
+The desktop app and its benchmark set
+`System.Runtime.TieredCompilation.CallCountingDelayMs` to zero. Quick
+JIT and tiered compilation remain enabled. The setting is scoped to the
+desktop host, so the CLI and headless core benchmarks retain their
+runtime defaults. The comparison used the same Release binaries with the
+setting overridden through `DOTNET_TC_CallCountingDelayMs` on Windows
+with .NET 10.0.12. The runtime can defer call counting again while it sees
+startup activity. [Runtime defaults](https://github.com/dotnet/runtime/blob/v10.0.12/src/coreclr/inc/clrconfigvalues.h#L439-L453) [Runtime configuration reader](https://github.com/dotnet/runtime/blob/v10.0.12/src/coreclr/vm/eeconfig.cpp#L590-L610)
+
+#### Cold desktop startup
+
+Each trial started a fresh process and recorded the opening five seconds
+of emulation. The two local NROM pairs used default/immediate and then
+immediate/default order. The authored NROM pair used default/immediate
+order.
+
+| Workload | Default to immediate, million transitions/s | Default to immediate, SDL estimated missing samples | Default to immediate, readiness (ms) | Default to immediate, first frame observed after readiness (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Local NROM, first pair | 30.37 to 40.93 | 47,119 to 0 | 1,118 to 1,112 | 340 to 353 |
+| Local NROM, reverse pair | 35.89 to 40.92 | 18,037 to 0 | 1,056 to 1,114 | 328 to 338 |
+| Authored NROM | 34.44 to 40.90 | 21,811 to 0 | 1,045 to 1,108 | 328 to 348 |
+
+All six runs had zero video transport drops. The immediate setting cleared
+every reported SDL stream shortfall request in these trials. These are
+SDL estimates of missing input samples. Audible underruns were not
+independently measured. The change improved progress through the opening
+window, while readiness was 58–63 ms later in two pairs and the first
+frame was observed 10–21 ms later in all three. The worst individual
+startup poll deficit was 186–197 ms with the default and 208–214 ms
+with immediate tiering.
+
+In a separate EventPipe pair, optimized `Advance`, `StepClockEdge`, and
+`SettlePpuMemoryPins` loaded 2.58–2.59 seconds after readiness with the
+default delay and 128–138 ms after readiness with immediate tiering.
+The default trace showed repeated call-counting delays after readiness.
+`RunMachine` on-stack replacement loaded within 29 ms in both traces.
+The comparison associates the opening throughput improvement with
+earlier promotion of the hot callees. The instrumented immediate run
+recorded four opening video transport drops. Delivery comparisons use
+the uninstrumented trials. To reproduce the timeline, collect CLR JIT
+and compilation events with `Microsoft-Windows-DotNETRuntime:0x1000000010:5`
+and run `TraceReport --jit-timeline <tracePath> <readyUtc>`, using the UTC
+window start from the startup row of the desktop CSV.
+
+#### Sustained desktop delivery
+
+Measurement followed 12 simulated seconds of warmup. All four local
+windows held 42.95 million transitions/s at native pacing, with zero SDL
+shortfalls, queue overruns, video transport drops and skipped PCM. Each
+window lasted 60.0–60.1 wall seconds. Each generated and submitted
+3,607–3,608 frames. Sampled PCM depth across the four runs was
+1,359–2,882 and worst per-poll pacing deficit was 2.23–2.34 ms.
+
+| Workload | Default to immediate, worker CPU seconds | Default to immediate, process CPU seconds |
+| --- | ---: | ---: |
+| Local NROM, first pair | 42.80 to 42.08 | 47.94 to 47.05 |
+| Local NROM, reverse pair | 41.89 to 44.31 | 46.97 to 49.66 |
+| Authored NROM, 30.1 wall seconds | 18.13 to 19.13 | 20.95 to 21.72 |
+
+The authored sustained pair generated 1,808 frames in each run,
+submitted 1,807 and 1,808 frames, and had zero SDL shortfalls, queue
+overruns and video transport drops. The sustained CPU comparisons are
+mixed. The setting is retained for the repeatable improvement in opening
+emulation progress and SDL stream delivery on Windows.
+
+The generated desktop and benchmark runtime configurations both contain
+the setting. Without an environment override, the packaged setting on
+Windows reached 40.90 million transitions/s in the opening and had zero
+SDL shortfalls. In a 60.089-second sustained window it ran at 42.95
+million transitions/s, used 41.86 worker and 47.05 process CPU seconds,
+and generated and submitted 3,611 frames. There were zero SDL
+shortfalls, audio queue overruns and video transport drops. Sampled PCM
+depth was 1,323–3,292 and the worst poll pacing deficit was 2.36 ms.
+Live audio controls passed on Windows and on Ubuntu under WSLg.
+
+One local NROM pair on WSLg with .NET 10.0.15 and PulseAudio went
+from 36.43 to 39.45 million transitions/s in the opening. SDL
+reported 41 shortfall requests and 15,277 estimated missing input
+samples with the default and zero with the configured setting.
+Readiness moved from 1,273 to 1,346 ms and the first frame was
+observed 279 and 287 ms after readiness. The sustained windows
+lasted 60.001 and 60.083 seconds and held native pacing. Worker
+CPU time was 47.48 and 48.16 seconds and process CPU time was
+52.82 and 53.49 seconds. Both windows submitted every generated
+frame, with 3,606 and 3,611 frames respectively, and recorded zero
+SDL shortfalls, audio queue overruns and video transport drops.
+Sampled PCM depth was 1,619–2,818 and 1,620–2,875. The worst poll
+pacing deficit was 1.15 and 1.09 ms. This is one cross-platform
+comparison of the generated configurations.
+
+The configured Windows build delivered all 80 input changes in the
+authored probe after 12 seconds of warmup. Key to updated draw list
+was 8.78 ms at the median and 16.04 ms at the 95th percentile.
+All 388 fixture-enabled Release tests passed. Native AccuracyCoin
+matched the canonical 147/147 result page with zero skips.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and

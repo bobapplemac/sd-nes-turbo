@@ -7,8 +7,9 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Match the desktop executable's frame-allocation policy. -->
+    <!-- Match the desktop executable's frame-allocation and tiering settings. -->
     <RuntimeHostConfigurationOption Include="System.GC.LOHThreshold" Value="131072" />
+    <RuntimeHostConfigurationOption Include="System.Runtime.TieredCompilation.CallCountingDelayMs" Value="0" />
     <ProjectReference Include="../Headless/Headless.csproj" />
     <ProjectReference Include="../../../src/SDNES.Desktop/SDNES.Desktop.csproj" />
     <PackageReference Include="Avalonia.BuildServices" Version="11.3.2" ExcludeAssets="all" PrivateAssets="all" />
