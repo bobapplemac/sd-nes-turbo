@@ -321,12 +321,11 @@ public sealed class DmaTests
         CloseCycle(board);
         Assert.IsTrue(board.Cpu.DmaGetCycle);
         board.Controller1!.PressedButtons = ControllerButtons.A;
-        board.Out0.Value = true;
-        board.SettleCpuMemoryPins();
+        board.SettleCpuMemoryPins(controllerLoad: true);
         board.Cpu.Core.PrepareOpcodeFetchAt(0x8000);
         board.Cpu.DriveCpuBusPins();
         board.SettleCpuMemoryPins();
-        Assert.IsFalse(board.Out0.Value);
+        Assert.AreEqual((byte)0, board.Cpu.ControllerOutputs);
 
         var dmc = board.Cpu.Apu.Dmc;
         dmc.LatchRateControl(0x0F);

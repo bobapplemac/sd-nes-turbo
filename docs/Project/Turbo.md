@@ -637,3 +637,21 @@ Run the Windows desktop benchmark with
 pause, muted half speed, return to native speed, warm reset and power-off.
 The smoke test checks the SDL stream and live reader during these
 transitions.
+
+### Scalar CPU controller output
+
+The CPU now exposes its three-bit controller output latch directly.
+Writes still publish on the existing PUT boundary. The motherboard
+uses bit zero for the controller load throughout the held interval.
+The GET and PUT tests verify the full value and its retention through
+warm reset. The differential harness now compares all three bits
+against the independently built reference and drives all three high
+in the transfer workload.
+
+Both differential workloads and public video and WAV replays matched
+at every startup alignment. The fixture-enabled Release suite passed
+379 cases, and native AccuracyCoin matched the canonical 147/147
+result page. Three interleaved Release pairs at 96 million transitions
+moved median bare-board, manual machine and runner throughput from
+65.90, 54.91 and 53.96 million transitions/s to 66.35, 55.22 and
+53.57 million/s, respectively. The measured ranges overlapped.

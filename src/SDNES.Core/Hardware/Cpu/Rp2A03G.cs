@@ -14,9 +14,6 @@ internal sealed partial class Rp2A03G(
     Signal busValid,
     Signal controllerRead1N,
     Signal controllerRead2N,
-    Signal out0,
-    Signal out1,
-    Signal out2,
     bool resetReleaseStartsOnGet = true)
 {
     internal const int MasterTransitionsPerCpuCycle = 24;
@@ -31,7 +28,6 @@ internal sealed partial class Rp2A03G(
     private readonly DataBusDriver dataDriver = dataBus.ConnectDriver();
     private bool previousResetN = resetN.Value;
     private byte internalRetainedData;
-    private byte controllerOutputLatch;
     private byte? pendingControllerOutput;
 
     public CpuCore Core { get; } = new();
@@ -41,6 +37,7 @@ internal sealed partial class Rp2A03G(
     public bool ExternalTransferCompleted { get; private set; }
     public bool DmaGetCycle { get; private set; } = true;
     public byte InternalRetainedData => internalRetainedData;
+    public byte ControllerOutputs { get; private set; }
 
     public int TransitionsToNextStrobe => CpuCyclePhase switch
     {
@@ -71,7 +68,7 @@ internal sealed partial class Rp2A03G(
         if (!DmaGetCycle && pendingControllerOutput is byte nextControllerOutput)
         {
             // OUT0–2 publish only when the APU phase enters PUT.
-            controllerOutputLatch = nextControllerOutput;
+            ControllerOutputs = nextControllerOutput;
             pendingControllerOutput = null;
         }
     }
@@ -101,7 +98,7 @@ internal sealed partial class Rp2A03G(
 
     public bool DriveCpuBusPinsForCurrentPhase()
     {
-        // Address, R/W and OUT0–2 latch at cycle closure. M2 and write data
+        // Address and R/W latch at cycle closure. M2 and write data
         // have separate strobes. The pins hold their levels between these phases.
         if (!(CpuCycleBoundary || CpuCyclePhase == M2RisePhase ||
             (CpuCyclePhase == WriteDriveStartPhase && !read.Value)))
@@ -133,9 +130,6 @@ internal sealed partial class Rp2A03G(
         ushort internalReadAddress = InternalReadAddress;
         controllerRead1N.Value = !(reading && internalReadAddress == Controller1Address);
         controllerRead2N.Value = !(reading && internalReadAddress == Controller2Address);
-        out0.Value = (controllerOutputLatch & 1) != 0;
-        out1.Value = (controllerOutputLatch & 2) != 0;
-        out2.Value = (controllerOutputLatch & 4) != 0;
 
         if (resetReleased && !isReadCycle && CpuCyclePhase >= WriteDriveStartPhase)
             dataDriver.Drive(busOwner == CpuBusOwner.OamWrite ? oamBufferedByte!.Value : Core.BusWriteData);

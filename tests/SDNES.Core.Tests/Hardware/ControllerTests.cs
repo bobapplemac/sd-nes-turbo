@@ -15,11 +15,9 @@ public sealed class ControllerTests
         board.Controller2!.PressedButtons = ControllerButtons.B;
         SeedCpuBus(board.CpuData);
 
-        board.Out0.Value = true;
-        board.SettleCpuMemoryPins();
-        Assert.AreEqual((byte)0xA1, ReadPort(board, board.ControllerRead1N));
-        Assert.AreEqual((byte)0xA1, ReadPort(board, board.ControllerRead1N));
-        board.Out0.Value = false;
+        board.SettleCpuMemoryPins(controllerLoad: true);
+        Assert.AreEqual((byte)0xA1, ReadPort(board, board.ControllerRead1N, controllerLoad: true));
+        Assert.AreEqual((byte)0xA1, ReadPort(board, board.ControllerRead1N, controllerLoad: true));
         board.SettleCpuMemoryPins();
         board.Controller1.PressedButtons = ControllerButtons.None;
 
@@ -37,9 +35,7 @@ public sealed class ControllerTests
     {
         var board = new Motherboard();
         board.Controller1!.PressedButtons = ControllerButtons.A;
-        board.Out0.Value = true;
-        board.SettleCpuMemoryPins();
-        board.Out0.Value = false;
+        board.SettleCpuMemoryPins(controllerLoad: true);
         board.SettleCpuMemoryPins();
 
         board.ControllerRead1N.Value = false;
@@ -94,19 +90,19 @@ public sealed class ControllerTests
                 break;
         }
         Assert.AreEqual((ushort)0x4016, board.CpuAddress.Value);
-        Assert.IsFalse(board.Out0.Value);
+        Assert.AreEqual((byte)0, board.Cpu.ControllerOutputs);
         bool writeOnGet = board.Cpu.DmaGetCycle;
         Assert.AreEqual(!addThreeCycleInstruction, writeOnGet);
         for (int edge = 0; edge < 12; edge++)
             board.StepClockEdge();
 
-        Assert.AreEqual(writeOnGet, board.Out0.Value);
+        Assert.AreEqual(writeOnGet ? (byte)7 : (byte)0, board.Cpu.ControllerOutputs);
         if (!writeOnGet)
         {
             for (int edge = 0; edge < 24; edge++)
                 board.StepClockEdge();
         }
-        Assert.IsTrue(board.Out0.Value && board.Out1.Value && board.Out2.Value);
+        Assert.AreEqual((byte)7, board.Cpu.ControllerOutputs);
         Assert.IsFalse(board.Cpu.DmaGetCycle);
 
         board.Controller1!.PressedButtons = ControllerButtons.A;
@@ -116,6 +112,16 @@ public sealed class ControllerTests
         Assert.AreEqual(1, board.Cpu.CpuCyclePhase);
         Assert.AreEqual((byte)0xFE, board.Controller1.ShiftRegister);
         Assert.AreEqual((byte)0x7F, board.Controller2.ShiftRegister);
+
+        board.Reset.RequestWarmReset();
+        while (!board.Cpu.CpuCycleBoundary)
+            board.StepClockEdge();
+        Assert.IsFalse(board.Reset.ResetN.Value);
+        Assert.AreEqual((byte)7, board.Cpu.ControllerOutputs);
+        for (int edge = 0; edge < 24; edge++)
+            board.StepClockEdge();
+        Assert.IsTrue(board.Reset.ResetN.Value);
+        Assert.AreEqual((byte)7, board.Cpu.ControllerOutputs);
     }
 
     private static void SeedCpuBus(DataBus8 bus)
@@ -128,13 +134,13 @@ public sealed class ControllerTests
         bus.Resolve();
     }
 
-    private static byte ReadPort(Motherboard board, Signal readEnableN)
+    private static byte ReadPort(Motherboard board, Signal readEnableN, bool controllerLoad = false)
     {
         readEnableN.Value = false;
-        board.SettleCpuMemoryPins();
+        board.SettleCpuMemoryPins(controllerLoad);
         byte sample = board.CpuData.Value;
         readEnableN.Value = true;
-        board.SettleCpuMemoryPins();
+        board.SettleCpuMemoryPins(controllerLoad);
         return sample;
     }
 }

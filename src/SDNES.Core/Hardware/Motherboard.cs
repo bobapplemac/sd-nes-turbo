@@ -29,9 +29,6 @@ internal sealed class Motherboard
     public Signal CartridgeIrqN { get; } = new() { Value = true };
     public Signal ControllerRead1N { get; } = new() { Value = true };
     public Signal ControllerRead2N { get; } = new() { Value = true };
-    public Signal Out0 { get; } = new();
-    public Signal Out1 { get; } = new();
-    public Signal Out2 { get; } = new();
 
     public AddressBus16 PpuUpperAddress { get; } = new();
     public DataBus8 PpuAddressData { get; } = new() { SignalId = PpuAddressDataSignalId };
@@ -60,7 +57,7 @@ internal sealed class Motherboard
         bool resetReleaseStartsOnGet = true)
     {
         Cpu = new Rp2A03G(Reset.ResetN, NmiN, CartridgeIrqN, CpuAddress,
-            CpuData, CpuRead, M2, M2Driven, CpuBusValid, ControllerRead1N, ControllerRead2N, Out0, Out1, Out2,
+            CpuData, CpuRead, M2, M2Driven, CpuBusValid, ControllerRead1N, ControllerRead2N,
             resetReleaseStartsOnGet);
         Ppu = new Rp2C02G(Reset.ResetN, NmiN, CpuAddress, CpuData, CpuRead,
             PpuCpuChipSelectN, PpuUpperAddress, PpuAddressData, PpuAle, PpuReadN, PpuWriteN, ppuStartupOffset);
@@ -106,8 +103,10 @@ internal sealed class Motherboard
 
         // /CS can start a PPU register access at the same timestamp as a raster dot.
         // Held OUT0 can reload the controllers between CPU bus strobes.
-        if (Cpu.DriveCpuBusPinsForCurrentPhase() || Out0.Value)
-            SettleCpuMemoryPins();
+        bool cpuPinsChanged = Cpu.DriveCpuBusPinsForCurrentPhase();
+        bool controllerLoad = ControllerParallelLoad;
+        if (cpuPinsChanged || controllerLoad)
+            SettleCpuMemoryPins(controllerLoad);
         else
             Ppu.AdvanceCpuPortTime(MasterTransition);
         Ppu.AdvanceDot();
@@ -142,7 +141,11 @@ internal sealed class Motherboard
         Ppu.DriveNmiPin();
     }
 
-    public void SettleCpuMemoryPins()
+    private bool ControllerParallelLoad => (Cpu.ControllerOutputs & 1) != 0;
+
+    public void SettleCpuMemoryPins() => SettleCpuMemoryPins(ControllerParallelLoad);
+
+    internal void SettleCpuMemoryPins(bool controllerLoad)
     {
         // M2 qualifies all three external ranges, including PPU and WRAM mirrors.
         // PRG is selected on writes as well as reads and can contend with the CPU.
@@ -160,7 +163,6 @@ internal sealed class Motherboard
             wramDataDriver.Release();
         Ppu.SampleCpuPortPins(MasterTransition);
         Cartridge?.DriveProgramData(address, !CartridgeRomSelectN.Value);
-        bool controllerLoad = Out0.Value;
         SettleControllerPort(Controller1, controller1DataDriver, controllerLoad, !ControllerRead1N.Value);
         SettleControllerPort(Controller2, controller2DataDriver, controllerLoad, !ControllerRead2N.Value);
 

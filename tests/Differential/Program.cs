@@ -132,7 +132,7 @@ static byte[] MakeTransferFixture()
         0xA9, 0x00, 0x8D, 0x12, 0x40, 0x8D, 0x13, 0x40,
         0xA9, 0x11, 0x8D, 0x15, 0x40,
         0xA9, 0x02, 0x8D, 0x14, 0x40,   // OAM DMA from WRAM.
-        0xA9, 0x01, 0x8D, 0x16, 0x40,   // Latch both controllers.
+        0xA9, 0x07, 0x8D, 0x16, 0x40,   // Exercise all outputs while latching both controllers.
         0xA9, 0x00, 0x8D, 0x16, 0x40,
         0xA2, 0x08,                     // Read one full serial packet.
         0xAD, 0x16, 0x40, 0x95, 0x00, 0xCA, 0xD0, 0xF8,
@@ -159,7 +159,7 @@ internal readonly record struct CpuBehavior(
     ushort Pc, byte A, byte X, byte Y, byte Stack, byte Status, bool OpcodeFetch,
     bool Reset, bool Nmi, bool NmiAccepted, bool IrqSampled, bool IrqAccepted,
     bool Held, bool OamRead, bool OamWrite, bool DmcRead, bool Get,
-    byte? OamOffset, byte? OamData, bool ControllerStrobe, byte Controller1, byte Controller2);
+        byte? OamOffset, byte? OamData, byte ControllerOutputs, byte Controller1, byte Controller2);
 
 internal readonly record struct PpuBehavior(
     int Scanline, int Dot, bool OddFrame, bool Vblank, bool SpriteZeroHit, bool Overflow,
@@ -184,8 +184,11 @@ internal readonly record struct SettledBehavior(
         bool ppuMemoryActive = ppuRead || ppuWrite;
 #if TURBO_SCHEDULER
         ushort ppuAddress = board.PpuMemoryAddress;
+        byte controllerOutputs = cpu.ControllerOutputs;
 #else
         ushort ppuAddress = board.PpuMemoryAddress.Value;
+        byte controllerOutputs = (byte)((board.Out0.Value ? 1 : 0)
+            | (board.Out1.Value ? 2 : 0) | (board.Out2.Value ? 4 : 0));
 #endif
         return new(
             new(board.CpuAddress.Value, board.CpuRead.Value, board.M2.Value,
@@ -195,7 +198,7 @@ internal readonly record struct SettledBehavior(
                 core.OpcodeFetchPending, !board.Reset.ResetN.Value, !board.NmiN.Value,
                 core.NmiAccepted, core.IrqLevelSampled, core.IrqAccepted, cpu.CoreReadHeld,
                 cpu.OamDmaReading, cpu.OamDmaWriting, cpu.DmcDmaReading, cpu.DmaGetCycle,
-                cpu.OamDmaSourceOffset, cpu.OamDmaBufferedByte, board.Out0.Value,
+                cpu.OamDmaSourceOffset, cpu.OamDmaBufferedByte, controllerOutputs,
                 board.Controller1!.ShiftRegister, board.Controller2!.ShiftRegister),
             new(ppu.Scanline, ppu.Dot, ppu.OddFrame, ppu.Vblank, ppu.SpriteZeroHit, ppu.SpriteOverflow,
                 ppuRead, ppuWrite, ppuMemoryActive ? ppuAddress : null,
