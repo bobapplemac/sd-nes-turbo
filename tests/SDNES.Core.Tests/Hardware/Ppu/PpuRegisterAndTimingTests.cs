@@ -264,7 +264,7 @@ public sealed partial class PpuRegisterAndTimingTests
         fixture.AdvanceDots(64);
         Assert.IsTrue(fixture.Board.PpuAle.Value);
         Assert.AreEqual(writeBeforeCopy ? 0x0400 : 0, fixture.Board.PpuMemoryAddress & 0x0400);
-        Assert.AreEqual(writeBeforeCopy, fixture.Board.CiramA10.Value);
+        Assert.AreEqual(writeBeforeCopy, (fixture.Board.CiramAddress & 0x0400) != 0);
     }
 
     [TestMethod]

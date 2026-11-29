@@ -1,4 +1,5 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using SDNES.Cartridges;
 using SDNES.Hardware;
 
 namespace SDNES.Tests.Hardware;
@@ -25,7 +26,7 @@ public sealed class MotherboardTests
     [TestMethod]
     public void WarmResetPreservesNaturalCpuWriteAndCancelsUnfinishedPpuWrite()
     {
-        var motherboard = new Motherboard();
+        var motherboard = CreateBoardWithVerticalMirroring();
         motherboard.AdvanceSharedResetAtCpuBoundary();
         DataBusDriver cpuData = motherboard.CpuData.ConnectDriver();
         DataBusDriver ppuAddressData = motherboard.PpuAddressData.ConnectDriver();
@@ -39,7 +40,6 @@ public sealed class MotherboardTests
         motherboard.PpuAle.Value = true;
         ppuAddressData.Drive(0x27);
         motherboard.SettlePpuMemoryPins();
-        motherboard.CiramChipEnableN.Value = false;
         motherboard.PpuAle.Value = false;
         motherboard.PpuWriteN.Value = false;
         ppuAddressData.Drive(0xA5);
@@ -69,12 +69,10 @@ public sealed class MotherboardTests
     [TestMethod]
     public void PpuWriteClosesBeforeNextAddressReplacesSettledAd()
     {
-        var motherboard = new Motherboard();
+        var motherboard = CreateBoardWithVerticalMirroring();
         motherboard.AdvanceSharedResetAtCpuBoundary();
         DataBusDriver ppuAddressData = motherboard.PpuAddressData.ConnectDriver();
-        motherboard.PpuUpperAddress.Value = 0x2000;
-        motherboard.CiramChipEnableN.Value = false;
-        motherboard.CiramA10.Value = true;
+        motherboard.PpuUpperAddress.Value = 0x2400;
         motherboard.PpuAle.Value = true;
         ppuAddressData.Drive(0x27);
         motherboard.SettlePpuMemoryPins();
@@ -89,9 +87,12 @@ public sealed class MotherboardTests
         ppuAddressData.Drive(0x28);
         motherboard.SettlePpuMemoryPins();
 
-        Assert.AreEqual((ushort)0x2028, motherboard.PpuMemoryAddress);
+        Assert.AreEqual((ushort)0x2428, motherboard.PpuMemoryAddress);
         Assert.AreEqual((byte)0x28, motherboard.PpuAddressData.Value);
         Assert.AreEqual((byte)0xA5, motherboard.Ciram.ReadPhysicalByte(0x0427));
         Assert.AreEqual((byte)0, motherboard.Ciram.ReadPhysicalByte(0x0428));
     }
+
+    private static Motherboard CreateBoardWithVerticalMirroring() => new(NromCartridge.Create(
+        NromVariant.Nrom128, NametableMirroring.Vertical, new byte[16384], new byte[8192]));
 }

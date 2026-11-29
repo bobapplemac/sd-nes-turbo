@@ -1486,6 +1486,42 @@ The independently built render and transfer probes matched at all
 and WAV replays matched at all alignments, and native AccuracyCoin
 matched the canonical 147/147 result page.
 
+### NROM nametable decode
+
+The board uses the current PPU A13 value to choose CIRAM or CHR
+ROM on each memory settlement. NROM maps the retained PPU address
+into a CIRAM offset using A11 for horizontal mirroring or A10 for
+vertical mirroring. The board still samples and captures the low
+address in the existing ALE and read sequence. When a newly asserted
+read overlaps ALE, the selected memory first drives data addressed
+by the current upper bits and the previous low byte. A closing
+CIRAM write still commits the previous offset and the settled AD byte.
+
+This removes the separate CHR select, CIRAM select, and CIRAM page
+signals and the stored CIRAM address. The focused fixtures use
+actual NROM selection and both mirroring modes. The test-only select
+readings now report the address decode directly, including at cold
+power when neither memory is driving AD.
+
+In three interleaved Windows Release JIT pairs of 384 million
+transitions, median bare-board throughput rose from 72.39 to 73.86
+million transitions/s. Three eight-second Windows local NROM pairs
+at native pacing moved from 39.67 to 39.71 million/s, with median
+estimated missing SDL input moving from 26,904 to 29,770 samples.
+The observed ranges overlapped.
+
+In one 30-second Windows pair, throughput moved from 41.81 to
+42.04 million transitions/s, or 97.9% of native speed. SDL
+shortfalls fell from 102 to 78, with estimated missing input
+falling from 36,496 to 28,636 samples. The candidate omitted one
+display frame out of 1,804 and the control submitted all 1,804.
+Neither run had transport drops, skipped PCM, or audio overruns.
+
+All 383 fixture-enabled Release tests passed with zero skips.
+The render and transfer checkpoints, video, and WAV replays matched
+the canonical reference at all four startup alignments. Native
+AccuracyCoin matched the canonical 147/147 result page.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -1493,13 +1529,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Derived M2 package |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | NROM nametable decode |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,429** |
+| **Core total** | **5,983** | **5,417** | **5,401** |
 | CPU | 1,650 | 1,659 | 1,647 |
 | PPU | 1,366 | 1,362 | 1,357 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 576 |
+| Board and bus code | 642 | 603 | 548 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |

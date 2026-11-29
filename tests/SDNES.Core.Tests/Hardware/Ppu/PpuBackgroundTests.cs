@@ -84,7 +84,7 @@ public sealed partial class PpuRegisterAndTimingTests
         Assert.AreEqual(oddFrame ? 0 : 261, fixture.Ppu.Scanline);
         Assert.AreEqual(oddFrame ? 0 : 340, fixture.Ppu.Dot);
         Assert.AreEqual(addressEdge + 8, fixture.Board.MasterTransition);
-        Assert.IsFalse(fixture.Board.PpuAle.Value || fixture.Board.PpuReadN.Value || fixture.Board.CiramChipEnableN.Value);
+        Assert.IsFalse(fixture.Board.PpuAle.Value || fixture.Board.PpuReadN.Value || !fixture.Board.CiramSelected);
         Assert.AreEqual(thirdNametableEntry, fixture.Board.PpuMemoryAddress);
         Assert.AreEqual(nametableData, fixture.Board.PpuAddressData.Value);
         Assert.AreEqual(byte.MaxValue, fixture.Board.PpuAddressData.KnownMask);

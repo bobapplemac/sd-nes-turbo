@@ -61,7 +61,7 @@ public sealed class NromBoardTests
         board.SettlePpuMemoryPins();
         Assert.AreEqual((byte)0x96, board.PpuAddressData.Value);
         Assert.AreEqual(byte.MaxValue, board.PpuAddressData.DrivenMask);
-        Assert.IsTrue(board.CiramChipEnableN.Value);
+        Assert.IsFalse(board.CiramSelected);
 
         board.PpuReadN.Value = true;
         board.SettlePpuMemoryPins();
@@ -72,8 +72,8 @@ public sealed class NromBoardTests
         {
             board.PpuUpperAddress.Value = upperAddress;
             board.SettlePpuMemoryPins();
-            addressLines.Add(board.CiramA10.Value);
-            Assert.IsFalse(board.CiramChipEnableN.Value);
+            addressLines.Add((board.CiramAddress & 0x0400) != 0);
+            Assert.IsTrue(board.CiramSelected);
         }
 
         bool[] expectedAddressLines = vertical ? [false, true, false, true] : [false, false, true, true];

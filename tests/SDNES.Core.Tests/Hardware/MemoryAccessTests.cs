@@ -1,4 +1,5 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using SDNES.Cartridges;
 using SDNES.Hardware;
 
 namespace SDNES.Tests.Hardware;
@@ -76,11 +77,15 @@ public sealed class MemoryAccessTests
     [TestMethod]
     public void CiramReadReleasesUnderEitherDisable()
     {
-        var board = new Motherboard();
-        board.CiramChipEnableN.Value = false;
+        byte[] chr = new byte[8192];
+        chr[0] = 0x7E;
+        var board = new Motherboard(NromCartridge.Create(
+            NromVariant.Nrom128, NametableMirroring.Horizontal, new byte[16384], chr));
+        board.PpuUpperAddress.Value = 0x2000;
         board.PpuReadN.Value = false;
         board.SettlePpuMemoryPins();
         Assert.AreEqual(byte.MaxValue, board.PpuAddressData.DrivenMask);
+        Assert.AreEqual((byte)0, board.PpuAddressData.Value);
 
         board.PpuReadN.Value = true;
         board.SettlePpuMemoryPins();
@@ -89,9 +94,10 @@ public sealed class MemoryAccessTests
         board.PpuReadN.Value = false;
         board.SettlePpuMemoryPins();
         Assert.AreEqual(byte.MaxValue, board.PpuAddressData.DrivenMask);
-        board.CiramChipEnableN.Value = true;
+        board.PpuUpperAddress.Value = 0;
         board.SettlePpuMemoryPins();
-        Assert.AreEqual((byte)0, board.PpuAddressData.DrivenMask);
+        Assert.AreEqual(byte.MaxValue, board.PpuAddressData.KnownMask);
+        Assert.AreEqual((byte)0x7E, board.PpuAddressData.Value);
     }
 
     [TestMethod]
