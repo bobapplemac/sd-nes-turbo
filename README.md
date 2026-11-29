@@ -105,7 +105,9 @@ Run a headless script with `dotnet run --project src/SDNES.Cli -- path/to/script
 
 Open the graphical game window on Windows with `dotnet run -c Release --project src/SDNES.Desktop`. Choose **Load cartridge…** and select a local NROM iNES or NES 2.0 image. The machine powers on paused. Use **Run** or the individual step controls. To load an image at startup, append `-- "path/to/game.nes"`.
 
-Player 1 uses the arrow keys, **Z** for A, **X** for B, **Enter** for Start, and **Right Shift** for Select. At slow execution rates, hold each key long enough for the game to poll the controller. Live audio plays at Native NTSC speed. WAV recording follows simulated time at any speed. Commercial images are optional local files.
+Player 1 uses the arrow keys, **Z** for A, **X** for B, **Enter** for Start, and **Right Shift** for Select. The active game window also accepts the first USB or Bluetooth gamepad recognized by SDL. Use its D-pad, bottom face button for A, right face button for B, Start, and Back for Select. You can connect the gamepad while the console is running and use the keyboard at the same time. At slow execution rates, hold each button long enough for the game to poll the controller.
+
+Live audio plays at Native NTSC speed. WAV recording follows simulated time at any speed. Commercial images are optional local files.
 
 Use **Full screen** or **F11** to fill the display with the game. Press **Esc** or **F11** to restore the window and controls.
 

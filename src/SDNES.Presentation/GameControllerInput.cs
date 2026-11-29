@@ -28,12 +28,12 @@ public sealed class GameControllerInput
             throw new ArgumentOutOfRangeException(nameof(button), "Select one NES button.");
 
         ControllerButtons nextButtons = pressed ? heldButtons | button : heldButtons & ~button;
-        return QueuePadState(nextButtons);
+        return SetButtons(nextButtons);
     }
 
-    public ScheduledInput ReleaseAll() => QueuePadState(ControllerButtons.None);
+    public ScheduledInput ReleaseAll() => SetButtons(ControllerButtons.None);
 
-    private ScheduledInput QueuePadState(ControllerButtons buttons)
+    public ScheduledInput SetButtons(ControllerButtons buttons)
     {
         // Check the session at admission so a restart cannot carry this view's
         // held buttons into a fresh controller. An off-session adapter binds

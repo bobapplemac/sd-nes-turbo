@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
+using SDL;
 using SDNES;
 using SDNES.Observation;
 using SDNES.Performance;
@@ -21,6 +22,7 @@ internal sealed class DesktopBenchmark : Application
     private static int measuredEdges = 2_400_000;
     private static double? pacedControl;
     private static bool controllerSmoke;
+    private static bool gamepadSmoke;
     private static string? localRom;
     private static bool fullScreenSmoke;
     private static bool audioControlsSmoke;
@@ -49,6 +51,9 @@ internal sealed class DesktopBenchmark : Application
                 case ["controller"]:
                     controllerSmoke = true;
                     break;
+                case ["gamepad"]:
+                    gamepadSmoke = true;
+                    break;
                 case ["fullscreen"]:
                     controllerSmoke = fullScreenSmoke = true;
                     break;
@@ -59,7 +64,7 @@ internal sealed class DesktopBenchmark : Application
                     localRom = Path.GetFullPath(path);
                     break;
                 default:
-                    throw new ArgumentException("After the pacing target, use controller, fullscreen, audio-controls, or --rom <local NROM file>.");
+                    throw new ArgumentException("After the pacing target, use controller, gamepad, fullscreen, audio-controls, or --rom <local NROM file>.");
             }
         }
         if (measuredEdges <= 0 || scenario is not ("game" or "wav"))
@@ -89,7 +94,7 @@ internal sealed class DesktopBenchmark : Application
         // Adapt the published window without editing production code or user settings.
         Call(Read<object>(window, "paletteControls"), "ShowPalette", BuiltInNesPalettes.Default.Colors);
         using Stream image = localRom is null
-            ? new MemoryStream(BenchmarkFixture.MakeNromImage(pollController: controllerSmoke))
+            ? new MemoryStream(BenchmarkFixture.MakeNromImage(pollController: controllerSmoke || gamepadSmoke))
             : File.OpenRead(localRom);
         Call(window, "LoadCartridge", image, localRom is null ? "Authored NROM benchmark" : Path.GetFileName(localRom));
         if (localRom is not null)
@@ -115,6 +120,11 @@ internal sealed class DesktopBenchmark : Application
         if (audioControlsSmoke)
         {
             _ = VerifyAudioControls(audio);
+            return;
+        }
+        if (gamepadSmoke)
+        {
+            await VerifyGamepad();
             return;
         }
 
@@ -222,6 +232,100 @@ internal sealed class DesktopBenchmark : Application
         if (buttons[0] != 0 || (buttons[1] & 1) == 0)
             throw new InvalidOperationException("The running ROM did not read Right and its release from the controller port.");
         Console.Error.WriteLine($"The running ROM read player 1 Right and its release. Input edges {press.TargetEdge} and {release.TargetEdge}.");
+    }
+
+    private async Task VerifyGamepad()
+    {
+        try
+        {
+            if (Read<object?>(window, "gamepad") is null)
+                throw new InvalidOperationException(Read<TextBlock>(window, "message").Text);
+
+            machine.SetPacing(pacedControl);
+            machine.Start();
+            window.Activate();
+            var expected = new List<ControllerButtons>();
+            using (var pad = new VirtualGamepad())
+            {
+                pad.Press(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+                pad.Press(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_EAST);
+                await ExpectPadState(ControllerButtons.Right | ControllerButtons.B);
+                await WaitFor(() => ReadButtonHistory() == 0x41, "The ROM did not read Right and B.");
+                window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Right });
+            }
+            await ExpectPadState(ControllerButtons.Right);
+            window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.Right });
+            await ExpectPadState(ControllerButtons.None);
+
+            using (var pad = new VirtualGamepad())
+            {
+                pad.Press(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_SOUTH);
+                await ExpectPadState(ControllerButtons.A);
+                await WaitFor(() => ReadButtonHistory() == 0xC1, "The ROM did not read A after reconnecting.");
+
+                var otherWindow = new Window { Title = "Gamepad focus test", Width = 240, Height = 160 };
+                otherWindow.Show(window);
+                try
+                {
+                    otherWindow.Activate();
+                    await ExpectPadState(ControllerButtons.None);
+                    if (window.IsActive)
+                        throw new InvalidOperationException("The game window kept focus.");
+                    await Task.Delay(100);
+                    if (machine.GetInputSchedule().Count != expected.Count)
+                        throw new InvalidOperationException("The game window accepted gamepad input while inactive.");
+                }
+                finally
+                {
+                    otherWindow.Close();
+                }
+                window.Activate();
+                await ExpectPadState(ControllerButtons.A);
+
+                pad.Press(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_BACK);
+                pad.Press(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_START);
+                pad.Press(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_UP);
+                pad.Press(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+                pad.Press(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+                await ExpectPadState(ControllerButtons.A | ControllerButtons.Select | ControllerButtons.Start
+                    | ControllerButtons.Up | ControllerButtons.Down | ControllerButtons.Left);
+                await WaitFor(() => ReadButtonHistory() == 0xFF, "The ROM did not read all mapped buttons.");
+            }
+            await ExpectPadState(ControllerButtons.None);
+            await WaitFor(() => machine.InspectPhysicalMemory(MemoryRegion.Wram, 0x80, 1).Bytes[0] == 0,
+                "The ROM did not read a neutral controller after disconnect.");
+
+            Console.Error.WriteLine("SDL gamepad hotplug, mapped buttons, shared keyboard input, focus and disconnect release verified.");
+            window.Close();
+
+            byte ReadButtonHistory() => machine.InspectPhysicalMemory(MemoryRegion.Wram, 0x81, 1).Bytes[0];
+
+            async Task ExpectPadState(ControllerButtons buttons)
+            {
+                expected.Add(buttons);
+                await WaitFor(() => machine.GetInputSchedule().Count >= expected.Count,
+                    $"Player 1 did not receive {buttons}. Window active: {window.IsActive}.");
+                IReadOnlyList<ScheduledInput> actual = machine.GetInputSchedule();
+                if (actual.Any(input => input.ControllerPort != 1) || !actual.Select(input => input.Buttons).SequenceEqual(expected))
+                    throw new InvalidOperationException($"Unexpected controller states: {string.Join(", ", actual.Select(input => input.Buttons))}.");
+            }
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine(exception);
+            ((IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!).Shutdown(1);
+        }
+
+        static async Task WaitFor(Func<bool> ready, string error)
+        {
+            var timeout = Stopwatch.StartNew();
+            while (!ready())
+            {
+                if (timeout.Elapsed >= TimeSpan.FromSeconds(5))
+                    throw new InvalidOperationException(error);
+                await Task.Delay(10);
+            }
+        }
     }
 
     private async Task EnterFullScreenForSmokeTest()

@@ -24,7 +24,6 @@ internal sealed class GameWindow : Window
     private readonly TextBlock controllerStatus = new() { Text = "Player 1 · No buttons held" };
     private readonly TextBlock message = new() { TextWrapping = TextWrapping.Wrap };
     private readonly DispatcherTimer refresh = new() { Interval = TimeSpan.FromMilliseconds(8) };
-    private readonly HashSet<Key> heldKeys = [];
     private readonly Button load = new() { Content = "Load cartridge…" };
     private readonly Button power;
     private readonly Button run;
@@ -39,6 +38,9 @@ internal sealed class GameWindow : Window
     private readonly GamePaletteControls paletteControls;
     private ObservationReader<VideoFrame>? video;
     private GameControllerInput? controller;
+    private LiveGamepadInput? gamepad;
+    private ControllerButtons keyboardButtons;
+    private ControllerButtons gamepadButtons;
     private ulong droppedVideoFrames;
     private ulong omittedDisplayFrames;
     private (MachinePowerState Power, bool Cartridge, double? Pacing)? displayedControls;
@@ -89,7 +91,7 @@ internal sealed class GameWindow : Window
         header.Children.Add(toolbar);
         paletteControls = new GamePaletteControls(this, message);
         paletteControls.PaletteChanged += () => display.Recolor(paletteControls.SelectedPalette);
-        paletteControls.GotFocus += (_, _) => ReleaseController();
+        paletteControls.GotFocus += (_, _) => ReleaseKeyboard();
         header.Children.Add(paletteControls);
         DockPanel.SetDock(header, Dock.Top);
         page.Children.Add(header);
@@ -100,7 +102,7 @@ internal sealed class GameWindow : Window
         footer.Children.Add(new TextBlock { Text = "Player 1 · Arrows: move   Z: A   X: B   Enter: Start   Right Shift: Select", TextWrapping = TextWrapping.Wrap });
         footer.Children.Add(controllerStatus);
         audioControls = new GameAudioControls(this, machine);
-        audioControls.GotFocus += (_, _) => ReleaseController();
+        audioControls.GotFocus += (_, _) => ReleaseKeyboard();
         footer.Children.Add(audioControls);
         footer.Children.Add(presentationLoss);
         footer.Children.Add(message);
@@ -123,7 +125,7 @@ internal sealed class GameWindow : Window
         };
         AddHandler(KeyDownEvent, HandleKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, HandleKeyUp, RoutingStrategies.Tunnel);
-        Deactivated += (_, _) => ReleaseController();
+        Deactivated += (_, _) => UpdateController(ControllerButtons.None, ControllerButtons.None, "Released all");
         Opened += (_, _) =>
         {
             if (!string.IsNullOrWhiteSpace(initialImage))
@@ -132,6 +134,16 @@ internal sealed class GameWindow : Window
                     using FileStream stream = File.OpenRead(initialImage);
                     LoadCartridge(stream, Path.GetFileName(initialImage));
                 });
+            try
+            {
+                gamepad = new LiveGamepadInput();
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or DllNotFoundException
+                or BadImageFormatException or EntryPointNotFoundException)
+            {
+                if (string.IsNullOrEmpty(message.Text))
+                    message.Text = $"Gamepad input unavailable · {exception.Message}";
+            }
             refresh.Start();
         };
         refresh.Tick += (_, _) => RefreshPresentation();
@@ -139,6 +151,7 @@ internal sealed class GameWindow : Window
         {
             closed = true;
             refresh.Stop();
+            gamepad?.Dispose();
             ClosePresentation();
             machine.Dispose();
         };
@@ -232,6 +245,9 @@ internal sealed class GameWindow : Window
     private void RefreshPresentation()
     {
         MachineControlSnapshot snapshot = machine.GetControlSnapshot();
+        if (gamepad is not null && IsActive
+            && snapshot.State.PowerState is MachinePowerState.Running or MachinePowerState.Paused)
+            UpdateController(keyboardButtons, gamepad.Poll(), "Gamepad");
         if (video is not null)
         {
             ObservationBatch<VideoFrame> batch = video.ReadAvailable();
@@ -350,10 +366,8 @@ internal sealed class GameWindow : Window
         ControllerButtons button = ButtonForKey(args.Key);
         if (controller is null || paletteControls.HasKeyboardFocus || audioControls.HasKeyboardFocus || button == ControllerButtons.None)
             return;
-        if (heldKeys.Add(args.Key))
-        {
-            ApplyControl(() => ShowControllerInput(controller.SetButton(button, pressed: true), $"{button} pressed"));
-        }
+        if ((keyboardButtons & button) == 0)
+            UpdateController(keyboardButtons | button, gamepadButtons, $"{button} pressed");
         args.Handled = true;
     }
 
@@ -365,26 +379,38 @@ internal sealed class GameWindow : Window
             args.Handled = true;
             return;
         }
-        if (controller is not null && heldKeys.Remove(args.Key))
+        ControllerButtons button = ButtonForKey(args.Key);
+        if ((keyboardButtons & button) != 0)
         {
-            ControllerButtons button = ButtonForKey(args.Key);
-            ApplyControl(() => ShowControllerInput(controller.SetButton(button, pressed: false), $"{button} released"));
+            UpdateController(keyboardButtons & ~button, gamepadButtons, $"{button} released");
             args.Handled = true;
         }
     }
 
-    private void ReleaseController()
+    private void ReleaseKeyboard() => UpdateController(ControllerButtons.None, gamepadButtons, "Keyboard released");
+
+    private void UpdateController(ControllerButtons keyboard, ControllerButtons pad, string transition)
     {
-        if (!closed && controller is not null && heldKeys.Count != 0)
+        ControllerButtons previous = keyboardButtons | gamepadButtons;
+        keyboardButtons = keyboard;
+        gamepadButtons = pad;
+        ControllerButtons current = keyboard | pad;
+        if (closed || controller is not GameControllerInput input || previous == current)
+            return;
+
+        try
         {
-            heldKeys.Clear();
-            ApplyControl(() => ShowControllerInput(controller.ReleaseAll(), "Released all"));
+            ShowControllerInput(input.SetButtons(current), transition);
+        }
+        catch (InvalidOperationException exception)
+        {
+            message.Text = exception.Message;
         }
     }
 
     private void ClosePresentation()
     {
-        heldKeys.Clear();
+        keyboardButtons = gamepadButtons = ControllerButtons.None;
         controllerStatus.Text = "Player 1 · No buttons held";
         controller = null;
         video?.Dispose();

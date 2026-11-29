@@ -808,6 +808,40 @@ Normalized traces, public video and WAV matched the reference at all
 four startup alignments. AccuracyCoin matched the complete canonical
 result page.
 
+### Desktop gamepad input
+
+The Avalonia window polls SDL's first mapped pad on the existing 8 ms
+presentation timer. While looking for a device, it checks every 250 ms.
+Keyboard and gamepad presses combine into one player 1 state, scheduled
+through the existing input API. Disconnect releases the gamepad's buttons,
+and losing window focus releases both sources. SDL handles USB and Bluetooth
+device mapping. The native device handle stays in the desktop project.
+
+The desktop benchmark's `gamepad` mode attaches an SDL virtual device
+after the console starts. An authored NROM reads all eight mapped buttons
+through the serial port. The smoke test also covers overlapping
+keyboard input, reconnect, focus, and disconnect while a button is held.
+It passed on Windows and Linux under WSLg. Physical USB and Bluetooth
+devices remain to be checked.
+
+Run the smoke test with other gamepads disconnected.
+
+```powershell
+dotnet run -c Release --project docs/Performance/Desktop -- game 185000000 42954545.4545 gamepad
+```
+
+All 380 fixture-enabled Release tests passed. Native AccuracyCoin matched
+the canonical result page. Video and WAV replay digests matched at all
+four startup alignments.
+
+Three interleaved eight-second Windows trials with a local NROM and no
+gamepad attached measured 39.57–39.86 million equivalent master
+transitions/s before the change and 37.20–39.98 million/s after it.
+Median managed allocation was 67.75 MB before and 67.71 MB after.
+Both builds fell below native speed in these runs and delivered
+audio shortfalls and display omissions with zero transport drops.
+The trial spread leaves the effect of idle polling on throughput unresolved.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -815,7 +849,7 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Audio snapshot package |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Gamepad package |
 | --- | ---: | ---: | ---: |
 | **Core total** | **5,983** | **5,417** | **5,401** |
 | CPU | 1,650 | 1,659 | 1,653 |
@@ -825,11 +859,11 @@ counts `Hardware` outside the CPU, PPU, and APU directories.
 | Machine API | 706 | 645 | 655 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 155 |
-| Desktop | 1,628 | 1,015 | 1,232 |
+| Desktop | 1,628 | 1,015 | 1,348 |
 | Presentation | 1,255 | 746 | 746 |
 | CLI | 251 | 187 | 187 |
 
 The continuation shrank the board and bus code through direct memory
 addressing and controller state. Desktop source grew as live audio,
-fullscreen and playback controls gained functionality. Core source
+fullscreen, playback controls and gamepad support were added. Core source
 review and final acceptance remain with the owner.
