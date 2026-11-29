@@ -238,7 +238,7 @@ admission and delivery of individual pixels to the game window.
 
 ### Continuous runner
 
-The continuous runner shares a lock acquisition and pacing calculation across
+The initial continuous runner shared a lock acquisition and pacing calculation across
 at most 192 transitions. It checks for waiting controls at every scheduled
 action so input admission, pause and power changes retain their boundary.
 The pacer bounds each batch by wall time already elapsed.
@@ -708,3 +708,22 @@ To reproduce the GC measurement, launch the desktop benchmark with
 start and end timestamps with the `TraceReport` project to report
 collection reasons and suspension time for that interval.
 [EventPipe tracing](https://learn.microsoft.com/dotnet/core/diagnostics/eventpipe#trace-using-environment-variables)
+
+### Runner batch size
+
+The continuous runner can share a lock acquisition and pacing check
+across 32 CPU cycles, up from eight. It checks for waiting controls
+after each settled action and limits each paced batch to the elapsed
+host schedule.
+
+In three interleaved Release JIT pairs of 192 million transitions,
+uncapped runner throughput rose from a median 54.83 to 56.98 million
+equivalent transitions per second. Three native-paced Windows
+local-ROM pairs moved median throughput from 40.37 to 41.07 million
+transitions/s. Median estimated missing audio input fell from 31,378
+to 21,470 samples. The authored pair moved from 41.56 to 39.95 million
+transitions/s, with estimated missing input rising from 17,368 to
+41,757 samples. These Windows trials had zero queue overruns.
+All 379 fixture-enabled Release tests passed. AccuracyCoin matched the
+canonical result page, and the normalized traces, video, and WAV output
+matched at all four startup alignments.

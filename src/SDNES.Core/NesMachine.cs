@@ -7,7 +7,7 @@ namespace SDNES;
 
 public sealed partial class NesMachine : IDisposable
 {
-    private const int RunnerBatchTransitions = 8 * Rp2A03G.MasterTransitionsPerCpuCycle;
+    private const int RunnerBatchTransitions = 32 * Rp2A03G.MasterTransitionsPerCpuCycle;
     private const double MaximumPacingLagSeconds = 0.05;
     private readonly object executionLock = new();
     private readonly int ppuStartupOffset;
