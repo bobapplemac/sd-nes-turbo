@@ -6,6 +6,16 @@ NTSC NES-001 and NROM configurations. Read the core from `NesMachine` through
 that owns the affected state. The [Turbo charter](Turbo.md) records the
 historical experiments and the evidence for each retained change.
 
+## Qualified source revision
+
+`fd725488d68a2502f33c74cf2c236d9412741b72` is the qualified source on local
+`main`. The independent canonical reference is
+`cc27e0fec5a5e0d4b9e9314719190b3c05817fc8`. The continuation started at
+`e8a0979fd53c5cdb2ebded595f3bada12d01bf3d`. The
+[source-size comparison](Turbo.md#production-source-size) gives the totals by
+subsystem for those three points. The qualified core is 5,354 lines, down
+629 from canonical and 63 from the continuation baseline.
+
 ## State ownership and remaining hardware representations
 
 | Area | Present representation | Reason to retain it |
@@ -43,6 +53,11 @@ VRAM read buffer, and bus data describe separate sampled values.
   address. Warmed headless and sustained desktop trials did not reproduce the
   earlier mixed result. Startup shortfalls were observed separately. The
   simpler representation stayed after qualification.
+- The [CPU strobe recheck](Turbo.md#revisiting-cpu-bus-publication-by-strobe)
+  retained distinct CPU responsibilities for cycle, M2, and write-data
+  publication. Sustained desktop delivery held native pace in both orders,
+  and the CPU stopped rebuilding cycle address and controller selection at
+  the later strobes.
 - The PPU publishes changed live status through the dot result. The CPU
   likewise reports external transfer completion as the result of advancing
   the clock phase. The board uses the result at the same point in settlement.
@@ -74,6 +89,46 @@ to the current host boundary. For a later SDL frontend, native pacing,
 complete-frame delivery, input mapping and PCM buffering are separate from
 hardware execution. These are assessment findings. The current architecture
 introduces no mapper, native interop, or companion-frontend framework.
+
+## Final Release qualification
+
+### Managed suite
+
+All 394 fixture-enabled tests passed with zero skips. The run included the
+2,560,000 CPU vectors, pinned Blargg and directed AccuracyCoin fixtures,
+local NROM tests, and ROM-independent core, CLI and presentation coverage.
+The Release build completed with zero warnings and errors.
+
+### Native AccuracyCoin
+
+The pinned ROM ran its native menu at startup offset 0 and reported 147/147,
+zero skips at transition 3,000,059,440. Result-page SHA-256 matched canonical.
+
+```text
+124274EFA1417246FE56520954158B0E833417009E37B6793E43EBE2890F0846
+```
+
+### Canonical differential
+
+The independently compiled canonical and Turbo probes matched all 588
+checkpoints. `render`, `transfers` and `rendering-read` each ran to
+3,200,000 transitions at startup offsets 0, 2, 4 and 6, yielding 49
+checkpoints for each workload and alignment.
+
+### Deterministic video and audio
+
+The Release `ObservationReplay` output matched the independently built
+canonical output at offsets 0, 2, 4 and 6. Each alignment's video hash
+matched exactly. All four deterministic WAV byte streams matched the
+canonical SHA-256 `A5540D03528AE8B42957744672D6CF039000CD03B10B8D810B11EC6D9A14DA3B`.
+
+### Desktop controls and WAV recording
+
+Windows Release smoke checks exercised fullscreen and window restoration,
+integer scaling, volume and mute, pause and speed controls, warm reset and
+power cycling, keyboard remapping, preference persistence, and virtual SDL
+gamepad hotplug, focus, and disconnect. The desktop WAV run wrote 118,454
+bytes for 1.233 seconds of simulated time.
 
 ## Final performance measurements
 
@@ -110,6 +165,16 @@ sample. The maxima ranged from 3,626 to 4,148 samples. All three had zero
 transport drops, skipped PCM, queue overruns and SDL input shortfalls.
 The first run counted one video omission.
 
+Earlier EventPipe traces found every observed pacing-clock rebase in the
+first 3.25 seconds. A later same-binary runtime comparison associated
+earlier tier promotion of the hot callees with increased throughput and
+fewer SDL shortfalls in the opening window. It left a roughly 200 ms worst
+opening poll deficit. Immediate call counting remains scoped to the desktop
+host. The settled-address comparisons and final trials use separate cold
+and sustained windows so startup effects stay visible.
+[Rebase traces](Turbo.md#opening-seconds-of-native-paced-playback) ·
+[Tiering comparison](Turbo.md#earlier-tiered-compilation-during-desktop-startup)
+
 ### Sustained Windows desktop delivery
 
 Measurement began after 12 simulated seconds. Each window averaged
@@ -136,6 +201,42 @@ all 80 scheduled key changes. Key event to updated draw list measured
 8.66 ms median and 15.64 ms p95. The recorded-frame interval was 16.62 ms
 median and 20.10 ms p95.
 
+### Authored desktop workload on WSLg
+
+Ubuntu under WSLg used .NET 10.0.15 and SDL's PulseAudio backend. The
+authored NROM opened in 1.209 s, was ready at 1.260 s and had its first
+frame observed 276 ms later. Opening progress averaged 39.45 million
+transitions/s over 5.019 s. The worst opening poll deficit was 143.59 ms
+with 277 frames submitted and 275 draw lists recorded.
+
+After 12 simulated seconds of warmup, the 60.001 s window averaged 42.955
+million transitions/s. The busiest thread used 39.97 s and the process
+45.19 s of CPU. The run generated and submitted 3,606 frames, recorded
+3,605 draw lists, and counted zero video transport drops or omissions.
+It submitted 2,879,736 PCM samples and sampled 1,618–2,869 queued samples.
+The worst poll pacing deficit was 1.13 ms. There were zero DAC reader drops,
+skipped PCM, queue overruns, or SDL stream shortfalls in either window.
+The sustained run allocated 486 MB and counted 30 gen-0, two gen-1 and one
+gen-2 collections. The audio run used the staged PulseAudio libraries and
+their private dependency directory.
+[WSLg library setup](Turbo.md#linux-x64-under-wslg)
+
+## Remaining presentation, audio and usability limits
+
+- The display uses complete frames and nearest-neighbor scaling. Some frames
+  can be omitted or dropped during dispatcher delays. Submission and draw
+  records end at the toolkit boundary. Physical display cadence and
+  key-to-photon latency remain unmeasured.
+- Live audio plays at native NTSC speed through SDL. WAV recording advances
+  in simulation time at any configured speed. The final Windows series
+  observed intermittent SDL input starvation and queue overruns. Device or
+  acoustic underruns and perceived sound quality need hands-on review.
+- The desktop maps keyboard and the first SDL-recognized gamepad to player 1.
+  Gamepad hotplug and mappings are exercised with a virtual device. Physical
+  controller, second-player desktop mapping, bare-metal Linux and macOS
+  behavior remain outside the final measured coverage. The core retains its
+  separate controller ports.
+
 ## Reproducing qualification
 
 Use the four local fixture variables and run `dotnet test SD-NES.slnx -c Release`.
@@ -156,6 +257,7 @@ dotnet $headless board 384000000 768000000 0
 dotnet $headless machine 384000000 768000000 0 --poll-controller
 dotnet $headless av 384000000 768000000 0
 dotnet $desktop game 60 42954545.4545 --delivery 12 --rom $localNrom
+dotnet $desktop game 60 42954545.4545 --delivery 12
 dotnet $desktop game 2400000 42954545.4545 input-latency 12
 ```
 

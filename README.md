@@ -14,15 +14,16 @@ state for PPU memory addresses. The desktop consumes
 complete digital frames. The CLI and desktop offer software-level controls.
 Canonical SD-NES provides the hardware workbench.
 
-The qualified Turbo build passed 380 fixture-enabled Release cases, including all 2,560,000
-CPU vectors, and the native AccuracyCoin menu scored 147/147 with zero skips.
-Normalized hardware observations, pixels, and WAV output matched the
-reference at all four startup alignments. The desktop uses Avalonia for
-the game window and SDL3 for live audio. Local-ROM gameplay was tested on
-Windows x64 and Ubuntu WSLg. A recorded Windows trial advanced about 30
-simulated seconds in 31 wall seconds. Frame omissions and SDL stream
-shortfalls remain measurable.
-[Turbo charter, validation, and performance](docs/Project/Turbo.md)
+The qualified Turbo build passed 394 fixture-enabled Release tests with zero
+skips, including all 2,560,000 CPU vectors. Native AccuracyCoin scored 147/147
+with zero skips. All 588 differential checkpoints, digital video and WAV
+output matched the independent canonical reference across the four startup
+alignments. The desktop uses Avalonia for the game window and SDL3 for live
+audio. Three warmed Windows trials sustained native NES speed for 60 seconds
+each. Video omissions and SDL stream shortfalls were observed in testing.
+[Architecture, qualification and owner handoff](docs/Project/TurboArchitecture.md)
+
+[Turbo charter and experiment history](docs/Project/Turbo.md)
 
 ## Inherited SD-NES baseline
 
