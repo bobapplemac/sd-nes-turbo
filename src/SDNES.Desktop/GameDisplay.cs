@@ -21,11 +21,16 @@ internal sealed class GameDisplay : IImage
     public ulong RecordedFrames { get; private set; }
     Size IImage.Size => bitmap?.Size ?? default;
 
+    // The desktop benchmark times these two UI-thread stages.
+    public event Action<VideoFrame>? FrameSubmitted;
+    public event Action<VideoFrame>? FrameRecorded;
+
     public void SubmitFrame(VideoFrame frame, NesRgbPalette palette)
     {
         currentFrame = frame;
         Recolor(palette);
         SubmittedFrames++;
+        FrameSubmitted?.Invoke(frame);
     }
 
     public unsafe void Recolor(NesRgbPalette palette)
@@ -59,6 +64,7 @@ internal sealed class GameDisplay : IImage
         {
             lastRecordedSubmission = SubmittedFrames;
             RecordedFrames++;
+            FrameRecorded?.Invoke(currentFrame!);
         }
     }
 

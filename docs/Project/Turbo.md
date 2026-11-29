@@ -969,6 +969,53 @@ x64 desktop packages built.
 dotnet run -c Release --project docs/Performance/Desktop -- game 185000000 42954545.4545 integer-scaling
 ```
 
+### Input response and frame delivery timing
+
+The desktop benchmark injects 80 alternating Z presses and releases
+through Avalonia's game window. The authored NROM reads player 1's A bit
+through the serial controller port and copies it to the PPU's red
+emphasis bit. The benchmark waits for the last visible pixel of a
+completed frame to reflect each change, and checks the admitted controller
+sequence. It times the first matching submission and draw-list recording,
+and also measures submission-to-draw delay and the intervals between
+recorded game frames. The benchmark timestamps both stages using
+callbacks from the desktop renderer.
+
+This measures the routed key event through Avalonia draw-list recording.
+Physical keyboard latency, compositor presentation, scanout and panel
+response are outside this measurement.
+
+```powershell
+dotnet run -c Release --project docs/Performance/Desktop -- game 185000000 42954545.4545 input-latency 8
+dotnet run -c Release --project docs/Performance/Desktop -- game 185000000 42954545.4545 input-latency 4
+```
+
+Three interleaved pairs on each desktop compared the refresh intervals.
+The table gives ranges across the three runs in each configuration.
+
+| Platform and refresh | Key to updated draw, median | Key to updated draw, p95 | Submission to draw, p95 |
+| --- | ---: | ---: | ---: |
+| Windows, 8 ms | 18.23–20.81 ms | 30.09–34.51 ms | 2.14–3.25 ms |
+| Windows, 4 ms | 12.92–15.22 ms | 25.37–62.56 ms | 4.15–5.46 ms |
+| WSLg, 8 ms | 18.30–22.15 ms | 31.15–32.93 ms | 15.05–15.12 ms |
+| WSLg, 4 ms | 16.69–17.71 ms | 28.98–31.55 ms | 12.99–13.59 ms |
+
+One Windows run at each interval had a longer stall. The slowest
+measured input responses were 184.19 ms with the 8 ms interval and
+75.89 ms with the 4 ms interval. The WSLg authored workload stayed
+within 0.02% of the native transition rate across these six runs.
+
+Three additional Windows local-NROM pairs each ran for eight simulated
+seconds. The 4 ms interval reduced display omissions from 15–22 to 7–8
+per trial. Median throughput fell from 39.64 to 39.00 million equivalent
+transitions/s. Both intervals had a median of 98 SDL stream shortfalls.
+The median estimated missing input rose from 27,668 to 34,149 samples
+with the shorter interval. The 8 ms default was retained after this
+combined video and audio test.
+
+All 381 fixture-enabled Release tests passed. The fullscreen smoke
+passed on Windows and the virtual gamepad smoke passed on WSLg.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -976,7 +1023,7 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Integer scaling package |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Input latency package |
 | --- | ---: | ---: | ---: |
 | **Core total** | **5,983** | **5,417** | **5,404** |
 | CPU | 1,650 | 1,659 | 1,653 |
@@ -986,7 +1033,7 @@ counts `Hardware` outside the CPU, PPU, and APU directories.
 | Machine API | 706 | 645 | 658 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 155 |
-| Desktop | 1,628 | 1,015 | 1,399 |
+| Desktop | 1,628 | 1,015 | 1,405 |
 | Presentation | 1,255 | 746 | 756 |
 | CLI | 251 | 187 | 187 |
 

@@ -26,6 +26,8 @@ internal sealed class DesktopBenchmark : Application
     private static string? localRom;
     private static bool fullScreenSmoke;
     private static bool integerScalingSmoke;
+    private static bool inputLatencyProbe;
+    private static int? inputLatencyRefreshMilliseconds;
     private static bool audioControlsSmoke;
     private Window window = null!;
     private NesMachine machine = null!;
@@ -64,11 +66,19 @@ internal sealed class DesktopBenchmark : Application
                 case ["audio-controls"]:
                     audioControlsSmoke = true;
                     break;
+                case ["input-latency"]:
+                    inputLatencyProbe = true;
+                    break;
+                case ["input-latency", var interval] when int.TryParse(interval, out int milliseconds)
+                    && milliseconds is >= 2 and <= 50:
+                    inputLatencyProbe = true;
+                    inputLatencyRefreshMilliseconds = milliseconds;
+                    break;
                 case ["--rom", var path]:
                     localRom = Path.GetFullPath(path);
                     break;
                 default:
-                    throw new ArgumentException("After the pacing target, use controller, gamepad, fullscreen, integer-scaling, audio-controls, or --rom <local NROM file>.");
+                    throw new ArgumentException("After the pacing target, use controller, gamepad, fullscreen, integer-scaling, audio-controls, input-latency [refresh-ms], or --rom <local NROM file>.");
             }
         }
         if (measuredEdges <= 0 || scenario is not ("game" or "wav"))
@@ -98,7 +108,8 @@ internal sealed class DesktopBenchmark : Application
         // Adapt the published window without editing production code or user settings.
         Call(Read<object>(window, "paletteControls"), "ShowPalette", BuiltInNesPalettes.Default.Colors);
         using Stream image = localRom is null
-            ? new MemoryStream(BenchmarkFixture.MakeNromImage(pollController: controllerSmoke || gamepadSmoke))
+            ? new MemoryStream(BenchmarkFixture.MakeNromImage(pollController: controllerSmoke || gamepadSmoke,
+                showControllerInput: inputLatencyProbe))
             : File.OpenRead(localRom);
         Call(window, "LoadCartridge", image, localRom is null ? "Authored NROM benchmark" : Path.GetFileName(localRom));
         if (localRom is not null)
@@ -133,6 +144,26 @@ internal sealed class DesktopBenchmark : Application
         if (gamepadSmoke)
         {
             await VerifyGamepad();
+            return;
+        }
+        if (inputLatencyProbe)
+        {
+            try
+            {
+                DispatcherTimer refresh = Read<DispatcherTimer>(window, "refresh");
+                if (inputLatencyRefreshMilliseconds is int milliseconds)
+                    refresh.Interval = TimeSpan.FromMilliseconds(milliseconds);
+                Console.Error.WriteLine($"Presentation refresh interval {refresh.Interval.TotalMilliseconds:N0} ms.");
+                machine.SetPacing(pacedControl);
+                machine.Start();
+                await InputLatencyProbe.Measure(window, machine, Read<object>(window, "display"));
+                window.Close();
+            }
+            catch (Exception exception)
+            {
+                Console.Error.WriteLine(exception);
+                ((IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!).Shutdown(1);
+            }
             return;
         }
 

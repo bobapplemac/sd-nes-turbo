@@ -4,7 +4,7 @@ namespace SDNES.Performance;
 
 public static class BenchmarkFixture
 {
-    public static byte[] MakeNromImage(bool pollController = false)
+    public static byte[] MakeNromImage(bool pollController = false, bool showControllerInput = false)
     {
         var image = new byte[16 + 16_384 + 8_192];
         "NES\x1A"u8.CopyTo(image);
@@ -26,7 +26,17 @@ public static class BenchmarkFixture
         ];
         program.CopyTo(image, 16);
         int loop = 16 + program.Length;
-        byte[] loopBody = pollController
+        byte[] loopBody = showControllerInput
+            ?
+            [
+                0xA9, 1, 0x8D, 0x16, 0x40,  // Latch player 1.
+                0x4A, 0x8D, 0x16, 0x40,      // End the latch and begin serial reads.
+                0xAD, 0x16, 0x40, 0x29, 1,   // Read A, the first serial bit.
+                0x0A, 0x0A, 0x0A, 0x0A, 0x0A, // Shift A into the red emphasis bit.
+                0x09, 0x1E, 0x8D, 0x01, 0x20, // Keep rendering enabled and show that bit.
+                0x4C, (byte)program.Length, 0x80
+            ]
+            : pollController
             ?
             [
                 0xA9, 1, 0x8D, 0x16, 0x40,  // Latch player 1, then switch to serial reads.
