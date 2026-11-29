@@ -31,6 +31,8 @@ internal sealed partial class Rp2C02G
     private MemoryAccess currentMemoryAccess;
     private MemoryAccess? pendingMemoryAccess;
 
+    public ushort UpperMemoryAddress { get; private set; }
+
     private bool RenderingAddressingActive => RenderingEnabled && (Scanline < 240 || Scanline == PreRenderLine);
 
     private ushort CpuVramMemoryAddress() => RenderingAddressingActive && memoryPhase != MemoryPhase.Idle
@@ -118,10 +120,9 @@ internal sealed partial class Rp2C02G
         memoryReadN.Value = memoryWriteActive || (!RenderingCpuRead && memoryPhase != MemoryPhase.Data);
 
         if (memoryPhase != MemoryPhase.Idle)
-            upperMemoryAddress.Value = (ushort)(currentMemoryAccess.Address & 0x3F00);
-
-        if (memoryPhase == MemoryPhase.Idle && (RenderingCpuAle || RenderingCpuRead))
-            upperMemoryAddress.Value = (ushort)(v & 0x3F00);
+            UpperMemoryAddress = (ushort)(currentMemoryAccess.Address & 0x3F00);
+        else if (RenderingCpuAle || RenderingCpuRead)
+            UpperMemoryAddress = (ushort)(v & 0x3F00);
 
         if (ale.Value && memoryReadN.Value)
             addressDataDriver.Drive(unchecked((byte)(memoryPhase == MemoryPhase.Idle ? v : currentMemoryAccess.Address)));

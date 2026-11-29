@@ -81,21 +81,19 @@ public sealed class MemoryAccessTests
         chr[0] = 0x7E;
         var board = new Motherboard(NromCartridge.Create(
             NromVariant.Nrom128, NametableMirroring.Horizontal, new byte[16384], chr));
-        board.PpuUpperAddress.Value = 0x2000;
         board.PpuReadN.Value = false;
-        board.SettlePpuMemoryPins();
+        board.SettlePpuMemoryPins(0x2000);
         Assert.AreEqual(byte.MaxValue, board.PpuAddressData.DrivenMask);
         Assert.AreEqual((byte)0, board.PpuAddressData.Value);
 
         board.PpuReadN.Value = true;
-        board.SettlePpuMemoryPins();
+        board.SettlePpuMemoryPins(0x2000);
         Assert.AreEqual((byte)0, board.PpuAddressData.DrivenMask);
 
         board.PpuReadN.Value = false;
-        board.SettlePpuMemoryPins();
+        board.SettlePpuMemoryPins(0x2000);
         Assert.AreEqual(byte.MaxValue, board.PpuAddressData.DrivenMask);
-        board.PpuUpperAddress.Value = 0;
-        board.SettlePpuMemoryPins();
+        board.SettlePpuMemoryPins(0);
         Assert.AreEqual(byte.MaxValue, board.PpuAddressData.KnownMask);
         Assert.AreEqual((byte)0x7E, board.PpuAddressData.Value);
     }

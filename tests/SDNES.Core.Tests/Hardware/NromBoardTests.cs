@@ -35,6 +35,7 @@ public sealed class NromBoardTests
     {
         byte[] prg = new byte[largePrg ? 32768 : 16384];
         byte[] chr = new byte[8192];
+        Array.Fill(chr, (byte)0xA5);
         prg[0] = 0xA5;
         if (largePrg)
             prg[16384] = 0x3C;
@@ -52,28 +53,27 @@ public sealed class NromBoardTests
 
         DataBusDriver ppu = board.PpuAddressData.ConnectDriver();
         board.PpuAle.Value = true;
-        board.PpuUpperAddress.Value = 0x1F00;
         ppu.Drive(0xFF);
-        board.SettlePpuMemoryPins();
+        board.SettlePpuMemoryPins(0x1F00);
         board.PpuAle.Value = false;
         board.PpuReadN.Value = false;
         ppu.Release();
-        board.SettlePpuMemoryPins();
+        board.SettlePpuMemoryPins(0x1F00);
         Assert.AreEqual((byte)0x96, board.PpuAddressData.Value);
         Assert.AreEqual(byte.MaxValue, board.PpuAddressData.DrivenMask);
-        Assert.IsFalse(board.CiramSelected);
 
         board.PpuReadN.Value = true;
-        board.SettlePpuMemoryPins();
+        board.SettlePpuMemoryPins(0x1F00);
         Assert.AreEqual((byte)0, board.PpuAddressData.DrivenMask);
 
         var addressLines = new List<bool>();
+        board.PpuReadN.Value = false;
         foreach (ushort upperAddress in new ushort[] { 0x2000, 0x2400, 0x2800, 0x2C00 })
         {
-            board.PpuUpperAddress.Value = upperAddress;
-            board.SettlePpuMemoryPins();
+            board.SettlePpuMemoryPins(upperAddress);
             addressLines.Add((board.CiramAddress & 0x0400) != 0);
-            Assert.IsTrue(board.CiramSelected);
+            Assert.AreEqual((byte)0, board.PpuAddressData.Value);
+            Assert.AreEqual(byte.MaxValue, board.PpuAddressData.KnownMask);
         }
 
         bool[] expectedAddressLines = vertical ? [false, true, false, true] : [false, false, true, true];

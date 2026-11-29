@@ -26,12 +26,11 @@ internal sealed class Motherboard
     public Signal ControllerRead1N { get; } = new() { Value = true };
     public Signal ControllerRead2N { get; } = new() { Value = true };
 
-    public AddressBus16 PpuUpperAddress { get; } = new();
     public DataBus8 PpuAddressData { get; } = new() { SignalId = PpuAddressDataSignalId };
     public Signal PpuAle { get; } = new();
     public Signal PpuReadN { get; } = new() { Value = true };
     public Signal PpuWriteN { get; } = new() { Value = true };
-    public bool CiramSelected => Cartridge is not null && (PpuUpperAddress.Value & 0x2000) != 0;
+    public bool CiramSelected => SelectsCiram(Ppu.UpperMemoryAddress);
     public byte LatchedPpuLowAddress { get; private set; }
     public ushort CiramAddress => Cartridge?.MapNametableAddress(PpuMemoryAddress) ?? (ushort)(PpuMemoryAddress & 0x03FF);
     public ushort PpuMemoryAddress { get; private set; }
@@ -55,7 +54,7 @@ internal sealed class Motherboard
             CpuData, CpuRead, ControllerRead1N, ControllerRead2N,
             resetReleaseStartsOnGet);
         Ppu = new Rp2C02G(Reset.ResetN, CpuAddress, CpuData, CpuRead,
-            PpuCpuChipSelectN, PpuUpperAddress, PpuAddressData, PpuAle, PpuReadN, PpuWriteN, ppuStartupOffset);
+            PpuCpuChipSelectN, PpuAddressData, PpuAle, PpuReadN, PpuWriteN, ppuStartupOffset);
         wramDataDriver = CpuData.ConnectDriver();
 
         ciramDataDriver = PpuAddressData.ConnectDriver();
@@ -195,9 +194,13 @@ internal sealed class Motherboard
     private ulong? ppuOverlapCaptureEdge;
     private bool ppuReadWasActive;
 
-    public void SettlePpuMemoryPins()
+    private bool SelectsCiram(ushort upperAddress) => Cartridge is not null && (upperAddress & 0x2000) != 0;
+
+    public void SettlePpuMemoryPins() => SettlePpuMemoryPins(Ppu.UpperMemoryAddress);
+
+    internal void SettlePpuMemoryPins(ushort upperAddress)
     {
-        bool ciramSelected = CiramSelected;
+        bool ciramSelected = SelectsCiram(upperAddress);
         bool readWasAlreadyDrivingData = ppuReadWasActive;
         ppuReadWasActive = !PpuReadN.Value;
         if (PpuAle.Value && !PpuReadN.Value)
@@ -207,12 +210,12 @@ internal sealed class Motherboard
                 // A newly asserted /RD drives AD from the old latched address before
                 // capturing the low address. An active /RD has settled that drive.
                 if (!readWasAlreadyDrivingData)
-                    SettlePpuDataDriveAtLatchedAddress(ciramSelected);
+                    SettlePpuDataDriveAtLatchedAddress(upperAddress, ciramSelected);
                 CapturePpuLowAddress();
                 ppuOverlapCaptureEdge = MasterTransition;
             }
 
-            SettlePpuDataDriveAtLatchedAddress(ciramSelected);
+            SettlePpuDataDriveAtLatchedAddress(upperAddress, ciramSelected);
             return;
         }
 
@@ -222,16 +225,16 @@ internal sealed class Motherboard
             // still needs the old settled AD value before the address replaces it.
             SettlePpuDataDrive(ciramSelected);
             CapturePpuLowAddress();
-            UpdatePpuMemoryAddress();
+            UpdatePpuMemoryAddress(upperAddress);
             return;
         }
 
-        SettlePpuDataDriveAtLatchedAddress(ciramSelected);
+        SettlePpuDataDriveAtLatchedAddress(upperAddress, ciramSelected);
     }
 
-    private void SettlePpuDataDriveAtLatchedAddress(bool ciramSelected)
+    private void SettlePpuDataDriveAtLatchedAddress(ushort upperAddress, bool ciramSelected)
     {
-        UpdatePpuMemoryAddress();
+        UpdatePpuMemoryAddress(upperAddress);
         SettlePpuDataDrive(ciramSelected);
     }
 
@@ -267,6 +270,6 @@ internal sealed class Motherboard
         LatchedPpuLowAddress = PpuAddressData.Value;
     }
 
-    private void UpdatePpuMemoryAddress() =>
-        PpuMemoryAddress = (ushort)((PpuUpperAddress.Value & 0x3F00) | LatchedPpuLowAddress);
+    private void UpdatePpuMemoryAddress(ushort upperAddress) =>
+        PpuMemoryAddress = (ushort)(upperAddress | LatchedPpuLowAddress);
 }

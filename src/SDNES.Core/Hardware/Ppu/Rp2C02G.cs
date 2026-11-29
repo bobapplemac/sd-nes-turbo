@@ -12,7 +12,6 @@ internal sealed partial class Rp2C02G
     private readonly DataBus8 cpuData;
     private readonly Signal cpuRead;
     private readonly Signal cpuChipSelectN;
-    private readonly AddressBus16 upperMemoryAddress;
     private readonly DataBus8 addressDataBus;
     private readonly Signal ale;
     private readonly Signal memoryReadN;
@@ -50,7 +49,6 @@ internal sealed partial class Rp2C02G
         DataBus8 cpuData,
         Signal cpuRead,
         Signal cpuChipSelectN,
-        AddressBus16 upperMemoryAddress,
         DataBus8 addressDataBus,
         Signal ale,
         Signal memoryReadN,
@@ -65,7 +63,6 @@ internal sealed partial class Rp2C02G
         this.cpuData = cpuData;
         this.cpuRead = cpuRead;
         this.cpuChipSelectN = cpuChipSelectN;
-        this.upperMemoryAddress = upperMemoryAddress;
         this.addressDataBus = addressDataBus;
         this.ale = ale;
         this.memoryReadN = memoryReadN;

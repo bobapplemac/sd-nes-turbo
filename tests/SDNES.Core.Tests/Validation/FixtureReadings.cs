@@ -64,7 +64,7 @@ internal static class FixtureReadings
             board => board.Cpu.Core.SelectedInterruptVector is ushort vector
                 ? new SignalReading(vector, 0, 0xFFFF, 0) : default),
         Bus(Motherboard.PpuAddressDataSignalId, board => board.PpuAddressData),
-        Address("Rp2C02G.A8ToA13", 6, board => board.PpuUpperAddress.Value, firstBit: 8),
+        Address("Rp2C02G.A8ToA13", 6, board => board.Ppu.UpperMemoryAddress, firstBit: 8),
         Address("Rp2C02G.MemoryAddress", 14, board => board.PpuMemoryAddress),
         Wire("Rp2C02G.ALE", board => board.PpuAle),
         Wire("Rp2C02G.ReadN", board => board.PpuReadN),

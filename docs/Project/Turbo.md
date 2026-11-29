@@ -1522,6 +1522,49 @@ The render and transfer checkpoints, video, and WAV replays matched
 the canonical reference at all four startup alignments. Native
 AccuracyCoin matched the canonical 147/147 result page.
 
+### PPU memory port state
+
+Two layouts replaced the shared upper-address object and three
+memory strobes with a single published value. The first layout
+grouped the upper address and three Boolean fields in a struct.
+Median bare-board throughput rose from 68.29 to 70.58
+million equivalent transitions/s, while the eight-second Windows
+local NROM median fell from 38.68 to 36.73 million/s. In one
+30-second pair, throughput fell from 41.51 to 41.20 million/s and
+estimated missing SDL input rose from 46,676 to 57,077 samples.
+
+The second layout packed the address and the strobe levels into
+one 16-bit value. Median bare-board throughput rose from 71.94
+to 72.36 million/s, but the short Windows median fell from 37.18
+to 36.15 million/s. In its 30-second pair, throughput fell from
+42.02 to 40.72 million/s and estimated missing SDL input rose
+from 30,798 to 74,087 samples. Both layouts were discarded.
+
+A third layout makes the published upper address a PPU-owned
+value. It keeps the existing strobe signals and passes the same
+upper address through selection and settlement. Idle periods hold
+the published upper address. The board still captures the low
+byte and resolves the shared AD bus on their established boundaries.
+
+The two interleaved bare-board pairs for the upper-address-only
+layout advanced 384 million transitions each. Throughput moved
+from 76.64 to 74.71 million/s and from 75.35 to 74.78 million/s.
+In the eight-second native-paced Windows pairs, throughput moved
+from 38.37 to 35.62 million/s and from 35.81 to 37.56 million/s.
+
+Two 30-second Windows pairs, run in opposite orders, moved from
+40.77 to 41.91 million/s and from 41.96 to 42.15 million/s. SDL
+shortfalls fell from 186 to 85 and from 80 to 68. The candidate
+omitted two and one display frames, respectively. Neither build
+had video or DAC transport drops or PCM queue overruns. This
+layout was retained for direct ownership of the upper address
+and its sustained playback results.
+
+All 383 fixture-enabled Release tests passed with zero skips.
+The render and transfer checkpoints, video, and WAV replays matched
+at all four startup alignments. Native AccuracyCoin matched the
+canonical 147/147 result page.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -1529,13 +1572,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | NROM nametable decode |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | PPU upper address |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,401** |
+| **Core total** | **5,983** | **5,417** | **5,402** |
 | CPU | 1,650 | 1,659 | 1,647 |
-| PPU | 1,366 | 1,362 | 1,357 |
+| PPU | 1,366 | 1,362 | 1,355 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 548 |
+| Board and bus code | 642 | 603 | 551 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |
