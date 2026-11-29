@@ -294,3 +294,19 @@ Three paired 48-million-transition trials put the headless median at
 47.22 million/s, up from 42.98 million/s, with zero collections. The live
 desktop medians were 32.77 and 31.18 million/s with overlapping ranges.
 No desktop throughput improvement is established by those short trials.
+The full native menu reproduced 147/147 with zero skips and its reference
+result-page digest.
+
+### Held CPU read phase
+
+Phase 12 publishes write data only on a write cycle. Turbo now skips the
+phase-12 action on reads unless an input, PPU dot, or requested stop
+coincides with it. The board evaluates the closing DMA data selection
+only at cycle closure. External bus retention, DMA ownership and the
+M2 and interrupt timing are unchanged at their observation boundaries.
+
+All 376 applicable Release cases passed and all eight differential runs
+matched. Three paired trials moved the median bare-board rate from 51.23
+to 59.11 million transitions/s, headless from 46.79 to 49.28 million/s,
+and desktop from 35.77 to 40.75 million/s. Desktop samples overlapped.
+Headless retained zero collections.

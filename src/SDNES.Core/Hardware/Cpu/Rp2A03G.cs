@@ -45,7 +45,7 @@ internal sealed partial class Rp2A03G(
     public int TransitionsToNextStrobe => CpuCyclePhase switch
     {
         < M2RisePhase => M2RisePhase - CpuCyclePhase,
-        < WriteDriveStartPhase => WriteDriveStartPhase - CpuCyclePhase,
+        < WriteDriveStartPhase when !read.Value => WriteDriveStartPhase - CpuCyclePhase,
         < NmiSamplePhase => NmiSamplePhase - CpuCyclePhase,
         _ => MasterTransitionsPerCpuCycle - CpuCyclePhase
     };
@@ -103,7 +103,8 @@ internal sealed partial class Rp2A03G(
     {
         // Address, R/W and OUT0–2 latch at cycle closure. M2 and write data
         // have separate strobes. The pins hold their levels between these phases.
-        if (!CpuCycleBoundary && CpuCyclePhase is not (M2RisePhase or WriteDriveStartPhase))
+        if (!(CpuCycleBoundary || CpuCyclePhase == M2RisePhase ||
+            (CpuCyclePhase == WriteDriveStartPhase && !read.Value)))
             return false;
 
         DriveCpuBusPins();

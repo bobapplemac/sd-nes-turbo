@@ -93,12 +93,16 @@ internal sealed class Motherboard
     public void StepClockEdge(int transitions = 1)
     {
         AdvanceMasterTime(transitions);
-        // These selects still describe the closing CPU cycle. The resolved pins
-        // feed the external DMA read. Only qualified controller bits can override retention.
-        bool wramDrivingOamRead = !WramChipEnableN.Value && Cpu.OamDmaReading;
-        bool retainControllerBits = Cartridge is not null && !CartridgeRomSelectN.Value && Cpu.DmaControllerReadOverlap;
-        ControllerReadBuffer? selectedController = retainControllerBits
-            ? ControllerRead1N.Value ? controller2ReadBuffer : controller1ReadBuffer : null;
+        bool wramDrivingOamRead = false;
+        ControllerReadBuffer? selectedController = null;
+        if (Cpu.CpuCyclePhase + transitions == Rp2A03G.MasterTransitionsPerCpuCycle)
+        {
+            // These selects still describe the closing cycle. Only qualified
+            // controller bits can override the data retained at its close.
+            wramDrivingOamRead = !WramChipEnableN.Value && Cpu.OamDmaReading;
+            if (Cartridge is not null && !CartridgeRomSelectN.Value && Cpu.DmaControllerReadOverlap)
+                selectedController = ControllerRead1N.Value ? controller2ReadBuffer : controller1ReadBuffer;
+        }
         Cpu.AdvanceClock(transitions, wramDrivingOamRead);
         Ppu.AdvanceClock(transitions);
         if (Cpu.ExternalTransferCompleted)
