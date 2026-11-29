@@ -24,6 +24,8 @@ internal sealed class DesktopBenchmark : Application
     private static bool controllerSmoke;
     private static bool gamepadSmoke;
     private static string? localRom;
+    private static int deliveryWarmupSeconds;
+    private static long managedStart;
     private static bool fullScreenSmoke;
     private static bool integerScalingSmoke;
     private static bool inputLatencyProbe;
@@ -44,6 +46,7 @@ internal sealed class DesktopBenchmark : Application
     [STAThread]
     public static void Main(string[] args)
     {
+        managedStart = Stopwatch.GetTimestamp();
         if (args.Length > 0)
             scenario = args[0];
         if (args.Length > 1)
@@ -81,16 +84,30 @@ internal sealed class DesktopBenchmark : Application
                 case ["--rom", var path]:
                     localRom = Path.GetFullPath(path);
                     break;
+                case ["--delivery", var warmup]:
+                    deliveryWarmupSeconds = ParseDeliveryWarmup(warmup);
+                    break;
+                case ["--delivery", var warmup, "--rom", var path]:
+                    deliveryWarmupSeconds = ParseDeliveryWarmup(warmup);
+                    localRom = Path.GetFullPath(path);
+                    break;
                 default:
-                    throw new ArgumentException("After the pacing target, use controller, gamepad, fullscreen, integer-scaling, audio-controls, input-latency, keyboard-bindings, preferences, or --rom <local NROM file>.");
+                    throw new ArgumentException("Choose a smoke test, --rom <local NROM file>, or --delivery <warmup seconds> with optional --rom <local NROM file>.");
             }
         }
         if (measuredEdges <= 0 || scenario is not ("game" or "wav"))
             throw new ArgumentException("Use game or wav and a positive edge count.");
+        if (deliveryWarmupSeconds != 0 && (scenario != "game" || pacedControl is not double target ||
+            Math.Abs(target - NtscTiming.NativeMasterTransitionsPerSecond) >= 1))
+            throw new ArgumentException("--delivery requires game mode and the native NTSC pacing target.");
         AppBuilder.Configure<DesktopBenchmark>().UsePlatformDetect()
             .With(new X11PlatformOptions { UseRetainedFramebuffer = true })
             .StartWithClassicDesktopLifetime([], ShutdownMode.OnMainWindowClose);
     }
+
+    private static int ParseDeliveryWarmup(string value) =>
+        int.TryParse(value, out int seconds) && seconds >= 5
+            ? seconds : throw new ArgumentException("Delivery warmup must be at least five wall seconds.");
 
     public override void Initialize() => Styles.Add(new FluentTheme());
 
@@ -110,6 +127,7 @@ internal sealed class DesktopBenchmark : Application
 
     private async void BeginRun()
     {
+        long windowOpened = Stopwatch.GetTimestamp();
         if (preferencesSmoke)
         {
             await VerifyDesktopPreferences();
@@ -131,6 +149,11 @@ internal sealed class DesktopBenchmark : Application
             machine.QueueControllerButtons(1, ControllerButtons.None, 343_636_364);
         }
         object audio = Read<object>(window, "audioControls");
+        if (deliveryWarmupSeconds != 0)
+        {
+            MeasureDelivery(audio, windowOpened);
+            return;
+        }
         if (scenario == "wav")
         {
             Read<ComboBox>(audio, "mode").SelectedIndex = 2;
@@ -243,6 +266,69 @@ internal sealed class DesktopBenchmark : Application
         machine.SetPacing(pacedControl);
         machine.Start();
         poll.Start();
+    }
+
+    private void MeasureDelivery(object audio, long windowOpened)
+    {
+        machine.SetPacing(pacedControl);
+        DeliverySample powerOn = Sample();
+        var opening = new DeliveryWindow(powerOn);
+        DeliveryWindow? sustained = null;
+        double? firstFrameMs = null;
+        var poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        poll.Tick += (_, _) =>
+        {
+            DeliverySample sample = Sample();
+            if (sample.Machine.PowerState != MachinePowerState.Running)
+            {
+                poll.Stop();
+                Console.Error.WriteLine($"Delivery benchmark stopped at edge {sample.Machine.MasterTransitions}.");
+                ((IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!).Shutdown(1);
+                return;
+            }
+
+            double elapsedSeconds = Stopwatch.GetElapsedTime(powerOn.Timestamp, sample.Timestamp).TotalSeconds;
+            if (firstFrameMs is null && sample.Submitted != powerOn.Submitted)
+                firstFrameMs = elapsedSeconds * 1_000;
+            if (elapsedSeconds < 5)
+            {
+                opening.Observe(sample);
+                return;
+            }
+            if (elapsedSeconds >= deliveryWarmupSeconds && sustained is null)
+                sustained = new DeliveryWindow(sample);
+            if (!opening.Reported)
+            {
+                string startup = FormattableString.Invariant(
+                    $"windowOpenedMs={Stopwatch.GetElapsedTime(managedStart, windowOpened).TotalMilliseconds:F1};readyToRunMs={Stopwatch.GetElapsedTime(managedStart, powerOn.Timestamp).TotalMilliseconds:F1};firstFrameObservedMs={firstFrameMs:F1}");
+                opening.Report("startup", sample, startup);
+            }
+            if (sustained is null)
+                return;
+            if (sustained.ElapsedSeconds(sample) < measuredEdges)
+            {
+                sustained.Observe(sample);
+                return;
+            }
+            poll.Stop();
+            sustained.Report("sustained", sample, $"warmupSeconds={deliveryWarmupSeconds}");
+            window.Close();
+        };
+        machine.Start();
+        poll.Start();
+
+        DeliverySample Sample()
+        {
+            var snapshot = machine.GetPerformanceSnapshot();
+            long timestamp = Stopwatch.GetTimestamp();
+            var frames = ReadFrames();
+            var counters = ReadAudio(audio);
+            object? output = Read<object?>(audio, "audioOutput");
+            int? queued = output is null ? null : (int)output.GetType().GetMethod("QueuedSamples", Private)!.Invoke(output, null)!;
+            return new(timestamp, snapshot, frames.Submitted, frames.Recorded, frames.Dropped, frames.Omitted,
+                counters.Samples, counters.DacDrops, counters.SkippedSamples, counters.Overruns,
+                counters.Shortfalls, counters.EstimatedMissing, queued);
+        }
     }
 
     private (ulong Submitted, ulong Recorded, ulong Dropped, ulong Omitted) ReadFrames()

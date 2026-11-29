@@ -3,18 +3,18 @@ using SDNES.Observation;
 using SDNES.Performance;
 using SDNES.Presentation;
 
-const int WarmupEdges = 2_200_000;
 const int DrainInterval = 15_000;
 string scenario = args.Length == 0 ? "board" : args[0];
 int measuredEdges = args.Length > 1 ? int.Parse(args[1]) : 2_400_000;
-if (measuredEdges <= 0 || scenario is not ("board" or "machine" or "video" or "av" or "runner"))
-    throw new ArgumentException("Use board, machine, video, av, or runner and a positive edge count.");
+int warmupEdges = args.Length > 2 ? int.Parse(args[2]) : 2_200_000;
+if (measuredEdges <= 0 || warmupEdges < 0 || scenario is not ("board" or "machine" or "video" or "av" or "runner"))
+    throw new ArgumentException("Use board, machine, video, av, or runner, a positive measured edge count, and optional warmup edges.");
 
 int callingThread = Trial.GetCurrentThreadId();
 if (scenario == "board")
 {
     var board = new Motherboard(BenchmarkFixture.Cartridge());
-    StepBoard(WarmupEdges);
+    StepBoard(warmupEdges);
     var trial = new Trial();
     StepBoard(measuredEdges);
     trial.Report(scenario, (ulong)measuredEdges, $"settled={board.MasterTransition}", callingThread);
@@ -45,7 +45,7 @@ ulong audioDrops = 0;
 if (scenario == "runner")
 {
     machine.Start();
-    WaitThrough(WarmupEdges);
+    WaitThrough((ulong)warmupEdges);
     ulong start = machine.GetState().Edge;
     var trial = new Trial();
     WaitThrough(start + (ulong)measuredEdges);
@@ -54,7 +54,7 @@ if (scenario == "runner")
     return;
 }
 
-StepAndDrain(WarmupEdges);
+StepAndDrain(warmupEdges);
 frames = pcmSamples = 0;
 var measured = new Trial();
 StepAndDrain(measuredEdges);

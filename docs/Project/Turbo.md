@@ -2287,6 +2287,42 @@ All four runs had zero video transport drops, audio overruns, and
 skipped PCM. The Windows audio controls smoke test passed. These
 desktop runs do not isolate the cause of the pacing differences.
 
+### Comparing core, startup, and sustained delivery
+
+Measure exact simulated work in the warmed `board` and `machine`
+scenarios. Pass measured transitions and a separate warmup count to
+the headless harness. Compare wall throughput and the calling
+thread's CPU time for the same number of transitions. Keep the ROM,
+JIT settings, and warmup identical within each pair. Alternate
+control and candidate order, and report the individual results or
+their ranges alongside the median.
+
+The Windows desktop delivery benchmark launches a fresh process
+and emits two rows. The `startup` row covers the first five wall
+seconds after the ready-to-run snapshot. It also records managed
+entry to window open, ready-to-run time, and the first poll to see
+a submitted frame. The `sustained` row starts after the requested
+wall-time warmup and covers the requested wall duration. The
+original edge-count and smoke-test modes remain available.
+
+```powershell
+dotnet $headless board 768000000 768000000
+dotnet $headless machine 768000000 768000000
+dotnet $desktop game 60 42954545.4545 --delivery 12 --rom $rom
+```
+
+The desktop rows include monotonic elapsed time, simulated work,
+process CPU time, the busiest OS thread's CPU time, and generated,
+submitted, and draw-list frame counts. The busiest thread is a
+proxy for the emulation worker in these desktop runs. The 100 ms
+polls report their longest interval and largest interval pacing
+deficit. These measure observed cadence and include dispatcher
+variability. They do not count pacing-clock rebases. Queue extrema
+are sampled, and draw-list counts record Avalonia submissions to
+rendering, not display scanout. SDL's estimated missing input
+includes its resampling allowance. The benchmark does not measure
+callback output at the audio device or establish audible underruns.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and

@@ -40,7 +40,7 @@ public sealed class Trial
         return totals;
     }
 
-    public void Report(string scenario, ulong edges, string output, int? knownSimulationThread = null)
+    public void Report(string scenario, ulong edges, string output, int? knownSimulationThread = null, double? wallSeconds = null)
     {
         timer.Stop();
         DateTime endUtc = DateTime.UtcNow;
@@ -50,7 +50,7 @@ public sealed class Trial
             CpuSeconds: entry.Value - threadCpuAtStart.GetValueOrDefault(entry.Key)))
             .OrderByDescending(entry => entry.CpuSeconds).ToArray();
         var worker = knownSimulationThread is int id ? threadCpu.Single(entry => entry.Id == id) : threadCpu[0];
-        double elapsed = timer.Elapsed.TotalSeconds;
+        double elapsed = wallSeconds ?? timer.Elapsed.TotalSeconds;
         Console.WriteLine(FormattableString.Invariant(
             $"{scenario},{Environment.ProcessId},{worker.Id},{edges},{elapsed:F5},{edges / elapsed:F0},{worker.CpuSeconds:F5},{processCpu:F5},{bytes},{GC.CollectionCount(0) - gen0AtStart},{GC.CollectionCount(1) - gen1AtStart},{GC.CollectionCount(2) - gen2AtStart},{startUtc:O},{endUtc:O},{output}"));
         Console.Error.WriteLine(string.Join(" ", threadCpu.Take(5).Select(entry =>
