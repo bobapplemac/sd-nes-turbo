@@ -1740,6 +1740,50 @@ The uninstrumented pairs did not reproduce a consistent playback
 gain, so the runner keeps its existing rebase policy. The restored
 Windows build passed the keyboard press and release smoke test.
 
+### Opening seconds of native-paced playback
+
+Three Windows EventPipe traces compared pacing rebases with CLR
+GC suspension intervals. Both local NROM trials recorded 29
+rebases and discarded 1.45 seconds each. The authored NROM trial
+recorded 22 rebases and discarded 1.10 seconds. Every measured
+rebase occurred within the first 3.25 seconds of the trace.
+
+In all 80 cases the immediately preceding pacing checks were
+less than 0.22 ms apart. No timed pacing wait or GC suspension
+overlapped those intervals. Complete GC suspensions accounted for
+22–23 ms per 30-second trial. The runner accumulated the
+backlog across many checks during startup. The traces did not
+identify which startup work limited its rate.
+
+Disabling Quick JIT with `DOTNET_TC_QuickJit=0` tested whether
+compiling optimized code on first use would improve playback.
+At default Quick JIT settings, the two local controls reached
+41.09 and 42.10 million transitions/s. With Quick JIT disabled
+they reached 42.69 and 42.71 million/s, about 99.4% of native
+speed, and SDL shortfalls fell from 159 and 79 to two each.
+Runner CPU time rose from 23.17–23.78 to 29.80–29.83 seconds.
+The candidates dropped 10 and nine video frames in transport.
+
+The authored pair moved from 42.27 to 42.99 million/s and from
+72 to four SDL shortfalls. Runner CPU time rose from 20.16 to
+29.25 seconds, and the candidate dropped eight video frames in
+transport. The global runtime change was discarded because
+the improved audio came with higher CPU use and lost video.
+[.NET compilation settings](https://learn.microsoft.com/en-us/dotnet/core/runtime-config/compilation)
+
+A narrower candidate applied `AggressiveOptimization` to
+`RunMachine`, `Advance`, and `StepClockEdge`. The two 30-second
+local pairs moved from 42.33 to 42.37 million transitions/s and
+from 41.97 to 42.32 million/s. SDL shortfalls went from 55 to 52
+and from 87 to 57. The candidate submitted every generated frame,
+but runner CPU time rose from 23.16–23.53 to 24.95–25.00 seconds.
+Bare-board throughput fell from 78.33 to 74.29 million/s and from
+78.12 to 74.85 million/s. The selective annotations were discarded.
+[.NET method optimization options](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.compilerservices.methodimploptions?view=net-10.0)
+
+The restored default build passed all 383 fixture-enabled Release
+tests and the Windows keyboard press and release smoke test.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
