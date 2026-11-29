@@ -93,7 +93,7 @@ public sealed class MotherboardTests
         ppuAddressData.Drive(0x28);
         motherboard.SettlePpuMemoryPins();
 
-        Assert.AreEqual((ushort)0x2028, motherboard.PpuMemoryAddress.Value);
+        Assert.AreEqual((ushort)0x2028, motherboard.PpuMemoryAddress);
         Assert.AreEqual((byte)0x28, motherboard.PpuAddressData.Value);
         Assert.AreEqual((byte)0xA5, motherboard.Ciram.ReadPhysicalByte(0x0427));
         Assert.AreEqual((byte)0, motherboard.Ciram.ReadPhysicalByte(0x0428));

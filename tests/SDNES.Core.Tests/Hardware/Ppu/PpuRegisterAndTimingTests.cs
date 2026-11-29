@@ -158,7 +158,7 @@ public sealed partial class PpuRegisterAndTimingTests
         fixture.WriteRegister(7, 0xA5);
         fixture.AdvanceDots(1);
         Assert.IsTrue(fixture.Board.PpuAle.Value);
-        Assert.AreEqual((ushort)0x2000, fixture.Board.PpuMemoryAddress.Value);
+        Assert.AreEqual((ushort)0x2000, fixture.Board.PpuMemoryAddress);
         fixture.AdvanceDots(1);
         Assert.IsFalse(fixture.Board.PpuWriteN.Value);
         fixture.AdvanceDots(1);
@@ -187,7 +187,7 @@ public sealed partial class PpuRegisterAndTimingTests
         fixture.WriteRegister(3, 0x80);
         Assert.AreEqual((byte)0xBF, fixture.ReadRegister(7));
         fixture.AdvanceDots(1);
-        Assert.AreEqual((ushort)0x2F00, fixture.Board.PpuMemoryAddress.Value);
+        Assert.AreEqual((ushort)0x2F00, fixture.Board.PpuMemoryAddress);
     }
 
     [TestMethod]
@@ -264,7 +264,7 @@ public sealed partial class PpuRegisterAndTimingTests
 
         fixture.AdvanceDots(64);
         Assert.IsTrue(fixture.Board.PpuAle.Value);
-        Assert.AreEqual(writeBeforeCopy ? 0x0400 : 0, fixture.Board.PpuMemoryAddress.Value & 0x0400);
+        Assert.AreEqual(writeBeforeCopy ? 0x0400 : 0, fixture.Board.PpuMemoryAddress & 0x0400);
         Assert.AreEqual(writeBeforeCopy, fixture.Board.CiramA10.Value);
     }
 
@@ -289,13 +289,13 @@ public sealed partial class PpuRegisterAndTimingTests
         Assert.AreEqual(325, fixture.Ppu.Dot);
         Assert.IsTrue(fixture.Board.PpuAle.Value);
         ushort expectedAddress = writeBeforeAddress ? (ushort)0x1000 : (ushort)0x0000;
-        Assert.AreEqual(expectedAddress, fixture.Board.PpuMemoryAddress.Value);
+        Assert.AreEqual(expectedAddress, fixture.Board.PpuMemoryAddress);
         if (!writeBeforeAddress)
             fixture.WriteRegister(0, 0x10);
 
         fixture.AdvanceDots(1);
         Assert.IsFalse(fixture.Board.PpuReadN.Value);
-        Assert.AreEqual(expectedAddress, fixture.Board.PpuMemoryAddress.Value);
+        Assert.AreEqual(expectedAddress, fixture.Board.PpuMemoryAddress);
         Assert.AreEqual(writeBeforeAddress ? (byte)0xA5 : (byte)0x5A, fixture.Board.PpuAddressData.Value);
     }
 
@@ -335,7 +335,7 @@ public sealed partial class PpuRegisterAndTimingTests
                 if (rasterBoundaryDot == 257)
                     Assert.AreEqual(expectedAddressBits, fixture.Ppu.CurrentVramAddress & 0x0400);
                 else
-                    Assert.AreEqual(expectedAddressBits, fixture.Board.PpuMemoryAddress.Value & 0x1000);
+                    Assert.AreEqual(expectedAddressBits, fixture.Board.PpuMemoryAddress & 0x1000);
                 sawRasterBoundary = true;
             }
             if (sawSelectedWriteData && fixture.Board.PpuCpuChipSelectN.Value)

@@ -241,14 +241,14 @@ public sealed class NesMachineTests
         Assert.IsTrue(settled.Edge < 1_000);
         Assert.AreEqual((byte)0x37, board.Cpu.Apu.Dmc.DigitalLevel);
 
-        ushort heldAddress = board.PpuMemoryAddress.Value;
+        ushort heldAddress = board.PpuMemoryAddress;
         HardwareFaultSample heldAddressData = board.PpuAddressData.ReadFaultSample();
         MachineState nextSubDot = machine.StepEdges(1);
         Assert.AreEqual(settled.Edge + 1, nextSubDot.Edge);
         Assert.IsFalse(board.Ppu.DotBoundary);
         Assert.IsFalse(board.Cpu.CpuCycleBoundary);
         Assert.IsTrue(board.PpuAle.Value);
-        Assert.AreEqual(heldAddress, board.PpuMemoryAddress.Value);
+        Assert.AreEqual(heldAddress, board.PpuMemoryAddress);
         Assert.AreEqual(heldAddressData, board.PpuAddressData.ReadFaultSample());
 
         settled = nextSubDot;

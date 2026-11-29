@@ -8,7 +8,6 @@ internal sealed class Motherboard
 {
     internal const string CpuDataSignalId = "Board.CpuData";
     internal const string PpuAddressDataSignalId = "Rp2C02G.AddressData";
-    private readonly Sn74Ls373AddressLatch ppuAddressLatch;
     private readonly ControllerReadBuffer controller1ReadBuffer;
     private readonly ControllerReadBuffer controller2ReadBuffer;
     private readonly DataBusDriver wramDataDriver;
@@ -44,9 +43,9 @@ internal sealed class Motherboard
     public Signal PpuWriteN { get; } = new() { Value = true };
     public Signal CiramChipEnableN { get; } = new() { Value = true };
     public Signal CiramA10 { get; } = new();
-    public AddressBus16 LatchedPpuLowAddress { get; } = new();
-    public AddressBus16 CiramAddress { get; } = new();
-    public AddressBus16 PpuMemoryAddress { get; } = new();
+    public byte LatchedPpuLowAddress { get; private set; }
+    public ushort CiramAddress { get; private set; }
+    public ushort PpuMemoryAddress { get; private set; }
 
     public Ram Wram { get; } = new();
     public Ram Ciram { get; } = new();
@@ -70,7 +69,6 @@ internal sealed class Motherboard
             PpuCpuChipSelectN, PpuUpperAddress, PpuAddressData, PpuAle, PpuReadN, PpuWriteN, ppuStartupOffset);
         wramDataDriver = CpuData.ConnectDriver();
 
-        ppuAddressLatch = new Sn74Ls373AddressLatch(PpuAddressData, PpuAle, LatchedPpuLowAddress);
         ciramDataDriver = PpuAddressData.ConnectDriver();
         if (cartridge is not null)
         {
@@ -195,10 +193,10 @@ internal sealed class Motherboard
             if (ppuOverlapCaptureEdge != MasterTransition && Ppu.DotBoundary)
             {
                 // A newly asserted /RD drives AD from the old latched address before
-                // U2 samples the shared AD pins. An active /RD has settled that drive.
+                // capturing the low address. An active /RD has settled that drive.
                 if (!readWasAlreadyDrivingData)
                     SettlePpuDataDriveAtLatchedAddress();
-                ppuAddressLatch.LatchLowAddress();
+                CapturePpuLowAddress();
                 ppuOverlapCaptureEdge = MasterTransition;
             }
 
@@ -211,8 +209,8 @@ internal sealed class Motherboard
             // A new address phase releases the previous memory drive. A closing write
             // still needs the old settled AD value before the address replaces it.
             SettlePpuDataDrive();
-            ppuAddressLatch.LatchLowAddress();
-            DrivePpuAndCiramAddressBuses();
+            CapturePpuLowAddress();
+            UpdatePpuMemoryAddresses();
             return;
         }
 
@@ -221,13 +219,13 @@ internal sealed class Motherboard
 
     private void SettlePpuDataDriveAtLatchedAddress()
     {
-        DrivePpuAndCiramAddressBuses();
+        UpdatePpuMemoryAddresses();
         SettlePpuDataDrive();
     }
 
     private void SettlePpuDataDrive()
     {
-        int address = CiramAddress.Value & (Ram.Capacity - 1);
+        int address = CiramAddress;
         bool ciramSelected = !CiramChipEnableN.Value;
         bool writing = !PpuWriteN.Value;
         Ciram.UpdateWriteWindow(address, ciramSelected && writing, PpuAddressData);
@@ -235,7 +233,7 @@ internal sealed class Motherboard
             ciramDataDriver.Drive(Ciram.ReadPhysicalByte(address));
         else
             ciramDataDriver.Release();
-        Cartridge?.DriveCharacterData(PpuMemoryAddress.Value, !PpuReadN.Value);
+        Cartridge?.DriveCharacterData(PpuMemoryAddress, !PpuReadN.Value);
         PpuAddressData.Resolve();
     }
 
@@ -250,10 +248,16 @@ internal sealed class Motherboard
         }
     }
 
-    private void DrivePpuAndCiramAddressBuses()
+    private void CapturePpuLowAddress()
     {
-        // U2 supplies A0–A7. The cartridge routes the physical CIRAM A10 line.
-        PpuMemoryAddress.Value = (ushort)((PpuUpperAddress.Value & 0x3F00) | LatchedPpuLowAddress.Value);
-        CiramAddress.Value = (ushort)((PpuMemoryAddress.Value & 0x03FF) | (CiramA10.Value ? 0x0400 : 0));
+        if (PpuAddressData.KnownMask != byte.MaxValue)
+            throw new UndefinedHardwareSampleException("U2 PPU low address", null, PpuAddressData.ReadFaultSample());
+        LatchedPpuLowAddress = PpuAddressData.Value;
+    }
+
+    private void UpdatePpuMemoryAddresses()
+    {
+        PpuMemoryAddress = (ushort)((PpuUpperAddress.Value & 0x3F00) | LatchedPpuLowAddress);
+        CiramAddress = (ushort)((PpuMemoryAddress & 0x03FF) | (CiramA10.Value ? 0x0400 : 0));
     }
 }

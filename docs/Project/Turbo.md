@@ -419,3 +419,42 @@ Two desktop pairs were within 1% and one favored the control by 19%.
 Ranges overlapped and memory settlement showed no consistent speedup
 across workloads. The change removes pin wiring from the RAM model and
 makes the bus ordering explicit at the motherboard.
+
+### Scalar PPU memory addresses
+
+The motherboard keeps the captured low address byte and the last published
+PPU and CIRAM addresses as values. It captures the low byte at the existing
+ALE boundary. When ALE overlaps a new read, memory first drives the data
+from the previous low address. When the read is already active, capture
+uses the settled data directly. The board still limits this overlap capture
+to once per dot timestamp. Closing writes and undefined address faults keep
+their earlier samples and timing. Core source fell to 5,393 lines in 49
+files.
+
+All 378 Release cases passed with the local fixtures. The transparency test
+now exercises the motherboard and retains its held-address assertion. The
+test assembly still observes semantic addresses and qualified bus masks.
+Both normalized workloads and the public A/V replay matched the independent
+reference at all four alignments. Native AccuracyCoin passed 147/147 with
+zero skips and matched the canonical result page.
+
+Three interleaved 96-million-transition trials moved the bare-board median
+from 63.02 to 68.53 million equivalent transitions/s. Headless medians were
+55.49 and 53.72 million/s, and uncapped desktop medians were 49.14 and
+47.45 million/s. Headless and desktop ranges overlapped. This package removes
+the latch object and its three address objects while preserving the byte and
+the two published addresses.
+
+### Multimedia investigation
+
+A disposable .NET 10 probe restored `ppy.SDL3-CS` 2026.1002.1 from NuGet.
+The package includes native assets for Windows, Linux, and macOS. On
+Windows the packaged SDL runtime reported 3.5.0, opened its default WASAPI
+playback stream, and drained 19,200 bytes of queued silence. The bindings
+declare MIT and SDL uses the zlib license. This verifies local loading and
+basic device streaming. It leaves presentation, native-rate queue behavior,
+and deployment on other platforms to be measured. The application continues
+to use Avalonia and NAudio during the evaluation.
+[Binding](https://github.com/ppy/SDL3-CS) ·
+[SDL license](https://github.com/libsdl-org/SDL/blob/main/LICENSE.txt) ·
+[Audio device stream](https://wiki.libsdl.org/SDL3/SDL_OpenAudioDeviceStream)

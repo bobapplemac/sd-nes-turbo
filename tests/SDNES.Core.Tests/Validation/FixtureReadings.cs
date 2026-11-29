@@ -8,7 +8,7 @@ internal static class FixtureReadings
 
     private static readonly SignalSource[] Sources =
     [
-        Address("Board.CpuAddress", 16, board => board.CpuAddress),
+        Address("Board.CpuAddress", 16, board => board.CpuAddress.Value),
         Bus(Motherboard.CpuDataSignalId, board => board.CpuData),
         Wire("Board.CpuBusValid", board => board.CpuBusValid),
         Wire("Board.WramChipEnableN", board => board.WramChipEnableN),
@@ -59,7 +59,7 @@ internal static class FixtureReadings
             board => board.Cpu.Core.SelectedInterruptVector is ushort vector
                 ? new SignalReading(vector, 0, 0xFFFF, 0) : default),
         Bus(Motherboard.PpuAddressDataSignalId, board => board.PpuAddressData),
-        Address("Rp2C02G.A8ToA13", 6, board => board.PpuUpperAddress, firstBit: 8),
+        Address("Rp2C02G.A8ToA13", 6, board => board.PpuUpperAddress.Value, firstBit: 8),
         Address("Rp2C02G.MemoryAddress", 14, board => board.PpuMemoryAddress),
         Wire("Rp2C02G.ALE", board => board.PpuAle),
         Wire("Rp2C02G.ReadN", board => board.PpuReadN),
@@ -201,12 +201,12 @@ internal static class FixtureReadings
         new(new SignalDescription(id, 1),
             board => source(board) is Signal wire ? new SignalReading(wire.Value ? 1U : 0U, 1, 1, 0) : default);
 
-    private static SignalSource Address(string id, int width, Func<Motherboard, AddressBus16> source,
+    private static SignalSource Address(string id, int width, Func<Motherboard, ushort> source,
         int firstBit = 0)
     {
         uint widthMask = (1U << width) - 1;
         return new(new SignalDescription(id, width),
-            board => new SignalReading(((uint)source(board).Value >> firstBit) & widthMask, widthMask, widthMask, 0));
+            board => new SignalReading(((uint)source(board) >> firstBit) & widthMask, widthMask, widthMask, 0));
     }
 
     private static SignalSource Bus(string id, Func<Motherboard, DataBus8> readBus) =>

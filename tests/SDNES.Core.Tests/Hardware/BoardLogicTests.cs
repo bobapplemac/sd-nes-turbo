@@ -33,28 +33,23 @@ public sealed class BoardLogicTests
     }
 
     [TestMethod]
-    public void U2IsTransparentWhileAleIsHighAndRetainsItsAddressForTheDataPhase()
+    public void LowAddressFollowsAdWhileAleIsHighAndHoldsDuringTheDataPhase()
     {
-        var ad = new DataBus8();
-        DataBusDriver ppu = ad.ConnectDriver();
-        var ale = new Signal { Value = true };
-        var lowAddress = new AddressBus16();
-        var latch = new Sn74Ls373AddressLatch(ad, ale, lowAddress);
+        var board = new Motherboard();
+        DataBusDriver ppu = board.PpuAddressData.ConnectDriver();
+        board.PpuAle.Value = true;
 
         ppu.Drive(0x3C);
-        ad.Resolve();
-        latch.LatchLowAddress();
-        Assert.AreEqual((ushort)0x3C, lowAddress.Value);
+        board.SettlePpuMemoryPins();
+        Assert.AreEqual((byte)0x3C, board.LatchedPpuLowAddress);
 
         ppu.Drive(0x96);
-        ad.Resolve();
-        latch.LatchLowAddress();
-        Assert.AreEqual((ushort)0x96, lowAddress.Value);
+        board.SettlePpuMemoryPins();
+        Assert.AreEqual((byte)0x96, board.LatchedPpuLowAddress);
 
-        ale.Value = false;
+        board.PpuAle.Value = false;
         ppu.Drive(0xC7);
-        ad.Resolve();
-        latch.LatchLowAddress();
-        Assert.AreEqual((ushort)0x96, lowAddress.Value);
+        board.SettlePpuMemoryPins();
+        Assert.AreEqual((byte)0x96, board.LatchedPpuLowAddress);
     }
 }

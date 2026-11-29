@@ -9,11 +9,12 @@ an explanation of that behavior.
 Turbo starts from published SD-NES commit
 `cc27e0fec5a5e0d4b9e9314719190b3c05817fc8`. Its scheduler advances to CPU and
 PPU actions on the original master-transition time coordinate. It uses
-direct CPU address decoding and NROM lookup, and the desktop consumes
+direct CPU address decoding, indexed NROM, WRAM and CIRAM access, and scalar
+state for PPU memory addresses. The desktop consumes
 complete digital frames. The CLI and desktop offer software-level controls.
 Canonical SD-NES provides the hardware workbench.
 
-The qualified Turbo build passed 376 Release cases, including all 2,560,000
+The qualified Turbo build passed 378 Release cases, including all 2,560,000
 CPU vectors, and the native AccuracyCoin menu scored 147/147 with zero skips.
 Normalized hardware observations, pixels, and WAV output matched the
 reference at all four startup alignments. The desktop advanced about 30

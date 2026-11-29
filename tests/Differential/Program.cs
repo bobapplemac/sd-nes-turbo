@@ -182,6 +182,11 @@ internal readonly record struct SettledBehavior(
         bool ppuRead = !board.PpuReadN.Value;
         bool ppuWrite = !board.PpuWriteN.Value;
         bool ppuMemoryActive = ppuRead || ppuWrite;
+#if TURBO_SCHEDULER
+        ushort ppuAddress = board.PpuMemoryAddress;
+#else
+        ushort ppuAddress = board.PpuMemoryAddress.Value;
+#endif
         return new(
             new(board.CpuAddress.Value, board.CpuRead.Value, board.M2.Value,
                 !board.WramChipEnableN.Value, !board.CartridgeRomSelectN.Value,
@@ -193,7 +198,7 @@ internal readonly record struct SettledBehavior(
                 cpu.OamDmaSourceOffset, cpu.OamDmaBufferedByte, board.Out0.Value,
                 board.Controller1!.ShiftRegister, board.Controller2!.ShiftRegister),
             new(ppu.Scanline, ppu.Dot, ppu.OddFrame, ppu.Vblank, ppu.SpriteZeroHit, ppu.SpriteOverflow,
-                ppuRead, ppuWrite, ppuMemoryActive ? board.PpuMemoryAddress.Value : null,
+                ppuRead, ppuWrite, ppuMemoryActive ? ppuAddress : null,
                 ppuMemoryActive ? BusValue.Read(board.PpuAddressData) : null,
                 ppu.Control, ppu.Mask, ppu.OamAddress, ppu.CurrentVramAddress, ppu.VramReadBuffer),
             new(apu.ChannelLevels, apu.Status.FrameInterruptRequested, apu.Dmc.InterruptRequested,
