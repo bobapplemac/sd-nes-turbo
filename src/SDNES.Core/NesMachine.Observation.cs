@@ -112,7 +112,7 @@ public sealed partial class NesMachine
 
     private void PublishSettledEdge(Motherboard board)
     {
-        if (board.Ppu.DotBoundary && board.Reset.ResetN.Value)
+        if (board.Ppu.DotBoundary && board.Reset.Released)
         {
             elapsedPpuDots++;
             if (board.Ppu.Scanline == 0 && board.Ppu.Dot == 0)

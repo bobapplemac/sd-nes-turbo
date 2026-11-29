@@ -4,22 +4,22 @@ internal sealed class ConsoleReset
 {
     private bool warmResetRequested;
 
-    // Both chips share this active-low line, initially asserted during cold power-on.
-    public Signal ResetN { get; } = new();
+    // The shared reset is initially asserted during cold power-on.
+    public bool Released { get; private set; }
 
     public void RequestWarmReset()
     {
-        if (ResetN.Value)
+        if (Released)
             warmResetRequested = true;
     }
 
     public bool AdvanceAtCpuCycleBoundary()
     {
-        if (!warmResetRequested && ResetN.Value)
+        if (!warmResetRequested && Released)
             return false;
 
         // Hold from an assertion boundary to the next boundary of the same divider.
-        ResetN.Value = !warmResetRequested;
+        Released = !warmResetRequested;
         warmResetRequested = false;
         return true;
     }

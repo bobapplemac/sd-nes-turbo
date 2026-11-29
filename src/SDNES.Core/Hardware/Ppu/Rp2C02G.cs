@@ -7,7 +7,7 @@ internal sealed partial class Rp2C02G
     private const int VblankStartLine = 241;
     private const int PreRenderLine = 261;
 
-    private readonly Signal resetN;
+    private readonly ConsoleReset reset;
     private readonly AddressBus16 cpuAddress;
     private readonly DataBus8 cpuData;
     private readonly Signal cpuRead;
@@ -33,17 +33,17 @@ internal sealed partial class Rp2C02G
     public bool DotBoundary { get; private set; }
     public bool RegisterWarmupComplete { get; private set; }
     public bool Vblank { get; private set; }
-    public bool NmiN => !(resetN.Value && Vblank && NmiEnabled);
+    public bool NmiN => !(reset.Released && Vblank && NmiEnabled);
     public bool SpriteZeroHit { get; private set; }
     public bool SpriteOverflow { get; private set; }
     private bool cpuVisibleSpriteOverflow;
 
     public bool RenderingEnabled { get; private set; }
-    public int TransitionsToNextDot => !resetN.Value ? int.MaxValue :
+    public int TransitionsToNextDot => !reset.Released ? int.MaxValue :
         transitionsUntilInitialDot > 0 ? transitionsUntilInitialDot : MasterTransitionsPerDot - dotPhase;
 
     public Rp2C02G(
-        Signal resetN,
+        ConsoleReset reset,
         AddressBus16 cpuAddress,
         DataBus8 cpuData,
         Signal cpuRead,
@@ -57,7 +57,7 @@ internal sealed partial class Rp2C02G
         if (startupPhaseOffset is not (0 or 2 or 4 or 6))
             throw new ArgumentOutOfRangeException(nameof(startupPhaseOffset));
 
-        this.resetN = resetN;
+        this.reset = reset;
         this.cpuAddress = cpuAddress;
         this.cpuData = cpuData;
         this.cpuRead = cpuRead;
@@ -79,7 +79,7 @@ internal sealed partial class Rp2C02G
         PixelAtThisEdge = null;
         DotBoundary = false;
         firstDotBoundary = false;
-        if (!resetN.Value)
+        if (!reset.Released)
             return;
 
         if (transitionsUntilInitialDot > 0)
@@ -158,7 +158,7 @@ internal sealed partial class Rp2C02G
 
     public void ApplyResetLineChange()
     {
-        if (resetN.Value)
+        if (reset.Released)
         {
             transitionsUntilInitialDot = startupPhaseOffset;
             // With no offset, the reset release itself establishes raster 0:0.

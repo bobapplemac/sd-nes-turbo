@@ -47,15 +47,16 @@ internal sealed partial class Rp2C02G
     public void SampleCpuPortPins(ulong masterTransition)
     {
         AdvanceCpuPortTime(masterTransition);
-        bool selected = resetN.Value && !cpuChipSelectN.Value;
+        bool resetReleased = reset.Released;
+        bool selected = resetReleased && !cpuChipSelectN.Value;
         if (cpuAccessSelected && !selected && cpuAccessRead && startRenderingReadOnClose)
         {
             startRenderingReadOnClose = false;
-            if (resetN.Value)
+            if (resetReleased)
                 renderingReadStrobeDotsRemaining = 5 + (dotAdvancePending ? 1 : 0);
         }
 
-        if (cpuAccessSelected && !selected && !cpuAccessRead && resetN.Value)
+        if (cpuAccessSelected && !selected && !cpuAccessRead && resetReleased)
         {
             // The board has changed /CS but has not resolved the next data contribution.
             if (cpuData.KnownMask != byte.MaxValue)
@@ -82,7 +83,7 @@ internal sealed partial class Rp2C02G
 
     public void LatchSelectedControlWrite()
     {
-        if (resetN.Value && cpuAccessSelected && !cpuAccessRead && selectedRegister == 0
+        if (reset.Released && cpuAccessSelected && !cpuAccessRead && selectedRegister == 0
             && !controlWriteLatched && cpuData.DrivenMask == byte.MaxValue && cpuData.KnownMask == byte.MaxValue)
         {
             controlWriteLatched = true;

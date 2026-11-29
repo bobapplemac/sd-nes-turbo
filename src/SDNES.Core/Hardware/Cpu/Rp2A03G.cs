@@ -3,7 +3,7 @@ using SDNES.Hardware.Apu;
 namespace SDNES.Hardware.Cpu;
 
 internal sealed partial class Rp2A03G(
-    Signal resetN,
+    ConsoleReset reset,
     AddressBus16 address,
     DataBus8 dataBus,
     Signal read,
@@ -27,7 +27,7 @@ internal sealed partial class Rp2A03G(
     public CpuCore Core { get; } = new();
     public AudioProcessingUnit Apu { get; } = new();
     public int CpuCyclePhase { get; private set; }
-    public bool M2High => CpuCyclePhase >= M2RisePhase && resetN.Value;
+    public bool M2High => CpuCyclePhase >= M2RisePhase && reset.Released;
     public bool CpuCycleBoundary { get; private set; }
     public bool ExternalTransferCompleted { get; private set; }
     public bool DmaGetCycle { get; private set; } = true;
@@ -42,7 +42,7 @@ internal sealed partial class Rp2A03G(
         _ => MasterTransitionsPerCpuCycle - CpuCyclePhase
     };
 
-    public bool SamplesNmiAtPhase(int phase) => phase == NmiSamplePhase && resetN.Value;
+    public bool SamplesNmiAtPhase(int phase) => phase == NmiSamplePhase && reset.Released;
 
     public void SampleNmi(bool nmiN) => Core.SampleNmiPin(nmiN);
 
@@ -54,7 +54,7 @@ internal sealed partial class Rp2A03G(
         CpuCycleBoundary = CpuCyclePhase == 0;
         ExternalTransferCompleted = false;
 
-        if (!CpuCycleBoundary || !resetN.Value)
+        if (!CpuCycleBoundary || !reset.Released)
             return;
 
         CompleteCpuCycle(wramDrivingOamRead);
@@ -71,7 +71,7 @@ internal sealed partial class Rp2A03G(
 
     public void ApplyResetLineChange()
     {
-        if (resetN.Value)
+        if (reset.Released)
         {
             // Preserve the deterministic GET baseline and allow validation on the other phase.
             DmaGetCycle = resetReleaseStartsOnGet;
@@ -100,7 +100,7 @@ internal sealed partial class Rp2A03G(
 
     public void DriveCpuBusPins()
     {
-        bool resetReleased = resetN.Value;
+        bool resetReleased = reset.Released;
         address.Value = busOwner switch
         {
             CpuBusOwner.OamRead => (ushort)((oamSourcePage << 8) | oamSourceOffset),

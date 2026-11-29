@@ -187,19 +187,21 @@ internal readonly record struct SettledBehavior(
         byte controllerOutputs = cpu.ControllerOutputs;
         bool nmiAsserted = !board.NmiN;
         bool m2High = cpu.M2High;
+        bool resetAsserted = !board.Reset.Released;
 #else
         ushort ppuAddress = board.PpuMemoryAddress.Value;
         byte controllerOutputs = (byte)((board.Out0.Value ? 1 : 0)
             | (board.Out1.Value ? 2 : 0) | (board.Out2.Value ? 4 : 0));
         bool nmiAsserted = !board.NmiN.Value;
         bool m2High = board.M2.Value;
+        bool resetAsserted = !board.Reset.ResetN.Value;
 #endif
         return new(
             new(board.CpuAddress.Value, board.CpuRead.Value, m2High,
                 !board.WramChipEnableN.Value, !board.CartridgeRomSelectN.Value,
                 !board.PpuCpuChipSelectN.Value, BusValue.Read(board.CpuData), cpu.InternalRetainedData,
                 core.ProgramCounter, core.A, core.X, core.Y, core.StackPointer, core.ProcessorStatus,
-                core.OpcodeFetchPending, !board.Reset.ResetN.Value, nmiAsserted,
+                core.OpcodeFetchPending, resetAsserted, nmiAsserted,
                 core.NmiAccepted, core.IrqLevelSampled, core.IrqAccepted, cpu.CoreReadHeld,
                 cpu.OamDmaReading, cpu.OamDmaWriting, cpu.DmcDmaReading, cpu.DmaGetCycle,
                 cpu.OamDmaSourceOffset, cpu.OamDmaBufferedByte, controllerOutputs,

@@ -50,10 +50,10 @@ internal sealed class Motherboard
         int ppuStartupOffset = 0,
         bool resetReleaseStartsOnGet = true)
     {
-        Cpu = new Rp2A03G(Reset.ResetN, CpuAddress,
+        Cpu = new Rp2A03G(Reset, CpuAddress,
             CpuData, CpuRead, ControllerRead1N, ControllerRead2N,
             resetReleaseStartsOnGet);
-        Ppu = new Rp2C02G(Reset.ResetN, CpuAddress, CpuData, CpuRead,
+        Ppu = new Rp2C02G(Reset, CpuAddress, CpuData, CpuRead,
             PpuCpuChipSelectN, PpuAddressData, PpuAle, PpuReadN, PpuWriteN, ppuStartupOffset);
         wramDataDriver = CpuData.ConnectDriver();
 
@@ -256,7 +256,7 @@ internal sealed class Motherboard
         if (!Reset.AdvanceAtCpuCycleBoundary())
             return false;
 
-        if (!Reset.ResetN.Value)
+        if (!Reset.Released)
         {
             Wram.CancelWriteWindow();
             Ciram.CancelWriteWindow();

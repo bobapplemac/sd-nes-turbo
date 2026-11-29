@@ -1660,6 +1660,34 @@ The canonical render and transfer checkpoints, video, and WAV
 matched at all four startup alignments. Native AccuracyCoin matched
 the canonical 147/147 result page.
 
+### Reset state owned by the controller
+
+The CPU, PPU, and machine observations read the released state
+directly from the reset controller. This removes the separate
+signal object and lets the PPU reuse one reset read for each CPU
+port settlement. The release and assertion boundaries are the
+same as before. The differential probe compares the controller
+state with the canonical active-low reset line.
+
+Three interleaved Windows Release JIT pairs of 384 million
+transitions moved median bare-board throughput from 73.77 to
+77.07 million transitions/s. Three eight-second native-paced
+local NROM pairs moved the median from 39.24 to 40.19 million/s.
+Median estimated missing SDL input fell from 33,347 to 24,433
+samples.
+
+In one 30-second Windows pair, throughput rose from 41.28 to
+41.83 million/s, reaching 97.4% of native speed. SDL shortfalls
+fell from 144 to 100 and estimated missing input fell from
+55,664 to 34,618 samples. The candidate omitted one display
+frame and the control submitted every frame. Neither run had
+video or DAC transport drops, skipped PCM, or audio queue overruns.
+
+All 383 fixture-enabled Release tests passed with zero skips.
+The canonical hardware checkpoints, video, and WAV replays matched
+at all four startup alignments. Native AccuracyCoin matched the
+canonical 147/147 result page.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -1667,11 +1695,11 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Shared reset changes |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Reset controller state |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,403** |
+| **Core total** | **5,983** | **5,417** | **5,404** |
 | CPU | 1,650 | 1,659 | 1,640 |
-| PPU | 1,366 | 1,362 | 1,348 |
+| PPU | 1,366 | 1,362 | 1,349 |
 | APU | 789 | 789 | 789 |
 | Board and bus code | 642 | 603 | 566 |
 | Machine API | 706 | 645 | 660 |

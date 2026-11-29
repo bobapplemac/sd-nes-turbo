@@ -11,15 +11,14 @@ public sealed class MotherboardTests
     public void MasterTransitionsAreCountedAndColdResetReleasesAtFirstCpuBoundary()
     {
         var motherboard = new Motherboard();
-        Signal sharedResetN = motherboard.Reset.ResetN;
-        Assert.IsFalse(sharedResetN.Value);
+        Assert.IsFalse(motherboard.Reset.Released);
 
         for (ulong edge = 1; edge <= 48; edge++)
         {
             motherboard.StepClockEdge();
 
             Assert.AreEqual(edge, motherboard.MasterTransition);
-            Assert.AreEqual(edge >= 24, sharedResetN.Value);
+            Assert.AreEqual(edge >= 24, motherboard.Reset.Released);
         }
     }
 
@@ -54,14 +53,14 @@ public sealed class MotherboardTests
         ppuAddressData.Release();
         motherboard.SettlePpuMemoryPins(0x2000);
 
-        Assert.IsFalse(motherboard.Reset.ResetN.Value);
+        Assert.IsFalse(motherboard.Reset.Released);
         Assert.IsTrue(motherboard.WramChipEnableN.Value);
         Assert.AreEqual((byte)0x96, motherboard.Wram.ReadPhysicalByte(0x0010));
         Assert.AreEqual((byte)0, motherboard.Ciram.ReadPhysicalByte(0x0027));
 
         motherboard.Reset.RequestWarmReset();
         motherboard.AdvanceSharedResetAtCpuBoundary();
-        Assert.IsTrue(motherboard.Reset.ResetN.Value);
+        Assert.IsTrue(motherboard.Reset.Released);
         Assert.AreEqual((byte)0x96, motherboard.Wram.ReadPhysicalByte(0x0010));
     }
 

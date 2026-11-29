@@ -269,7 +269,7 @@ public sealed partial class NesMachine : IDisposable
         settledClock.Dot, fault);
 
     private static SettledClockState ReadSettledClock(Motherboard board) => new(board.MasterTransition,
-        !board.Reset.ResetN.Value, board.Cpu.CpuCyclePhase, board.Ppu.Scanline, board.Ppu.Dot);
+        !board.Reset.Released, board.Cpu.CpuCyclePhase, board.Ppu.Scanline, board.Ppu.Dot);
 
     private void RunMachine(long generation)
     {

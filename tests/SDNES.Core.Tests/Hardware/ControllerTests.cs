@@ -116,11 +116,11 @@ public sealed class ControllerTests
         board.Reset.RequestWarmReset();
         while (!board.Cpu.CpuCycleBoundary)
             board.StepClockEdge();
-        Assert.IsFalse(board.Reset.ResetN.Value);
+        Assert.IsFalse(board.Reset.Released);
         Assert.AreEqual((byte)7, board.Cpu.ControllerOutputs);
         for (int edge = 0; edge < 24; edge++)
             board.StepClockEdge();
-        Assert.IsTrue(board.Reset.ResetN.Value);
+        Assert.IsTrue(board.Reset.Released);
         Assert.AreEqual((byte)7, board.Cpu.ControllerOutputs);
     }
 

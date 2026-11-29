@@ -17,7 +17,7 @@ public sealed class Rp2A03GTests
         {
             console.StepClockEdge();
             Motherboard board = console.Board;
-            Assert.AreEqual(edge >= 24, board.Reset.ResetN.Value, $"Edge {edge}");
+            Assert.AreEqual(edge >= 24, board.Reset.Released, $"Edge {edge}");
             Assert.AreEqual(edge >= 24 && edge % 24 >= 9, board.Cpu.M2High, $"Edge {edge}");
             if (edge > 24 && edge % 24 == 9)
             {

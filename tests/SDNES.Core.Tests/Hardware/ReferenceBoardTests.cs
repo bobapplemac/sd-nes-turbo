@@ -19,7 +19,7 @@ public sealed class ReferenceBoardTests
         for (int edge = 1; edge <= 24 + ppuOffset + 16; edge++)
         {
             board.StepClockEdge();
-            Assert.AreEqual(edge >= 24, board.Reset.ResetN.Value, $"edge {edge}");
+            Assert.AreEqual(edge >= 24, board.Reset.Released, $"edge {edge}");
             Assert.AreEqual(edge >= 33, board.Cpu.M2High, $"edge {edge}");
             bool expectedDotBoundary = edge >= 24 + ppuOffset && (edge - 24 - ppuOffset) % 8 == 0;
             Assert.AreEqual(expectedDotBoundary, board.Ppu.DotBoundary, $"edge {edge}");
@@ -60,7 +60,7 @@ public sealed class ReferenceBoardTests
         int expectedAgeAtFirstFetch = resetReleaseStartsOnGet ? 7 : 6;
 
         StepToEdge(24);
-        Assert.IsTrue(board.Reset.ResetN.Value);
+        Assert.IsTrue(board.Reset.Released);
         Assert.AreEqual(resetReleaseStartsOnGet, board.Cpu.DmaGetCycle);
         Assert.IsFalse(apu.FiveStepMode || apu.FrameIrqInhibited || apu.Status.FrameInterruptStatus);
         Assert.AreEqual((byte)0, apu.Pulse1.Length.Value);
@@ -81,9 +81,9 @@ public sealed class ReferenceBoardTests
         board.Reset.RequestWarmReset();
         ulong warmReleaseEdge = board.MasterTransition + 2 * 24;
         StepToEdge(warmReleaseEdge - 24);
-        Assert.IsFalse(board.Reset.ResetN.Value);
+        Assert.IsFalse(board.Reset.Released);
         StepToEdge(warmReleaseEdge);
-        Assert.IsTrue(board.Reset.ResetN.Value);
+        Assert.IsTrue(board.Reset.Released);
         Assert.AreEqual(resetReleaseStartsOnGet, board.Cpu.DmaGetCycle);
         Assert.IsFalse(apu.Status.FrameInterruptStatus || apu.Status.FrameInterruptRequested);
         Assert.AreEqual((byte)0, apu.Pulse1.Length.Value);
@@ -248,7 +248,7 @@ public sealed class ReferenceBoardTests
 
         Assert.AreEqual((ushort)0, board.CpuAddress.Value);
         Assert.AreEqual(12, board.Cpu.CpuCyclePhase);
-        Assert.IsTrue(board.Reset.ResetN.Value);
+        Assert.IsTrue(board.Reset.Released);
         Assert.IsTrue(board.Cpu.M2High);
         Assert.IsFalse(board.WramChipEnableN.Value);
         Assert.AreEqual((byte)0x42, board.CpuData.Value);
@@ -260,12 +260,12 @@ public sealed class ReferenceBoardTests
             board.StepClockEdge();
 
         Assert.AreEqual(23, board.Cpu.CpuCyclePhase);
-        Assert.IsTrue(board.Reset.ResetN.Value);
+        Assert.IsTrue(board.Reset.Released);
         Assert.AreEqual((byte)0, board.Wram.ReadPhysicalByte(0));
         board.StepClockEdge();
 
         Assert.AreEqual(0, board.Cpu.CpuCyclePhase);
-        Assert.IsFalse(board.Reset.ResetN.Value);
+        Assert.IsFalse(board.Reset.Released);
         Assert.IsTrue(board.WramChipEnableN.Value);
         Assert.AreEqual((byte)0x42, board.Wram.ReadPhysicalByte(0));
         Assert.AreEqual((byte)0, board.Wram.ReadPhysicalByte(1));
@@ -305,7 +305,7 @@ public sealed class ReferenceBoardTests
         board.Reset.RequestWarmReset();
         for (int edge = 0; edge < 48; edge++)
             board.StepClockEdge();
-        Assert.IsTrue(board.Reset.ResetN.Value);
+        Assert.IsTrue(board.Reset.Released);
         Assert.AreEqual((byte)0x42, board.Wram.ReadPhysicalByte(0));
         Assert.AreEqual((byte)0x30, board.Ppu.ReadPhysicalPalette(0));
         Assert.AreEqual((byte)0x5A, board.Ciram.ReadPhysicalByte(selectedCiramOffset));
