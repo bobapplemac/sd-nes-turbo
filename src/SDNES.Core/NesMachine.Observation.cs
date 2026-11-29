@@ -1,4 +1,3 @@
-using SDNES.Cartridges;
 using SDNES.Hardware;
 using SDNES.Hardware.Apu;
 using SDNES.Hardware.Ppu;
@@ -28,8 +27,8 @@ public sealed partial class NesMachine
         {
             MemoryRegion.Wram => (Ram.Capacity, board.Wram.ReadPhysicalByte),
             MemoryRegion.Ciram => (Ram.Capacity, board.Ciram.ReadPhysicalByte),
-            MemoryRegion.PrgRom => (insertedCartridge!.PrgRom.Length, board.Cartridge!.ReadProgramByte),
-            MemoryRegion.ChrRom => (NromCartridge.ChrRomSize, board.Cartridge!.ReadCharacterByte),
+            MemoryRegion.PrgRom => (insertedCartridge!.PrgRom.Length, insertedCartridge.ReadPrg),
+            MemoryRegion.ChrRom => (insertedCartridge!.ChrRom.Length, insertedCartridge.ReadChr),
             MemoryRegion.PrimaryOam => (256, board.Ppu.ReadPhysicalOam),
             MemoryRegion.SecondaryOam => (32, board.Ppu.ReadPhysicalSecondaryOam),
             MemoryRegion.Palette => (32, board.Ppu.ReadPhysicalPalette),

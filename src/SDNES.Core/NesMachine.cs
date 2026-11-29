@@ -14,7 +14,7 @@ public sealed partial class NesMachine : IDisposable
     private readonly Action<Motherboard>? validationObserver;
     private readonly PriorityQueue<ScheduledInput, (ulong TargetEdge, ulong AdmissionOrder)> pendingInputs = new();
     private readonly List<ScheduledInput> inputSchedule = [];
-    private NromCartridge? insertedCartridge;
+    private CartridgeImage? insertedCartridge;
     private Motherboard? motherboard;
     private Guid sessionId;
     private MachinePowerState powerState = MachinePowerState.Off;
@@ -44,7 +44,7 @@ public sealed partial class NesMachine : IDisposable
 
     internal Motherboard GetValidationBoard() => AdmitControl(RequireOperationalBoard);
 
-    public void InsertCartridge(NromCartridge cartridge) => AdmitControl(() =>
+    public void InsertCartridge(CartridgeImage cartridge) => AdmitControl(() =>
     {
         ArgumentNullException.ThrowIfNull(cartridge);
         RequirePowerState(MachinePowerState.Off);

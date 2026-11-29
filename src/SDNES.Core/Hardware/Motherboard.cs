@@ -28,9 +28,9 @@ internal sealed class Motherboard
     public bool NmiN => Ppu.NmiN;
 
     public DataBus8 PpuAddressData { get; } = new() { SignalId = PpuAddressDataSignalId };
-    public bool CiramSelected => Cartridge is not null && (Ppu.UpperMemoryAddress & 0x2000) != 0;
+    public bool CiramSelected => CartridgeInserted && (Ppu.UpperMemoryAddress & 0x2000) != 0;
     public byte LatchedPpuLowAddress => unchecked((byte)PpuMemoryAddress);
-    public ushort CiramAddress => Cartridge?.MapNametableAddress(PpuMemoryAddress) ?? (ushort)(PpuMemoryAddress & 0x03FF);
+    public ushort CiramAddress => Mmc1?.MapNametableAddress(PpuMemoryAddress) ?? Cartridge?.MapNametableAddress(PpuMemoryAddress) ?? (ushort)(PpuMemoryAddress & 0x03FF);
     public ushort PpuMemoryAddress { get; private set; }
 
     public Ram Wram { get; } = new();
@@ -38,11 +38,13 @@ internal sealed class Motherboard
     public Rp2A03G Cpu { get; }
     public Rp2C02G Ppu { get; }
     public NromBoard? Cartridge { get; }
+    public Mmc1Board? Mmc1 { get; }
+    private bool CartridgeInserted => Cartridge is not null || Mmc1 is not null;
     public StandardController? Controller1 { get; }
     public StandardController? Controller2 { get; }
 
     public Motherboard(
-        NromCartridge? cartridge = null,
+        CartridgeImage? cartridge = null,
         bool controller1Connected = true,
         bool controller2Connected = true,
         int ppuStartupOffset = 0,
@@ -50,8 +52,10 @@ internal sealed class Motherboard
     {
         Cpu = new Rp2A03G(Reset, resetReleaseStartsOnGet);
         Ppu = new Rp2C02G(Reset, ppuStartupOffset);
-        if (cartridge is not null)
-            Cartridge = new NromBoard(cartridge);
+        if (cartridge is NromCartridge nrom)
+            Cartridge = new NromBoard(nrom);
+        else if (cartridge is Mmc1Cartridge mmc1)
+            Mmc1 = new Mmc1Board(mmc1);
 
         if (controller1Connected)
             Controller1 = new StandardController();
@@ -76,7 +80,7 @@ internal sealed class Motherboard
             // These selects still describe the closing cycle. Only qualified
             // controller bits can override the data retained at its close.
             wramDrivingOamRead = WramSelected && Cpu.OamDmaReading;
-            retainControllerBits = Cartridge is not null && ProgramRomSelected && Cpu.DmaControllerReadOverlap;
+            retainControllerBits = CartridgeInserted && ProgramRomSelected && Cpu.DmaControllerReadOverlap;
         }
         // The CPU samples the settled level before this transition changes the PPU or reset.
         if (Cpu.SamplesNmiAtPhase(cpuPhase))
@@ -141,7 +145,7 @@ internal sealed class Motherboard
     internal bool SettleCpuMemoryPins(ushort address, bool read, bool accessSelected, bool controllerLoad)
     {
         // M2 qualifies all three external ranges, including PPU and WRAM mirrors.
-        // PRG is selected on writes as well as reads and can contend with the CPU.
+        // NROM drives PRG on writes as well as reads. MMC1 drives it only on reads.
         cpuMemorySelection = !accessSelected ? CpuMemorySelection.None : address switch
         {
             < 0x2000 => CpuMemorySelection.Wram,
@@ -155,11 +159,12 @@ internal sealed class Motherboard
             CloseRamWrite(Wram, CpuData);
         var (registerRead, restartedRenderingRead) = Ppu.SettleCpuPort(
             PpuRegistersSelected, address, read, MasterTransition, CpuData);
-        byte? externalData = registerRead;
+        byte? mappedData = Mmc1?.SettleCpuPins(address, accessSelected, read, MasterTransition, CpuData);
+        byte? externalData = registerRead ?? mappedData;
         if (WramSelected && read)
             externalData = Wram.ReadPhysicalByte(address & (Ram.Capacity - 1));
         else if (ProgramRomSelected)
-            externalData = Cartridge?.ReadMappedProgramByte(address);
+            externalData = Cartridge?.ReadMappedProgramByte(address) ?? mappedData;
         CpuData.SetExternalDrive(externalData);
         SettleControllerPorts(Cpu.ControllerReadPort, controllerLoad);
 
@@ -186,7 +191,7 @@ internal sealed class Motherboard
     {
         bool nromWriteContention = Cartridge is not null && ProgramRomSelected && !read;
         bool dmaControllerContention = Cpu.DmaControllerReadOverlap &&
-            ((Cartridge is not null && ProgramRomSelected) || (WramSelected && Cpu.OamDmaReading));
+            ((CartridgeInserted && ProgramRomSelected) || (WramSelected && Cpu.OamDmaReading));
         CpuData.Resolve(nromWriteContention ? byte.MaxValue : dmaControllerContention ? DataBus8.ControllerDriveMask : (byte)0);
     }
 
@@ -233,19 +238,18 @@ internal sealed class Motherboard
 
     private void SettlePpuDataDrive(ushort upperAddress, PpuMemoryStrobes strobes)
     {
-        // NROM selects either CIRAM or CHR ROM from the current A13 level.
-        NromBoard? cartridge = Cartridge;
-        NromBoard? ciramMapper = (upperAddress & 0x2000) != 0 ? cartridge : null;
+        // The cartridge selects either CIRAM or CHR ROM from the current A13 level.
+        bool ciramSelected = CartridgeInserted && (upperAddress & 0x2000) != 0;
         byte? readData = null;
-        if (strobes.Write && ciramMapper is not null)
-            Ciram.HoldWriteWindow(ciramMapper.MapNametableAddress(PpuMemoryAddress));
+        if (strobes.Write && ciramSelected)
+            Ciram.HoldWriteWindow(CiramAddress);
         else
         {
             CloseRamWrite(Ciram, PpuAddressData);
             if (strobes.Read)
-                readData = ciramMapper is not null
-                    ? Ciram.ReadPhysicalByte(ciramMapper.MapNametableAddress(PpuMemoryAddress))
-                    : cartridge?.ReadPatternByte(PpuMemoryAddress);
+                readData = ciramSelected
+                    ? Ciram.ReadPhysicalByte(CiramAddress)
+                    : Mmc1?.ReadPatternByte(PpuMemoryAddress) ?? Cartridge?.ReadPatternByte(PpuMemoryAddress);
         }
         PpuAddressData.SetExternalDrive(readData);
         PpuAddressData.Resolve();
@@ -271,6 +275,7 @@ internal sealed class Motherboard
         {
             Wram.CancelWriteWindow();
             Ciram.CancelWriteWindow();
+            Mmc1?.CancelWriteWindow();
         }
         return true;
     }

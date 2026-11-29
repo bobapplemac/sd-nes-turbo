@@ -78,7 +78,7 @@ To reproduce the full result, obtain the pinned ROM locally, verify its SHA-256,
 
 Execution remains below real time on the measured system. Live audio can be intermittent. Offline WAV recording plays back at the intended speed.
 
-Supported cartridge hardware is NROM. MMC1, 10NES authentication, the expansion port, and analog electrical behavior are outside the current implementation boundary. Exact coincident CPU-port and OAM evaluation or fetch strobes remain unqualified. Immediate OAM row-copy behavior under D34 and the exact pre-render sprite transition under D43 remain uncertain. Component-level VAL-012 acceptance, full reference conformance, and formal release approval remain open. [Scope and limitations](docs/Project/Charter.md#scope) · [Release review](docs/Planning/OwnerReview.md#release-review)
+Supported cartridge hardware includes NROM and the MMC1 development configurations. The scope excludes 10NES authentication, the expansion port, and analog electrical behavior. [MMC1 development qualification](docs/Validation/Mmc1Expansion.md) Exact coincident CPU-port and OAM evaluation or fetch strobes remain unqualified. Immediate OAM row-copy behavior under D34 and the exact pre-render sprite transition under D43 remain uncertain. Component-level VAL-012 acceptance, full reference conformance, and formal release approval remain open. [Scope and limitations](docs/Project/Charter.md#scope) · [Release review](docs/Planning/OwnerReview.md#release-review)
 
 ## Document conventions
 
@@ -104,7 +104,7 @@ The standard suite uses MSTest 4.1.0 and Microsoft.NET.Test.Sdk 18.0.1. It requi
 
 Run a headless script with `dotnet run --project src/SDNES.Cli -- path/to/script.txt`. Turbo scripts support `load`, `power-on`, `power-off`, `eject`, `step cpu`, `step dot`, `step <transitions>`, `reset <edge|next>`, `buttons <port> <mask> <edge|next>`, `state`, and `inspect <region> <offset> <length>`. The numeric step advances a deterministic duration for replay and benchmarks.
 
-Open the graphical game window on Windows with `dotnet run -c Release --project src/SDNES.Desktop`. Choose **Load cartridge…** and select a local NROM iNES or NES 2.0 image. The machine powers on paused. Use **Run** or the individual step controls. To load an image at startup, append `-- "path/to/game.nes"`.
+Open the graphical game window on Windows with `dotnet run -c Release --project src/SDNES.Desktop`. Choose **Load cartridge…** and select a supported local iNES or NES 2.0 image. The machine powers on paused. Use **Run** or the individual step controls. To load an image at startup, append `-- "path/to/game.nes"`.
 
 Player 1 uses the arrow keys, **Z** for A, **X** for B, **Enter** for Start, and **Right Shift** for Select. The active game window also accepts the first USB or Bluetooth gamepad recognized by SDL. Use its D-pad, bottom face button for A, right face button for B, Start, and Back for Select. You can connect the gamepad while the console is running and use the keyboard at the same time. At slow execution rates, hold each button long enough for the game to poll the controller.
 

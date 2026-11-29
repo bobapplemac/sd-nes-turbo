@@ -22,7 +22,7 @@ byte[] image = args[3] switch
     "rendering-read" => MakeRenderingReadFixture(),
     var path => File.ReadAllBytes(path)
 };
-var board = new Motherboard(CartridgeImageLoader.Load(image), ppuStartupOffset: offset);
+var board = new Motherboard(CartridgeImageLoader.LoadSupported(image), ppuStartupOffset: offset);
 using var buffer = new MemoryStream();
 using var records = new StreamWriter(buffer, leaveOpen: true);
 SettledBehavior previous = SettledBehavior.Read(board);

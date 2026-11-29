@@ -280,11 +280,11 @@ internal sealed class GameWindow : Window
 
     private void LoadCartridge(Stream stream, string name)
     {
-        NromCartridge cartridge = CartridgeImageLoader.Load(stream);
+        CartridgeImage cartridge = CartridgeImageLoader.LoadSupported(stream);
         machine.PowerOff();
         ClosePresentation();
         machine.InsertCartridge(cartridge);
-        cartridgeLabel.Text = $"{name} · {cartridge.Variant} · {cartridge.Mirroring} mirroring";
+        cartridgeLabel.Text = $"{name} · {cartridge.BoardName}";
         message.Text = "";
         PowerOn();
     }

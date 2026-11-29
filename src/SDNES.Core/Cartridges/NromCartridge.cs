@@ -1,27 +1,22 @@
 namespace SDNES.Cartridges;
 
-public sealed class NromCartridge
+public sealed class NromCartridge : CartridgeImage
 {
     internal const int Nrom128PrgSize = 16 * 1024;
     internal const int Nrom256PrgSize = 32 * 1024;
     internal const int ChrRomSize = 8 * 1024;
 
-    private readonly byte[] prgRom;
-    private readonly byte[] chrRom;
-
     private NromCartridge(
         NromVariant variant, NametableMirroring mirroring, ReadOnlySpan<byte> prgRom, ReadOnlySpan<byte> chrRom)
+        : base(prgRom, chrRom)
     {
         Variant = variant;
         Mirroring = mirroring;
-        this.prgRom = prgRom.ToArray();
-        this.chrRom = chrRom.ToArray();
     }
 
     public NromVariant Variant { get; }
     public NametableMirroring Mirroring { get; }
-    internal ReadOnlySpan<byte> PrgRom => prgRom;
-    internal ReadOnlySpan<byte> ChrRom => chrRom;
+    public override string BoardName => Variant.ToString();
 
     public static NromCartridge Create(
         NromVariant variant, NametableMirroring mirroring, ReadOnlySpan<byte> prgRom, ReadOnlySpan<byte> chrRom)

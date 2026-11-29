@@ -26,7 +26,7 @@ internal static class ScriptRunner
                 {
                     case "load":
                         using (FileStream image = File.OpenRead(ResolvePath(line, command, scriptDirectory)))
-                            machine.InsertCartridge(CartridgeImageLoader.Load(image));
+                            machine.InsertCartridge(CartridgeImageLoader.LoadSupported(image));
                         break;
                     case "power-on":
                         RequireArgumentCount(words, 0);

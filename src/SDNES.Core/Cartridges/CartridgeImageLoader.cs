@@ -5,12 +5,20 @@ public static class CartridgeImageLoader
     private const int HeaderSize = 16;
     private const string TrailingDataMessage = "The image contains data after its declared CHR-ROM.";
 
-    public static NromCartridge Load(ReadOnlySpan<byte> image)
+    public static NromCartridge Load(ReadOnlySpan<byte> image) => (NromCartridge)LoadImage(image, allowMappers: false);
+
+    public static NromCartridge Load(Stream image) => (NromCartridge)LoadImage(image, allowMappers: false);
+
+    public static CartridgeImage LoadSupported(ReadOnlySpan<byte> image) => LoadImage(image, allowMappers: true);
+
+    public static CartridgeImage LoadSupported(Stream image) => LoadImage(image, allowMappers: true);
+
+    private static CartridgeImage LoadImage(ReadOnlySpan<byte> image, bool allowMappers)
     {
         if (image.Length < HeaderSize)
             throw TruncatedSection("header");
 
-        NromHeader header = ParseHeader(image[..HeaderSize]);
+        CartridgeHeader header = ParseHeader(image[..HeaderSize], allowMappers);
         int chrRomOffset = HeaderSize + header.PrgSize;
         int declaredImageLength = chrRomOffset + header.ChrSize;
         if (image.Length < chrRomOffset)
@@ -20,17 +28,16 @@ public static class CartridgeImageLoader
         if (image.Length > declaredImageLength)
             throw new InvalidDataException(TrailingDataMessage);
 
-        return NromCartridge.Create(header.Variant, header.Mirroring,
-            image[HeaderSize..chrRomOffset], image[chrRomOffset..]);
+        return Create(header, image[HeaderSize..chrRomOffset], image[chrRomOffset..]);
     }
 
-    public static NromCartridge Load(Stream image)
+    private static CartridgeImage LoadImage(Stream image, bool allowMappers)
     {
         ArgumentNullException.ThrowIfNull(image);
 
         Span<byte> headerBytes = stackalloc byte[HeaderSize];
         ReadDeclaredBytes(image, headerBytes, "header");
-        NromHeader header = ParseHeader(headerBytes);
+        CartridgeHeader header = ParseHeader(headerBytes, allowMappers);
         byte[] prgRom = new byte[header.PrgSize];
         byte[] chrRom = new byte[header.ChrSize];
         ReadDeclaredBytes(image, prgRom, "PRG-ROM");
@@ -38,10 +45,15 @@ public static class CartridgeImageLoader
         if (image.ReadByte() != -1)
             throw new InvalidDataException(TrailingDataMessage);
 
-        return NromCartridge.Create(header.Variant, header.Mirroring, prgRom, chrRom);
+        return Create(header, prgRom, chrRom);
     }
 
-    private static NromHeader ParseHeader(ReadOnlySpan<byte> header)
+    private static CartridgeImage Create(CartridgeHeader header, ReadOnlySpan<byte> prg, ReadOnlySpan<byte> chr) =>
+        header.Mmc1Board is { } board
+            ? new Mmc1Cartridge(board, prg, chr)
+            : NromCartridge.Create(header.Variant, header.Mirroring, prg, chr);
+
+    private static CartridgeHeader ParseHeader(ReadOnlySpan<byte> header, bool allowMappers)
     {
         if (!header[..4].SequenceEqual("NES\u001A"u8))
             throw new InvalidDataException("The iNES/NES 2.0 magic is missing.");
@@ -59,13 +71,13 @@ public static class CartridgeImageLoader
         if (nes20)
             mapper |= (header[8] & 0x0F) << 8;
 
-        if (mapper != 0)
-            throw new NotSupportedException($"Mapper {mapper} is outside the initial NROM scope.");
-        if (nes20 && (header[8] >> 4) != 0)
+        if (mapper != 0 && (!allowMappers || mapper != 1))
+            throw new NotSupportedException($"Mapper {mapper} is outside the supported cartridge scope.");
+        if (mapper == 0 && nes20 && (header[8] >> 4) != 0)
             throw new NotSupportedException("Only mapper 0 submapper 0 is supported.");
         if ((flags7 & 3) != 0)
             throw new NotSupportedException("Only the standard NES console type is supported.");
-        if ((flags6 & 0x02) != 0)
+        if (mapper == 0 && (flags6 & 0x02) != 0)
             throw new NotSupportedException("Header byte 6 declares battery-backed memory.");
         if ((flags6 & 0x04) != 0)
             throw new NotSupportedException("Header byte 6 declares a trainer.");
@@ -73,12 +85,20 @@ public static class CartridgeImageLoader
             throw new NotSupportedException("Header byte 6 declares four-screen mirroring.");
 
         if (nes20)
-            ValidateNes20Extensions(header);
+            ValidateNes20Extensions(header, mapper == 0);
         else
             ValidateInesExtensions(header);
 
         int prgSize = ReadRomSize(header[4], nes20 ? header[9] & 0x0F : 0, NromCartridge.Nrom128PrgSize, "PRG-ROM");
         int chrSize = ReadRomSize(header[5], nes20 ? header[9] >> 4 : 0, NromCartridge.ChrRomSize, "CHR-ROM");
+        if (mapper == 1)
+        {
+            if (!nes20)
+                throw new NotSupportedException("Mapper 1 requires NES 2.0 board metadata.");
+            Mmc1BoardKind board = ClassifyMmc1(header, prgSize, chrSize);
+            return new CartridgeHeader(prgSize, chrSize, default, default, board);
+        }
+
         NromVariant variant = prgSize switch
         {
             NromCartridge.Nrom128PrgSize => NromVariant.Nrom128,
@@ -89,7 +109,24 @@ public static class CartridgeImageLoader
             throw new NotSupportedException($"NROM requires 8 KiB of CHR-ROM. Header declares {chrSize} bytes.");
 
         var mirroring = (flags6 & 1) == 0 ? NametableMirroring.Horizontal : NametableMirroring.Vertical;
-        return new NromHeader(variant, mirroring, prgSize, chrSize);
+        return new CartridgeHeader(prgSize, chrSize, variant, mirroring, null);
+    }
+
+    private static Mmc1BoardKind ClassifyMmc1(ReadOnlySpan<byte> header, int prgSize, int chrSize)
+    {
+        int submapper = header[8] >> 4;
+        bool battery = (header[6] & 2) != 0;
+        if (submapper == 5 && prgSize == 32_768 && chrSize == 16_384 &&
+            !battery && header[10] == 0 && header[11] == 0)
+            return Mmc1BoardKind.Serom;
+
+        bool bankedRom = submapper == 0 && prgSize is 131_072 or 262_144 &&
+            chrSize is >= 8192 and <= 131_072 && (chrSize & (chrSize - 1)) == 0 && header[11] == 0;
+        if (bankedRom && !battery && header[10] == 0)
+            return Mmc1BoardKind.Slrom;
+        if (bankedRom && battery && header[10] == 0x70)
+            return Mmc1BoardKind.Skrom;
+        throw new NotSupportedException("Mapper 1 header is outside the qualified SEROM, SLROM, and SKROM configurations.");
     }
 
     private static void ValidateInesExtensions(ReadOnlySpan<byte> header)
@@ -102,11 +139,11 @@ public static class CartridgeImageLoader
             throw new NotSupportedException("The iNES header declares PAL-only timing.");
     }
 
-    private static void ValidateNes20Extensions(ReadOnlySpan<byte> header)
+    private static void ValidateNes20Extensions(ReadOnlySpan<byte> header, bool nrom)
     {
-        if (header[10] != 0)
+        if (nrom && header[10] != 0)
             throw new NotSupportedException("NES 2.0 byte 10 declares PRG RAM or nonvolatile memory.");
-        if (header[11] != 0)
+        if (nrom && header[11] != 0)
             throw new NotSupportedException("NES 2.0 byte 11 declares CHR RAM or nonvolatile memory.");
         if ((header[12] & 0xFC) != 0)
             throw new InvalidDataException("NES 2.0 timing byte 12 has reserved bits set.");
@@ -153,5 +190,6 @@ public static class CartridgeImageLoader
     private static InvalidDataException TruncatedSection(string section, EndOfStreamException? cause = null) =>
         new($"The cartridge image has a truncated {section}.", cause);
 
-    private readonly record struct NromHeader(NromVariant Variant, NametableMirroring Mirroring, int PrgSize, int ChrSize);
+    private readonly record struct CartridgeHeader(
+        int PrgSize, int ChrSize, NromVariant Variant, NametableMirroring Mirroring, Mmc1BoardKind? Mmc1Board);
 }
