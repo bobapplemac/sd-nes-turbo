@@ -173,7 +173,7 @@ public sealed class NesMachineTests
         using ObservationReader<AudioEvent> audio = machine.OpenAudioReader(16);
 
         Motherboard board = ReadFixtureBoard(machine);
-        ushort expectedAddress = board.CpuAddress.Value;
+        ushort expectedAddress = board.Cpu.ExternalAddress;
         DataBusDriver undefinedReadFixture = board.CpuData.ConnectDriver();
         undefinedReadFixture.DriveWithKnownMask(0, byte.MaxValue, 0);
         board.CpuData.Resolve();

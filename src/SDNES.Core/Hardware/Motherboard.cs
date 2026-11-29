@@ -24,9 +24,7 @@ internal sealed class Motherboard
     public ulong MasterTransition { get; private set; }
     public ConsoleReset Reset { get; } = new();
 
-    public AddressBus16 CpuAddress { get; } = new();
     public DataBus8 CpuData { get; } = new(initialRetainedValue: 0) { SignalId = CpuDataSignalId };
-    public Signal CpuRead { get; } = new() { Value = true };
     public bool WramSelected => cpuMemorySelection == CpuMemorySelection.Wram;
     public bool PpuRegistersSelected => cpuMemorySelection == CpuMemorySelection.PpuRegisters;
     public bool ProgramRomSelected => cpuMemorySelection == CpuMemorySelection.ProgramRom;
@@ -56,7 +54,7 @@ internal sealed class Motherboard
         int ppuStartupOffset = 0,
         bool resetReleaseStartsOnGet = true)
     {
-        Cpu = new Rp2A03G(Reset, CpuAddress, CpuData, CpuRead, resetReleaseStartsOnGet);
+        Cpu = new Rp2A03G(Reset, CpuData, resetReleaseStartsOnGet);
         Ppu = new Rp2C02G(Reset, CpuData, PpuAddressData, PpuAle, PpuReadN, PpuWriteN, ppuStartupOffset);
         cpuMemoryDataDriver = CpuData.ConnectDriver();
 
@@ -114,7 +112,7 @@ internal sealed class Motherboard
             if (Ppu.RefreshLiveSpriteStatusBits() is byte liveStatus)
             {
                 cpuMemoryDataDriver.Drive(liveStatus);
-                ResolveCpuDataPins();
+                ResolveCpuDataPins(Cpu.ExternalRead);
             }
         }
         // A CPU /CS release can restart the PPUDATA read strobe between raster dots.
@@ -144,13 +142,13 @@ internal sealed class Motherboard
 
     public void SettleCpuMemoryPins() => SettleCpuMemoryPins(ControllerParallelLoad);
 
-    internal void SettleCpuMemoryPins(bool controllerLoad) => SettleCpuMemoryPins(Cpu.M2High, controllerLoad);
+    internal void SettleCpuMemoryPins(bool controllerLoad) =>
+        SettleCpuMemoryPins(Cpu.ExternalAddress, Cpu.ExternalRead, Cpu.M2High, controllerLoad);
 
-    internal void SettleCpuMemoryPins(bool accessSelected, bool controllerLoad)
+    internal void SettleCpuMemoryPins(ushort address, bool read, bool accessSelected, bool controllerLoad)
     {
         // M2 qualifies all three external ranges, including PPU and WRAM mirrors.
         // PRG is selected on writes as well as reads and can contend with the CPU.
-        ushort address = CpuAddress.Value;
         cpuMemorySelection = !accessSelected ? CpuMemorySelection.None : address switch
         {
             < 0x2000 => CpuMemorySelection.Wram,
@@ -158,7 +156,6 @@ internal sealed class Motherboard
             >= 0x8000 => CpuMemorySelection.ProgramRom,
             _ => CpuMemorySelection.None
         };
-        bool read = CpuRead.Value;
         int wramAddress = address & (Ram.Capacity - 1);
         Wram.UpdateWriteWindow(wramAddress, WramSelected && !read, CpuData);
         byte? registerRead = Ppu.SettleCpuPort(PpuRegistersSelected, address, read, MasterTransition);
@@ -172,7 +169,7 @@ internal sealed class Motherboard
             cpuMemoryDataDriver.Release();
         SettleControllerPorts(Cpu.ControllerReadPort, controllerLoad);
 
-        ResolveCpuDataPins();
+        ResolveCpuDataPins(read);
         Ppu.LatchSelectedControlWrite();
     }
 
@@ -191,9 +188,9 @@ internal sealed class Motherboard
             controllerDataDriver.Release();
     }
 
-    private void ResolveCpuDataPins()
+    private void ResolveCpuDataPins(bool read)
     {
-        bool nromWriteContention = Cartridge is not null && ProgramRomSelected && !CpuRead.Value;
+        bool nromWriteContention = Cartridge is not null && ProgramRomSelected && !read;
         bool dmaControllerContention = Cpu.DmaControllerReadOverlap &&
             ((Cartridge is not null && ProgramRomSelected) || (WramSelected && Cpu.OamDmaReading));
         CpuData.Resolve(nromWriteContention ? byte.MaxValue : dmaControllerContention ? (byte)0x1F : (byte)0);

@@ -2093,6 +2093,46 @@ The resolver and the trial's extra test cases were reverted.
 The restored build passed all 383 Release cases and the controller
 smoke test.
 
+### CPU-owned external address and read direction
+
+The RP2A03G now owns the published CPU address and read direction
+as values. The motherboard consumes them when it settles the
+external ranges. The CPU core still owns its own requested address
+and direction. On DMA reads, the external address follows the bus
+owner and its low bits still combine with the held core address
+for internal I/O decoding.
+
+The values publish at the existing bus strobes and reset transition.
+Cycle closure still samples the old address and resolved data before
+the next transfer is published. WRAM and NROM fixtures supply
+addresses and directions directly to the settlement routine. The
+canonical probe still compares the same external bus fields.
+
+All 383 fixture-enabled Release tests passed with zero skips.
+The render and transfer probes matched all 392 canonical
+checkpoints across four startup alignments. Digital video and WAV
+hashes matched at each alignment, and native AccuracyCoin matched
+the canonical 147/147 result page with zero skips.
+
+Across three interleaved 384-million-transition Windows Release
+JIT bare-board pairs, median throughput moved from 74.45 to 80.51
+million transitions/s. The control ranged from 71.04 to 84.10
+million/s and the candidate from 79.77 to 81.93 million/s.
+Each run allocated 9,080 bytes and recorded no garbage collections.
+
+In two 30-second local NROM pairs run in opposite orders at native
+Windows pacing, throughput moved from 41.29 to 42.24 and from
+42.02 to 41.95 million transitions/s. Estimated missing SDL input
+moved from 55,068 to 22,817 and from 28,820 to 33,419 samples.
+Runner CPU time fell from 23.11 to 22.20 and from 23.45 to 22.41
+seconds. The candidate ran at 97.7–98.3% of native speed and
+generated 58.7–59.1 frames per wall second. Each run allocated
+about 256 MB with 16 Gen 0, two Gen 1, and one Gen 2 collection.
+All four runs submitted every generated frame, with zero video
+transport drops, audio overruns, and skipped PCM. The keyboard
+controller smoke test confirmed a Right press and release at
+the emulated port.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -2100,13 +2140,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Shared PPU register read drive |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | CPU-owned address and direction |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,394** |
-| CPU | 1,650 | 1,659 | 1,641 |
+| **Core total** | **5,983** | **5,417** | **5,384** |
+| CPU | 1,650 | 1,659 | 1,640 |
 | PPU | 1,366 | 1,362 | 1,334 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 570 |
+| Board and bus code | 642 | 603 | 561 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |

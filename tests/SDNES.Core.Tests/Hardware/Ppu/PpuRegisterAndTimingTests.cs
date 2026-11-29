@@ -321,7 +321,7 @@ public sealed partial class PpuRegisterAndTimingTests
         for (int transition = 0; transition < 340; transition++)
         {
             fixture.Board.StepClockEdge();
-            if (!sawSelectedWriteData && fixture.Board.CpuAddress.Value == 0x2000 && !fixture.Board.CpuRead.Value
+            if (!sawSelectedWriteData && fixture.Board.Cpu.ExternalAddress == 0x2000 && !fixture.Board.Cpu.ExternalRead
                 && fixture.Board.PpuRegistersSelected && fixture.Board.CpuData.DrivenMask == byte.MaxValue)
             {
                 Assert.AreEqual(expectedWriteDataDot, fixture.Ppu.Dot);

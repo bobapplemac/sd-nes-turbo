@@ -30,10 +30,8 @@ public sealed class MotherboardTests
         DataBusDriver cpuData = motherboard.CpuData.ConnectDriver();
         DataBusDriver ppuAddressData = motherboard.PpuAddressData.ConnectDriver();
 
-        motherboard.CpuAddress.Value = 0x0810;
-        motherboard.CpuRead.Value = false;
         cpuData.Drive(0x96);
-        motherboard.SettleCpuMemoryPins(accessSelected: true, controllerLoad: false);
+        motherboard.SettleCpuMemoryPins(0x0810, read: false, accessSelected: true, controllerLoad: false);
 
         motherboard.PpuAle.Value = true;
         ppuAddressData.Drive(0x27);
@@ -46,7 +44,7 @@ public sealed class MotherboardTests
         motherboard.Reset.RequestWarmReset();
         // Phase 0 naturally closes the WRAM access before reset forces the other strobes idle.
         cpuData.Release();
-        motherboard.SettleCpuMemoryPins(accessSelected: false, controllerLoad: false);
+        motherboard.SettleCpuMemoryPins(0x0810, read: false, accessSelected: false, controllerLoad: false);
         motherboard.AdvanceSharedResetAtCpuBoundary();
 
         motherboard.PpuWriteN.Value = true;

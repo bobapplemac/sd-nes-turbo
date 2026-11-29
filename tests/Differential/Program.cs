@@ -188,6 +188,8 @@ internal readonly record struct SettledBehavior(
         bool nmiAsserted = !board.NmiN;
         bool m2High = cpu.M2High;
         bool resetAsserted = !board.Reset.Released;
+        ushort cpuAddress = cpu.ExternalAddress;
+        bool cpuRead = cpu.ExternalRead;
         bool wramSelected = board.WramSelected;
         bool programRomSelected = board.ProgramRomSelected;
         bool ppuRegistersSelected = board.PpuRegistersSelected;
@@ -198,12 +200,14 @@ internal readonly record struct SettledBehavior(
         bool nmiAsserted = !board.NmiN.Value;
         bool m2High = board.M2.Value;
         bool resetAsserted = !board.Reset.ResetN.Value;
+        ushort cpuAddress = board.CpuAddress.Value;
+        bool cpuRead = board.CpuRead.Value;
         bool wramSelected = !board.WramChipEnableN.Value;
         bool programRomSelected = !board.CartridgeRomSelectN.Value;
         bool ppuRegistersSelected = !board.PpuCpuChipSelectN.Value;
 #endif
         return new(
-            new(board.CpuAddress.Value, board.CpuRead.Value, m2High,
+            new(cpuAddress, cpuRead, m2High,
                 wramSelected, programRomSelected, ppuRegistersSelected,
                 BusValue.Read(board.CpuData), cpu.InternalRetainedData,
                 core.ProgramCounter, core.A, core.X, core.Y, core.StackPointer, core.ProcessorStatus,

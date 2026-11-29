@@ -65,8 +65,8 @@ public sealed class ReferenceBoardTests
         Assert.IsFalse(apu.FiveStepMode || apu.FrameIrqInhibited || apu.Status.FrameInterruptStatus);
         Assert.AreEqual((byte)0, apu.Pulse1.Length.Value);
         StepToEdge(24 + 7 * 24);
-        Assert.AreEqual((ushort)0x8000, board.CpuAddress.Value);
-        Assert.IsTrue(board.CpuRead.Value);
+        Assert.AreEqual((ushort)0x8000, board.Cpu.ExternalAddress);
+        Assert.IsTrue(board.Cpu.ExternalRead);
         Assert.AreEqual(expectedAgeAtFirstFetch, apu.FrameSequenceAge);
 
         // By the first frame IRQ opportunity the program has completed its register writes.
@@ -88,8 +88,8 @@ public sealed class ReferenceBoardTests
         Assert.IsFalse(apu.Status.FrameInterruptStatus || apu.Status.FrameInterruptRequested);
         Assert.AreEqual((byte)0, apu.Pulse1.Length.Value);
         StepToEdge(warmReleaseEdge + 7 * 24);
-        Assert.AreEqual((ushort)0x8000, board.CpuAddress.Value);
-        Assert.IsTrue(board.CpuRead.Value);
+        Assert.AreEqual((ushort)0x8000, board.Cpu.ExternalAddress);
+        Assert.IsTrue(board.Cpu.ExternalRead);
         Assert.AreEqual(expectedAgeAtFirstFetch, apu.FrameSequenceAge);
         Assert.AreEqual(expectedFiveStep, apu.FiveStepMode);
         Assert.AreEqual(expectedInhibit, apu.FrameIrqInhibited);
@@ -158,8 +158,8 @@ public sealed class ReferenceBoardTests
 
         while (board.MasterTransition < readSelectEdge)
             board.StepClockEdge();
-        Assert.AreEqual((ushort)0x2002, board.CpuAddress.Value);
-        Assert.IsTrue(board.CpuRead.Value && board.Cpu.M2High);
+        Assert.AreEqual((ushort)0x2002, board.Cpu.ExternalAddress);
+        Assert.IsTrue(board.Cpu.ExternalRead && board.Cpu.M2High);
         Assert.IsTrue(board.PpuRegistersSelected);
         Assert.AreEqual(0xE0, board.CpuData.Value & 0xE0);
         Assert.IsFalse(board.Ppu.Vblank);
@@ -212,22 +212,22 @@ public sealed class ReferenceBoardTests
         for (int edge = 0; edge < 1_500_000; edge++)
         {
             board.StepClockEdge();
-            if (board.CpuAddress.Value == 0x3F02)
+            if (board.Cpu.ExternalAddress == 0x3F02)
             {
                 if (board.Cpu.CpuCyclePhase == 0)
                     Assert.IsTrue(board.Ppu.SecondScrollWrite);
                 if (board.Cpu.M2High)
                 {
-                    Assert.IsTrue(board.CpuRead.Value);
+                    Assert.IsTrue(board.Cpu.ExternalRead);
                     Assert.IsTrue(board.PpuRegistersSelected);
                     Assert.IsFalse(board.Ppu.SecondScrollWrite);
                     sawTentativeStatusRead = true;
                 }
             }
-            else if (board.CpuAddress.Value == 0x4002 && board.Cpu.M2High)
+            else if (board.Cpu.ExternalAddress == 0x4002 && board.Cpu.M2High)
             {
                 Assert.IsTrue(sawTentativeStatusRead);
-                Assert.IsTrue(board.CpuRead.Value);
+                Assert.IsTrue(board.Cpu.ExternalRead);
                 Assert.IsFalse(board.PpuRegistersSelected);
                 return;
             }
@@ -242,11 +242,11 @@ public sealed class ReferenceBoardTests
         for (int edge = 0; edge < 600; edge++)
         {
             board.StepClockEdge();
-            if (board.WramSelected && !board.CpuRead.Value && board.Cpu.CpuCyclePhase == 12)
+            if (board.WramSelected && !board.Cpu.ExternalRead && board.Cpu.CpuCyclePhase == 12)
                 break;
         }
 
-        Assert.AreEqual((ushort)0, board.CpuAddress.Value);
+        Assert.AreEqual((ushort)0, board.Cpu.ExternalAddress);
         Assert.AreEqual(12, board.Cpu.CpuCyclePhase);
         Assert.IsTrue(board.Reset.Released);
         Assert.IsTrue(board.Cpu.M2High);

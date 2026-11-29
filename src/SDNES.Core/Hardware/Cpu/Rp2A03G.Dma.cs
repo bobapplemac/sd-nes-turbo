@@ -41,7 +41,7 @@ internal sealed partial class Rp2A03G
     public bool DmaControllerReadOverlap => DmaOwnsReadPins && ControllerReadPort != 0;
 
     public ushort InternalReadAddress => DmaOwnsReadPins
-        ? (ushort)((Core.BusAddress & 0xFFE0) | (address.Value & 0x1F))
+        ? (ushort)((Core.BusAddress & 0xFFE0) | (ExternalAddress & 0x1F))
         : Core.BusAddress;
 
     private void RequestOamTransfer(byte sourcePage)

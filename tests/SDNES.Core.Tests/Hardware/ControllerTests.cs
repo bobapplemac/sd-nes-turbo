@@ -82,10 +82,10 @@ public sealed class ControllerTests
         while (board.MasterTransition < 480)
         {
             board.StepClockEdge();
-            if (board.CpuAddress.Value == 0x4016 && !board.CpuRead.Value && board.Cpu.CpuCyclePhase == 12)
+            if (board.Cpu.ExternalAddress == 0x4016 && !board.Cpu.ExternalRead && board.Cpu.CpuCyclePhase == 12)
                 break;
         }
-        Assert.AreEqual((ushort)0x4016, board.CpuAddress.Value);
+        Assert.AreEqual((ushort)0x4016, board.Cpu.ExternalAddress);
         Assert.AreEqual((byte)0, board.Cpu.ControllerOutputs);
         bool writeOnGet = board.Cpu.DmaGetCycle;
         Assert.AreEqual(!addThreeCycleInstruction, writeOnGet);

@@ -18,8 +18,8 @@ public sealed class BoardLogicTests
 
             for (int segment = 0; segment < 8; segment++)
             {
-                board.CpuAddress.Value = (ushort)((segment << 13) | 0x1FFF);
-                board.SettleCpuMemoryPins();
+                ushort address = (ushort)((segment << 13) | 0x1FFF);
+                board.SettleCpuMemoryPins(address, read: true, board.Cpu.M2High, controllerLoad: false);
 
                 Assert.AreEqual(selected && segment == 0, board.WramSelected);
                 Assert.AreEqual(selected && segment == 1, board.PpuRegistersSelected);

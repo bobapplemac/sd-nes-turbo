@@ -28,30 +28,30 @@ public sealed class DmaTests
         Assert.AreEqual(initialOamAddress, board.Ppu.OamAddress);
         ushort heldAddress = board.Cpu.Core.BusAddress;
 
-        Assert.AreEqual(heldAddress, board.CpuAddress.Value);
+        Assert.AreEqual(heldAddress, board.Cpu.ExternalAddress);
         CloseCycle(board);
         if (haltedCycles == 514)
         {
-            Assert.AreEqual(heldAddress, board.CpuAddress.Value);
+            Assert.AreEqual(heldAddress, board.Cpu.ExternalAddress);
             CloseCycle(board);
         }
 
         for (int offset = 0; offset < 256; offset++)
         {
-            Assert.IsTrue(board.CpuRead.Value && board.Cpu.DmaGetCycle);
-            Assert.AreEqual(0x8200 + offset, board.CpuAddress.Value);
+            Assert.IsTrue(board.Cpu.ExternalRead && board.Cpu.DmaGetCycle);
+            Assert.AreEqual(0x8200 + offset, board.Cpu.ExternalAddress);
             Assert.AreEqual(heldAddress, board.Cpu.Core.BusAddress);
             CloseCycle(board);
 
-            Assert.IsFalse(board.CpuRead.Value || board.Cpu.DmaGetCycle);
-            Assert.AreEqual(0x2004, board.CpuAddress.Value);
+            Assert.IsFalse(board.Cpu.ExternalRead || board.Cpu.DmaGetCycle);
+            Assert.AreEqual(0x2004, board.Cpu.ExternalAddress);
             CloseCycle(board);
             int destinationAddress = (initialOamAddress + offset) & 0xFF;
             Assert.AreEqual(ExpectedOamByte(offset, initialOamAddress), board.Ppu.ReadPhysicalOam(destinationAddress));
         }
 
         Assert.AreEqual(initialOamAddress, board.Ppu.OamAddress);
-        Assert.AreEqual(heldAddress, board.CpuAddress.Value);
+        Assert.AreEqual(heldAddress, board.Cpu.ExternalAddress);
         CloseCycle(board);
         Assert.AreEqual(heldAddress + 1, board.Cpu.Core.BusAddress);
     }
@@ -63,12 +63,12 @@ public sealed class DmaTests
         FindAtDataPhase(board, 0x4014, read: false);
         Assert.AreEqual(0x40, board.CpuData.Value);
         CloseCycle(board);
-        Assert.AreEqual(0x4014, board.CpuAddress.Value);
-        Assert.IsFalse(board.CpuRead.Value);
+        Assert.AreEqual(0x4014, board.Cpu.ExternalAddress);
+        Assert.IsFalse(board.Cpu.ExternalRead);
         AdvanceToDataPhase(board);
         Assert.AreEqual(0x80, board.CpuData.Value);
         CloseCycle(board);
-        Assert.AreEqual(0x8003, board.CpuAddress.Value);
+        Assert.AreEqual(0x8003, board.Cpu.ExternalAddress);
         FindAtDataPhase(board, 0x8000, read: true);
         Assert.IsTrue(board.Cpu.DmaGetCycle);
         Assert.AreEqual(0x8003, board.Cpu.Core.BusAddress);
@@ -87,18 +87,18 @@ public sealed class DmaTests
         Assert.AreEqual((ushort)1, board.Cpu.Apu.Dmc.BytesRemaining);
         ushort heldAddress = board.Cpu.Core.BusAddress;
         Assert.IsTrue(board.Cpu.DmaGetCycle);
-        Assert.AreEqual(heldAddress, board.CpuAddress.Value);
+        Assert.AreEqual(heldAddress, board.Cpu.ExternalAddress);
         CloseCycle(board);
-        Assert.AreEqual(heldAddress, board.CpuAddress.Value);
+        Assert.AreEqual(heldAddress, board.Cpu.ExternalAddress);
         Assert.AreEqual(heldAddress, board.Cpu.Core.BusAddress);
         CloseCycle(board);
-        Assert.AreEqual(0xC000, board.CpuAddress.Value);
+        Assert.AreEqual(0xC000, board.Cpu.ExternalAddress);
         Assert.AreEqual(heldAddress, board.Cpu.Core.BusAddress);
         CloseCycle(board);
         Assert.IsTrue(board.Cpu.Apu.Dmc.InterruptRequested);
         Assert.IsFalse(board.Cpu.Apu.Dmc.BufferEmpty);
         Assert.AreEqual((ushort)0, board.Cpu.Apu.Dmc.BytesRemaining);
-        Assert.AreEqual(heldAddress, board.CpuAddress.Value);
+        Assert.AreEqual(heldAddress, board.Cpu.ExternalAddress);
         bool heldOpcodeFetch = board.Cpu.Core.OpcodeFetchPending;
         CloseCycle(board);
         Assert.AreNotEqual(heldOpcodeFetch, board.Cpu.Core.OpcodeFetchPending);
@@ -112,20 +112,20 @@ public sealed class DmaTests
         board.Cpu.Apu.Dmc.LatchReaderEnable(true, board.Cpu.DmaGetCycle);
 
         int oamReadsBeforeDmc = 0;
-        for (int elapsed = 0; board.CpuAddress.Value != 0xC000 && elapsed < 12; elapsed++)
+        for (int elapsed = 0; board.Cpu.ExternalAddress != 0xC000 && elapsed < 12; elapsed++)
         {
-            if (board.CpuAddress.Value is >= 0x8208 and < 0x8300)
+            if (board.Cpu.ExternalAddress is >= 0x8208 and < 0x8300)
                 oamReadsBeforeDmc++;
             CloseCycle(board);
         }
-        Assert.AreEqual(0xC000, board.CpuAddress.Value);
+        Assert.AreEqual(0xC000, board.Cpu.ExternalAddress);
         CloseCycle(board);
-        Assert.AreEqual(board.Cpu.Core.BusAddress, board.CpuAddress.Value);
-        Assert.IsTrue(board.CpuRead.Value);
+        Assert.AreEqual(board.Cpu.Core.BusAddress, board.Cpu.ExternalAddress);
+        Assert.IsTrue(board.Cpu.ExternalRead);
         CloseCycle(board);
-        Assert.AreEqual(0x8208 + oamReadsBeforeDmc, board.CpuAddress.Value);
+        Assert.AreEqual(0x8208 + oamReadsBeforeDmc, board.Cpu.ExternalAddress);
 
-        for (int elapsed = 0; elapsed < 512 && board.CpuAddress.Value != 0x8006; elapsed++)
+        for (int elapsed = 0; elapsed < 512 && board.Cpu.ExternalAddress != 0x8006; elapsed++)
             CloseCycle(board);
         for (int offset = 0; offset < 256; offset++)
             Assert.AreEqual(ExpectedOamByte(offset), board.Ppu.ReadPhysicalOam(offset));
@@ -145,24 +145,24 @@ public sealed class DmaTests
         int remainingOamPuts = 256 - startOffset;
         for (int cycle = 0; cycle < 20 && (!dmcGetSeen || oamPuts < remainingOamPuts); cycle++)
         {
-            if (board.CpuAddress.Value == 0xC000)
+            if (board.Cpu.ExternalAddress == 0xC000)
             {
                 Assert.IsFalse(dmcGetSeen);
                 Assert.AreEqual(dmcBeforeFinalOamPut, oamPuts < remainingOamPuts);
                 dmcGetSeen = true;
             }
-            if (board.CpuAddress.Value == 0x2004 && !board.CpuRead.Value)
+            if (board.Cpu.ExternalAddress == 0x2004 && !board.Cpu.ExternalRead)
                 oamPuts++;
             CloseCycle(board);
         }
 
         Assert.IsTrue(dmcGetSeen);
         Assert.AreEqual(remainingOamPuts, oamPuts);
-        Assert.AreEqual(0x8005, board.CpuAddress.Value);
+        Assert.AreEqual(0x8005, board.Cpu.ExternalAddress);
         Assert.AreEqual(dmcBeforeFinalOamPut, board.Cpu.DmaGetCycle);
         Assert.AreEqual(ExpectedOamByte(255), board.Ppu.ReadPhysicalOam(255));
         CloseCycle(board);
-        Assert.AreEqual(0x8006, board.CpuAddress.Value);
+        Assert.AreEqual(0x8006, board.Cpu.ExternalAddress);
     }
 
     [TestMethod]
@@ -181,7 +181,7 @@ public sealed class DmaTests
         CloseCycle(board);
         Assert.IsTrue(board.Reset.Released);
         Assert.IsFalse(board.Cpu.M2High);
-        Assert.AreNotEqual(0x2004, board.CpuAddress.Value);
+        Assert.AreNotEqual(0x2004, board.Cpu.ExternalAddress);
     }
 
     [TestMethod]
@@ -215,13 +215,13 @@ public sealed class DmaTests
             dmc.LatchFetchedByte(0xFF);
         CloseCycle(board);
         CloseCycle(board);
-        Assert.AreEqual(0x0010, board.CpuAddress.Value);
-        Assert.AreEqual(!attemptFallsOnWrite, board.CpuRead.Value);
+        Assert.AreEqual(0x0010, board.Cpu.ExternalAddress);
+        Assert.AreEqual(!attemptFallsOnWrite, board.Cpu.ExternalRead);
 
         CloseCycle(board);
-        Assert.AreEqual(attemptFallsOnWrite ? 0x8003 : 0x0010, board.CpuAddress.Value);
+        Assert.AreEqual(attemptFallsOnWrite ? 0x8003 : 0x0010, board.Cpu.ExternalAddress);
         CloseCycle(board);
-        Assert.AreEqual(attemptFallsOnWrite ? 0x8004 : 0x8003, board.CpuAddress.Value);
+        Assert.AreEqual(attemptFallsOnWrite ? 0x8004 : 0x8003, board.Cpu.ExternalAddress);
         Assert.IsTrue(dmc.BufferEmpty);
     }
 
@@ -246,18 +246,18 @@ public sealed class DmaTests
         // Seed the delayed stop one GET before the qualified halt.
         dmc.LatchReaderEnable(false, writeOnGet: true);
         CloseCycle(board);
-        Assert.AreEqual(0x0010, board.CpuAddress.Value);
+        Assert.AreEqual(0x0010, board.Cpu.ExternalAddress);
         CloseCycle(board);
         CloseCycle(board);
         Assert.AreEqual(0, dmc.BytesRemaining);
-        Assert.AreEqual(0x0010, board.CpuAddress.Value);
+        Assert.AreEqual(0x0010, board.Cpu.ExternalAddress);
         CloseCycle(board);
-        Assert.AreEqual(0xC001, board.CpuAddress.Value);
+        Assert.AreEqual(0xC001, board.Cpu.ExternalAddress);
         CloseCycle(board);
         Assert.IsTrue(dmc.BufferEmpty);
-        Assert.AreEqual(0x0010, board.CpuAddress.Value);
+        Assert.AreEqual(0x0010, board.Cpu.ExternalAddress);
         CloseCycle(board);
-        Assert.AreEqual(0x8003, board.CpuAddress.Value);
+        Assert.AreEqual(0x8003, board.Cpu.ExternalAddress);
     }
 
     [TestMethod]
@@ -286,13 +286,13 @@ public sealed class DmaTests
         CloseCycle(board);
         CloseCycle(board);
         CloseCycle(board);
-        Assert.AreEqual(0x4016, board.CpuAddress.Value);
+        Assert.AreEqual(0x4016, board.Cpu.ExternalAddress);
         Assert.AreEqual(1, board.Cpu.ControllerReadPort);
         CloseCycle(board); // DMC dummy read.
         CloseCycle(board); // Held PUT aligns the sample get.
         Assert.AreEqual(1, board.Cpu.ControllerReadPort);
         CloseCycle(board);
-        Assert.AreEqual(0xC000 | lowAddress, board.CpuAddress.Value);
+        Assert.AreEqual(0xC000 | lowAddress, board.Cpu.ExternalAddress);
         Assert.AreEqual(lowAddress - 0x15, board.Cpu.ControllerReadPort);
         AdvanceToDataPhase(board);
         if (lowAddress == 0x15)
@@ -340,7 +340,7 @@ public sealed class DmaTests
             CloseCycle(board);
         Assert.AreEqual(0x4000, board.Cpu.Core.BusAddress);
         Assert.AreEqual(0x4016, board.Cpu.InternalReadAddress);
-        Assert.AreEqual(0xC016, board.CpuAddress.Value);
+        Assert.AreEqual(0xC016, board.Cpu.ExternalAddress);
         AdvanceToDataPhase(board);
         Assert.AreEqual(1, board.Cpu.ControllerReadPort);
         Assert.AreEqual(0xFF, board.CpuData.DrivenMask);
@@ -350,7 +350,7 @@ public sealed class DmaTests
         CloseCycle(board);
         Assert.IsFalse(dmc.BufferEmpty);
         Assert.AreEqual(0, board.Cpu.ControllerReadPort);
-        Assert.AreEqual(0x4000, board.CpuAddress.Value);
+        Assert.AreEqual(0x4000, board.Cpu.ExternalAddress);
         Assert.AreEqual(0, board.CpuData.DrivenMask);
         byte retainedValue = board.CpuData.Value;
         CloseCycle(board);
@@ -408,7 +408,7 @@ public sealed class DmaTests
         Assert.AreEqual(0x04 | wramStatusBitFive, transferredStatus);
 
         AdvanceToDataPhase(board);
-        Assert.AreEqual(0x0216, board.CpuAddress.Value);
+        Assert.AreEqual(0x0216, board.Cpu.ExternalAddress);
         Assert.AreEqual(0x4016, board.Cpu.InternalReadAddress);
         Assert.AreEqual(1, board.Cpu.ControllerReadPort);
         Assert.AreEqual(0xFF, board.CpuData.DrivenMask);
@@ -446,7 +446,7 @@ public sealed class DmaTests
         for (int edge = 0; edge < 24000; edge++)
         {
             board.StepClockEdge();
-            if (board.CpuAddress.Value == address && board.CpuRead.Value == read && board.Cpu.CpuCyclePhase == 12)
+            if (board.Cpu.ExternalAddress == address && board.Cpu.ExternalRead == read && board.Cpu.CpuCyclePhase == 12)
                 return;
         }
         Assert.Fail($"CPU bus did not reach ${address:X4} ({(read ? "read" : "write")}).");

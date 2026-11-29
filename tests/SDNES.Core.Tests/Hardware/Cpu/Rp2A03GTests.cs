@@ -21,14 +21,14 @@ public sealed class Rp2A03GTests
             Assert.AreEqual(edge >= 24 && edge % 24 >= 9, board.Cpu.M2High, $"Edge {edge}");
             if (edge > 24 && edge % 24 == 9)
             {
-                Assert.IsTrue(board.CpuRead.Value);
-                resetReads.Add(board.CpuAddress.Value);
+                Assert.IsTrue(board.Cpu.ExternalRead);
+                resetReads.Add(board.Cpu.ExternalAddress);
             }
         }
 
         ushort[] expectedReads = [0x0000, 0x0000, 0x0100, 0x01FF, 0x01FE, 0xFFFC, 0xFFFD];
         CollectionAssert.AreEqual(expectedReads, resetReads);
-        Assert.AreEqual((ushort)0x8000, console.Board.CpuAddress.Value);
+        Assert.AreEqual((ushort)0x8000, console.Board.Cpu.ExternalAddress);
         Assert.AreEqual((byte)0xFD, console.Board.Cpu.Core.StackPointer);
     }
 
@@ -43,7 +43,7 @@ public sealed class Rp2A03GTests
         {
             console.StepClockEdge();
             Motherboard board = console.Board;
-            if (board.CpuAddress.Value != 0x0010 || board.CpuRead.Value)
+            if (board.Cpu.ExternalAddress != 0x0010 || board.Cpu.ExternalRead)
                 continue;
 
             int phase = board.Cpu.CpuCyclePhase;
@@ -77,8 +77,8 @@ public sealed class Rp2A03GTests
         while (board.MasterTransition < 273)
             console.StepClockEdge();
 
-        Assert.AreEqual((ushort)0x4015, board.CpuAddress.Value);
-        Assert.IsTrue(board.CpuRead.Value);
+        Assert.AreEqual((ushort)0x4015, board.Cpu.ExternalAddress);
+        Assert.IsTrue(board.Cpu.ExternalRead);
         board.Cpu.Apu.Status.AssertFrameInterrupt(inhibited: false);
 
         // Emulate a distinct retained external value while the CPU

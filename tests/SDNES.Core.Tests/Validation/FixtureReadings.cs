@@ -8,7 +8,7 @@ internal static class FixtureReadings
 
     private static readonly SignalSource[] Sources =
     [
-        Address("Board.CpuAddress", 16, board => board.CpuAddress.Value),
+        Address("Board.CpuAddress", 16, board => board.Cpu.ExternalAddress),
         Bus(Motherboard.CpuDataSignalId, board => board.CpuData),
         new(new SignalDescription("Board.CpuBusValid", 1),
             board => new SignalReading(board.Reset.Released ? 1U : 0U, 1, 1, 0)),
@@ -26,7 +26,8 @@ internal static class FixtureReadings
             board => board.Reset.Released
                 ? new SignalReading(board.Cpu.M2High ? 1U : 0U, 1, 1, 0)
                 : default),
-        Wire("Rp2A03G.Read", board => board.CpuRead),
+        new(new SignalDescription("Rp2A03G.Read", 1),
+            board => new SignalReading(board.Cpu.ExternalRead ? 1U : 0U, 1, 1, 0)),
         new(new SignalDescription("Rp2A03G.NmiN", 1),
             board => new SignalReading(board.NmiN ? 1U : 0U, 1, 1, 0)),
         new(new SignalDescription("Rp2A03G.ControllerRead1N", 1),

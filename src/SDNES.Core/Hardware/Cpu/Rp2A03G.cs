@@ -4,9 +4,7 @@ namespace SDNES.Hardware.Cpu;
 
 internal sealed partial class Rp2A03G(
     ConsoleReset reset,
-    AddressBus16 address,
     DataBus8 dataBus,
-    Signal read,
     bool resetReleaseStartsOnGet = true)
 {
     internal const int MasterTransitionsPerCpuCycle = 24;
@@ -24,6 +22,8 @@ internal sealed partial class Rp2A03G(
 
     public CpuCore Core { get; } = new();
     public AudioProcessingUnit Apu { get; } = new();
+    public ushort ExternalAddress { get; private set; }
+    public bool ExternalRead { get; private set; } = true;
     public int CpuCyclePhase { get; private set; }
     public bool M2High => CpuCyclePhase >= M2RisePhase && reset.Released;
     public bool CpuCycleBoundary { get; private set; }
@@ -36,7 +36,7 @@ internal sealed partial class Rp2A03G(
     public int TransitionsToNextStrobe => CpuCyclePhase switch
     {
         < M2RisePhase => M2RisePhase - CpuCyclePhase,
-        < WriteDriveStartPhase when !read.Value => WriteDriveStartPhase - CpuCyclePhase,
+        < WriteDriveStartPhase when !ExternalRead => WriteDriveStartPhase - CpuCyclePhase,
         < NmiSamplePhase => NmiSamplePhase - CpuCyclePhase,
         _ => MasterTransitionsPerCpuCycle - CpuCyclePhase
     };
@@ -90,7 +90,7 @@ internal sealed partial class Rp2A03G(
         // Address and R/W latch at cycle closure. M2 and write data
         // have separate strobes. The pins hold their levels between these phases.
         if (!(CpuCycleBoundary || CpuCyclePhase == M2RisePhase ||
-            (CpuCyclePhase == WriteDriveStartPhase && !read.Value)))
+            (CpuCyclePhase == WriteDriveStartPhase && !ExternalRead)))
             return false;
 
         DriveCpuBusPins();
@@ -100,18 +100,17 @@ internal sealed partial class Rp2A03G(
     public void DriveCpuBusPins()
     {
         bool resetReleased = reset.Released;
-        address.Value = busOwner switch
+        ExternalAddress = busOwner switch
         {
             CpuBusOwner.OamRead => (ushort)((oamSourcePage << 8) | oamSourceOffset),
             CpuBusOwner.OamWrite => 0x2004,
             CpuBusOwner.DmcRead => Apu.Dmc.ReaderAddress,
             _ => Core.BusAddress
         };
-        bool isReadCycle = busOwner == CpuBusOwner.Core ? Core.BusRead : busOwner != CpuBusOwner.OamWrite;
-        read.Value = isReadCycle;
+        ExternalRead = busOwner == CpuBusOwner.Core ? Core.BusRead : busOwner != CpuBusOwner.OamWrite;
 
         // Controller reads follow the entire cycle, including during DMA overlap.
-        bool reading = resetReleased && isReadCycle;
+        bool reading = resetReleased && ExternalRead;
         ControllerReadPort = !reading ? 0 : InternalReadAddress switch
         {
             Controller1Address => 1,
@@ -119,7 +118,7 @@ internal sealed partial class Rp2A03G(
             _ => 0
         };
 
-        if (resetReleased && !isReadCycle && CpuCyclePhase >= WriteDriveStartPhase)
+        if (resetReleased && !ExternalRead && CpuCyclePhase >= WriteDriveStartPhase)
             dataDriver.Drive(busOwner == CpuBusOwner.OamWrite ? oamBufferedByte!.Value : Core.BusWriteData);
         else
             dataDriver.Release();
@@ -177,7 +176,7 @@ internal sealed partial class Rp2A03G(
                 CpuBusOwner.DmcRead => "DMC DMA read",
                 _ => "CPU read"
             };
-            throw new UndefinedCpuReadException(address.Value, dataBus.ReadFaultSample(), access);
+            throw new UndefinedCpuReadException(ExternalAddress, dataBus.ReadFaultSample(), access);
         }
 
         return dataBus.Value;
