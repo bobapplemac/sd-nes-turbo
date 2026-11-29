@@ -7,14 +7,12 @@ internal sealed class NromBoard
     private readonly int nametablePageShift;
     private readonly NromCartridge cartridge;
     private readonly DataBusDriver prgDataDriver;
-    private readonly DataBusDriver chrDataDriver;
     private readonly int prgAddressMask;
 
-    public NromBoard(NromCartridge cartridge, DataBus8 cpuData, DataBus8 ppuAddressData)
+    public NromBoard(NromCartridge cartridge, DataBus8 cpuData)
     {
         this.cartridge = cartridge;
         prgDataDriver = cpuData.ConnectDriver();
-        chrDataDriver = ppuAddressData.ConnectDriver();
         prgAddressMask = cartridge.PrgRom.Length - 1;
         nametablePageShift = cartridge.Mirroring == NametableMirroring.Horizontal ? 1 : 0;
     }
@@ -28,13 +26,7 @@ internal sealed class NromBoard
             prgDataDriver.Release();
     }
 
-    public void DriveCharacterData(ushort address, bool selectedRead)
-    {
-        if (selectedRead)
-            chrDataDriver.Drive(ReadCharacterByte(address & (NromCartridge.ChrRomSize - 1)));
-        else
-            chrDataDriver.Release();
-    }
+    public byte ReadPatternByte(ushort address) => ReadCharacterByte(address & (NromCartridge.ChrRomSize - 1));
 
     public byte ReadProgramByte(int physicalAddress) => cartridge.PrgRom[physicalAddress];
     public byte ReadCharacterByte(int physicalAddress) => cartridge.ChrRom[physicalAddress];

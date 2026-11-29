@@ -11,7 +11,7 @@ internal sealed class Motherboard
     private readonly DataBusDriver controller1DataDriver;
     private readonly DataBusDriver controller2DataDriver;
     private readonly DataBusDriver wramDataDriver;
-    private readonly DataBusDriver ciramDataDriver;
+    private readonly DataBusDriver ppuMemoryDataDriver;
 
     public ulong MasterTransition { get; private set; }
     public ConsoleReset Reset { get; } = new();
@@ -57,9 +57,9 @@ internal sealed class Motherboard
             PpuCpuChipSelectN, PpuAddressData, PpuAle, PpuReadN, PpuWriteN, ppuStartupOffset);
         wramDataDriver = CpuData.ConnectDriver();
 
-        ciramDataDriver = PpuAddressData.ConnectDriver();
+        ppuMemoryDataDriver = PpuAddressData.ConnectDriver();
         if (cartridge is not null)
-            Cartridge = new NromBoard(cartridge, CpuData, PpuAddressData);
+            Cartridge = new NromBoard(cartridge, CpuData);
 
         if (controller1Connected)
             Controller1 = new StandardController();
@@ -244,11 +244,13 @@ internal sealed class Motherboard
         bool reading = !PpuReadN.Value;
         bool writing = !PpuWriteN.Value;
         Ciram.UpdateWriteWindow(address, ciramSelected && writing, PpuAddressData);
+        // NROM selects either CIRAM or CHR ROM from A13. Their drives cannot overlap.
         if (ciramSelected && !writing && reading)
-            ciramDataDriver.Drive(Ciram.ReadPhysicalByte(address));
+            ppuMemoryDataDriver.Drive(Ciram.ReadPhysicalByte(address));
+        else if (reading && !ciramSelected && Cartridge is NromBoard cartridge)
+            ppuMemoryDataDriver.Drive(cartridge.ReadPatternByte(PpuMemoryAddress));
         else
-            ciramDataDriver.Release();
-        Cartridge?.DriveCharacterData(PpuMemoryAddress, reading && !ciramSelected);
+            ppuMemoryDataDriver.Release();
         PpuAddressData.Resolve();
     }
 

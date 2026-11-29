@@ -1565,6 +1565,35 @@ The render and transfer checkpoints, video, and WAV replays matched
 at all four startup alignments. Native AccuracyCoin matched the
 canonical 147/147 result page.
 
+### Shared PPU memory data drive
+
+NROM's A13 decode selects either CHR ROM or CIRAM. The motherboard
+now reads the selected memory and publishes its data through one
+driver. It still resolves that contribution with the PPU's AD drive,
+including test fixtures that inject undefined or conflicting bits.
+The existing ALE and read overlap sequence can drive memory once
+before and once after capturing the low address. CIRAM write closure
+still consumes the old settled sample before the new drive.
+
+Three interleaved Windows Release JIT pairs of 384 million
+transitions moved median bare-board throughput from 75.93 to
+76.23 million transitions/s. Three eight-second native-paced
+local NROM pairs moved the median from 39.67 to 40.39 million/s.
+Median estimated missing SDL input fell from 28,417 to 20,857
+samples.
+
+A separate 30-second Windows pair moved from 41.62 to 42.23
+million transitions/s, or 98.3% of native speed. SDL shortfalls
+fell from 132 to 58 and estimated missing input fell from 42,542
+to 21,123 samples. Runner CPU time fell from 24.16 to 23.25
+seconds. Both runs submitted every generated frame and had zero
+video or DAC transport drops, skipped PCM, or audio queue overruns.
+
+All 383 fixture-enabled Release tests passed with zero skips.
+The hardware checkpoints and video and WAV replays matched the
+canonical reference at all four startup alignments. Native
+AccuracyCoin matched the canonical 147/147 result page.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -1572,13 +1601,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | PPU upper address |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | PPU memory data drive |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,402** |
+| **Core total** | **5,983** | **5,417** | **5,396** |
 | CPU | 1,650 | 1,659 | 1,647 |
 | PPU | 1,366 | 1,362 | 1,355 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 551 |
+| Board and bus code | 642 | 603 | 545 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |
