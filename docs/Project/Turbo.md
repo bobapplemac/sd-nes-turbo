@@ -1447,6 +1447,45 @@ The canonical render and transfer traces, video, and WAV output
 matched at all four startup alignments. Native AccuracyCoin matched
 the canonical 147/147 result page.
 
+### CPU memory selection from M2 phase
+
+The board now qualifies WRAM, PPU register, and PRG selection from
+the CPU's phase and shared reset. M2 rises at phase 9 once reset is
+released, and falls at cycle closure. Write data still starts at
+phase 12. The board samples the old selections and settled data
+before advancing the CPU at closure, then settles the new selections
+to close the write window. Cartridge contention and DMA continue to
+use those settled selections.
+
+The previous representation stored M2, its drive state, and CPU
+bus validity as three signals. The latter two followed the same
+reset condition. The decoder test now checks all eight address
+ranges at real clock phases before and after the M2 edges.
+The WRAM and NROM fixtures that exercise individual settlements
+supply the qualified access state directly. The differential probe
+compares the derived Turbo M2 level with the canonical pin.
+
+In three interleaved Windows Release JIT pairs of 384 million
+transitions, median bare-board throughput rose from 69.52 to 71.03
+million transitions/s. In three eight-second Windows local NROM
+pairs at native pacing, the median rose from 39.21 to 39.57 million/s
+and median estimated missing SDL input fell from 32,170 to 30,814
+samples. All six desktop runs submitted every generated frame.
+
+In a separate 30-second Windows pair, throughput rose from 41.70
+to 42.17 million transitions/s, or 98.2% of native speed. SDL
+shortfalls fell from 113 to 67 and estimated missing input from
+36,372 to 23,750 samples. Both runs submitted every generated
+frame. Avalonia recorded all 1,804 candidate frames before the
+measurement ended. Both runs had zero transport drops, skipped
+PCM, and audio queue overruns.
+
+All 383 fixture-enabled Release tests passed with zero skips.
+The independently built render and transfer probes matched at all
+49 checkpoints for each of the four startup alignments. The video
+and WAV replays matched at all alignments, and native AccuracyCoin
+matched the canonical 147/147 result page.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -1454,13 +1493,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | NROM IRQ package |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Derived M2 package |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,437** |
-| CPU | 1,650 | 1,659 | 1,653 |
+| **Core total** | **5,983** | **5,417** | **5,429** |
+| CPU | 1,650 | 1,659 | 1,647 |
 | PPU | 1,366 | 1,362 | 1,357 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 578 |
+| Board and bus code | 642 | 603 | 576 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |

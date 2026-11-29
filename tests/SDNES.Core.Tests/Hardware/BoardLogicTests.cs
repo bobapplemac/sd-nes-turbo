@@ -9,19 +9,15 @@ public sealed class BoardLogicTests
     [TestMethod]
     public void BoardSelectsCpuAddressRangesOnlyDuringQualifiedM2()
     {
-        var board = new Motherboard();
-        bool[] levels = [false, true];
-        foreach (bool clockHigh in levels)
-        foreach (bool clockDriven in levels)
-        foreach (bool busValid in levels)
+        foreach (int edge in new[] { 0, 24, 32, 33, 47, 48 })
         {
-            board.M2.Value = clockHigh;
-            board.M2Driven.Value = clockDriven;
-            board.CpuBusValid.Value = busValid;
+            var board = new Motherboard();
+            for (int transition = 0; transition < edge; transition++)
+                board.StepClockEdge();
+            bool selected = edge is >= 33 and < 48;
 
             for (int segment = 0; segment < 8; segment++)
             {
-                bool selected = clockHigh && clockDriven && busValid;
                 board.CpuAddress.Value = (ushort)((segment << 13) | 0x1FFF);
                 board.SettleCpuMemoryPins();
 

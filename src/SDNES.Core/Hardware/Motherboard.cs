@@ -19,9 +19,6 @@ internal sealed class Motherboard
     public AddressBus16 CpuAddress { get; } = new();
     public DataBus8 CpuData { get; } = new(initialRetainedValue: 0) { SignalId = CpuDataSignalId };
     public Signal CpuRead { get; } = new() { Value = true };
-    public Signal M2 { get; } = new();
-    public Signal M2Driven { get; } = new();
-    public Signal CpuBusValid { get; } = new();
     public Signal WramChipEnableN { get; } = new() { Value = true };
     public Signal PpuCpuChipSelectN { get; } = new() { Value = true };
     public Signal CartridgeRomSelectN { get; } = new() { Value = true };
@@ -56,7 +53,7 @@ internal sealed class Motherboard
         bool resetReleaseStartsOnGet = true)
     {
         Cpu = new Rp2A03G(Reset.ResetN, CpuAddress,
-            CpuData, CpuRead, M2, M2Driven, CpuBusValid, ControllerRead1N, ControllerRead2N,
+            CpuData, CpuRead, ControllerRead1N, ControllerRead2N,
             resetReleaseStartsOnGet);
         Ppu = new Rp2C02G(Reset.ResetN, CpuAddress, CpuData, CpuRead,
             PpuCpuChipSelectN, PpuUpperAddress, PpuAddressData, PpuAle, PpuReadN, PpuWriteN, ppuStartupOffset);
@@ -151,12 +148,13 @@ internal sealed class Motherboard
 
     public void SettleCpuMemoryPins() => SettleCpuMemoryPins(ControllerParallelLoad);
 
-    internal void SettleCpuMemoryPins(bool controllerLoad)
+    internal void SettleCpuMemoryPins(bool controllerLoad) => SettleCpuMemoryPins(Cpu.M2High, controllerLoad);
+
+    internal void SettleCpuMemoryPins(bool accessSelected, bool controllerLoad)
     {
         // M2 qualifies all three external ranges, including PPU and WRAM mirrors.
         // PRG is selected on writes as well as reads and can contend with the CPU.
         ushort address = CpuAddress.Value;
-        bool accessSelected = M2.Value && M2Driven.Value && CpuBusValid.Value;
         WramChipEnableN.Value = !accessSelected || address >= 0x2000;
         PpuCpuChipSelectN.Value = !accessSelected || (address & 0xE000) != 0x2000;
         CartridgeRomSelectN.Value = !accessSelected || address < 0x8000;

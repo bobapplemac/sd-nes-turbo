@@ -32,11 +32,8 @@ public sealed class MotherboardTests
 
         motherboard.CpuAddress.Value = 0x0810;
         motherboard.CpuRead.Value = false;
-        motherboard.CpuBusValid.Value = true;
-        motherboard.M2Driven.Value = true;
-        motherboard.M2.Value = true;
         cpuData.Drive(0x96);
-        motherboard.SettleCpuMemoryPins();
+        motherboard.SettleCpuMemoryPins(accessSelected: true, controllerLoad: false);
 
         motherboard.PpuUpperAddress.Value = 0x2000;
         motherboard.PpuAle.Value = true;
@@ -50,9 +47,8 @@ public sealed class MotherboardTests
 
         motherboard.Reset.RequestWarmReset();
         // Phase 0 naturally closes the WRAM access before reset forces the other strobes idle.
-        motherboard.M2.Value = false;
         cpuData.Release();
-        motherboard.SettleCpuMemoryPins();
+        motherboard.SettleCpuMemoryPins(accessSelected: false, controllerLoad: false);
         motherboard.AdvanceSharedResetAtCpuBoundary();
 
         motherboard.PpuWriteN.Value = true;

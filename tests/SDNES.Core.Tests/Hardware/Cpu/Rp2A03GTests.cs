@@ -17,8 +17,8 @@ public sealed class Rp2A03GTests
         {
             console.StepClockEdge();
             Motherboard board = console.Board;
-            Assert.AreEqual(edge >= 24, board.M2Driven.Value, $"Edge {edge}");
-            Assert.AreEqual(edge >= 24 && edge % 24 >= 9, board.M2.Value, $"Edge {edge}");
+            Assert.AreEqual(edge >= 24, board.Reset.ResetN.Value, $"Edge {edge}");
+            Assert.AreEqual(edge >= 24 && edge % 24 >= 9, board.Cpu.M2High, $"Edge {edge}");
             if (edge > 24 && edge % 24 == 9)
             {
                 Assert.IsTrue(board.CpuRead.Value);
@@ -47,7 +47,7 @@ public sealed class Rp2A03GTests
                 continue;
 
             int phase = board.Cpu.CpuCyclePhase;
-            Assert.AreEqual(phase >= 9, board.M2.Value, $"M2 at phase {phase}");
+            Assert.AreEqual(phase >= 9, board.Cpu.M2High, $"M2 at phase {phase}");
             Assert.AreEqual(phase >= 12 ? byte.MaxValue : (byte)0, board.CpuData.DrivenMask, $"Drive at phase {phase}");
             if (phase > 12)
                 Assert.AreEqual(publishedWriteBytes[^1], board.CpuData.Value, $"Held write byte at phase {phase}");

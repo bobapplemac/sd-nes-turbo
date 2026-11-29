@@ -176,11 +176,11 @@ public sealed class DmaTests
             CloseCycle(board);
         board.Reset.RequestWarmReset();
         CloseCycle(board);
-        Assert.IsFalse(board.Reset.ResetN.Value || board.M2Driven.Value);
+        Assert.IsFalse(board.Reset.ResetN.Value || board.Cpu.M2High);
         Assert.AreEqual(resetAtClosingPut ? (byte)0x5A : (byte)0, board.Ppu.ReadPhysicalOam(0));
         CloseCycle(board);
-        Assert.IsTrue(board.Reset.ResetN.Value && board.M2Driven.Value);
-        Assert.IsFalse(board.M2.Value);
+        Assert.IsTrue(board.Reset.ResetN.Value);
+        Assert.IsFalse(board.Cpu.M2High);
         Assert.AreNotEqual(0x2004, board.CpuAddress.Value);
     }
 

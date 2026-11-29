@@ -186,14 +186,16 @@ internal readonly record struct SettledBehavior(
         ushort ppuAddress = board.PpuMemoryAddress;
         byte controllerOutputs = cpu.ControllerOutputs;
         bool nmiAsserted = !board.NmiN;
+        bool m2High = cpu.M2High;
 #else
         ushort ppuAddress = board.PpuMemoryAddress.Value;
         byte controllerOutputs = (byte)((board.Out0.Value ? 1 : 0)
             | (board.Out1.Value ? 2 : 0) | (board.Out2.Value ? 4 : 0));
         bool nmiAsserted = !board.NmiN.Value;
+        bool m2High = board.M2.Value;
 #endif
         return new(
-            new(board.CpuAddress.Value, board.CpuRead.Value, board.M2.Value,
+            new(board.CpuAddress.Value, board.CpuRead.Value, m2High,
                 !board.WramChipEnableN.Value, !board.CartridgeRomSelectN.Value,
                 !board.PpuCpuChipSelectN.Value, BusValue.Read(board.CpuData), cpu.InternalRetainedData,
                 core.ProgramCounter, core.A, core.X, core.Y, core.StackPointer, core.ProcessorStatus,

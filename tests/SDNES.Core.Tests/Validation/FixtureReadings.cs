@@ -10,7 +10,8 @@ internal static class FixtureReadings
     [
         Address("Board.CpuAddress", 16, board => board.CpuAddress.Value),
         Bus(Motherboard.CpuDataSignalId, board => board.CpuData),
-        Wire("Board.CpuBusValid", board => board.CpuBusValid),
+        new(new SignalDescription("Board.CpuBusValid", 1),
+            board => new SignalReading(board.Reset.ResetN.Value ? 1U : 0U, 1, 1, 0)),
         Wire("Board.WramChipEnableN", board => board.WramChipEnableN),
         Wire("Board.CartridgeRomSelectN", board => board.CartridgeRomSelectN),
         Wire("Nrom.ChrChipEnableN", board => board.Cartridge?.ChrChipEnableN),
@@ -18,8 +19,9 @@ internal static class FixtureReadings
         Address("Board.CiramAddress", 11, board => board.CiramAddress),
         Address("Board.LatchedPpuLowAddress", 8, board => board.LatchedPpuLowAddress),
         new(new SignalDescription("Rp2A03G.M2", 1),
-            board => new SignalReading(board.M2.Value ? 1U : 0U,
-                board.M2Driven.Value ? 1U : 0U, board.M2Driven.Value ? 1U : 0U, 0)),
+            board => board.Reset.ResetN.Value
+                ? new SignalReading(board.Cpu.M2High ? 1U : 0U, 1, 1, 0)
+                : default),
         Wire("Rp2A03G.Read", board => board.CpuRead),
         new(new SignalDescription("Rp2A03G.NmiN", 1),
             board => new SignalReading(board.NmiN ? 1U : 0U, 1, 1, 0)),

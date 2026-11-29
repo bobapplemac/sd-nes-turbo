@@ -7,9 +7,6 @@ internal sealed partial class Rp2A03G(
     AddressBus16 address,
     DataBus8 dataBus,
     Signal read,
-    Signal m2,
-    Signal m2Driven,
-    Signal busValid,
     Signal controllerRead1N,
     Signal controllerRead2N,
     bool resetReleaseStartsOnGet = true)
@@ -31,6 +28,7 @@ internal sealed partial class Rp2A03G(
     public CpuCore Core { get; } = new();
     public AudioProcessingUnit Apu { get; } = new();
     public int CpuCyclePhase { get; private set; }
+    public bool M2High => CpuCyclePhase >= M2RisePhase && resetN.Value;
     public bool CpuCycleBoundary { get; private set; }
     public bool ExternalTransferCompleted { get; private set; }
     public bool DmaGetCycle { get; private set; } = true;
@@ -109,11 +107,7 @@ internal sealed partial class Rp2A03G(
 
     public void DriveCpuBusPins()
     {
-        // M2's early rise precedes the core's write-data phase by three transitions.
         bool resetReleased = resetN.Value;
-        m2Driven.Value = resetReleased;
-        m2.Value = resetReleased && CpuCyclePhase >= M2RisePhase;
-        busValid.Value = resetReleased;
         address.Value = busOwner switch
         {
             CpuBusOwner.OamRead => (ushort)((oamSourcePage << 8) | oamSourceOffset),

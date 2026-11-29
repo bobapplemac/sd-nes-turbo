@@ -16,15 +16,13 @@ public sealed class NromBoardTests
         prg[0x10] = 0;
         var board = new Motherboard(cartridge);
         board.CpuAddress.Value = 0xC010;
-        board.M2.Value = board.M2Driven.Value = board.CpuBusValid.Value = true;
-        board.SettleCpuMemoryPins();
+        board.SettleCpuMemoryPins(accessSelected: true, controllerLoad: false);
 
         Assert.AreEqual((byte)0xA5, board.Cartridge!.ReadProgramByte(0x10));
         Assert.AreEqual((byte)0xA5, board.CpuData.Value);
         Assert.AreEqual(byte.MaxValue, board.CpuData.DrivenMask);
 
-        board.M2.Value = false;
-        board.SettleCpuMemoryPins();
+        board.SettleCpuMemoryPins(accessSelected: false, controllerLoad: false);
         Assert.AreEqual((byte)0, board.CpuData.DrivenMask);
     }
 
@@ -45,12 +43,11 @@ public sealed class NromBoardTests
             largePrg ? NromVariant.Nrom256 : NromVariant.Nrom128,
             vertical ? NametableMirroring.Vertical : NametableMirroring.Horizontal, prg, chr);
         var board = new Motherboard(cartridge);
-        board.M2.Value = board.M2Driven.Value = board.CpuBusValid.Value = true;
         board.CpuAddress.Value = 0x8000;
-        board.SettleCpuMemoryPins();
+        board.SettleCpuMemoryPins(accessSelected: true, controllerLoad: false);
         Assert.AreEqual((byte)0xA5, board.CpuData.Value);
         board.CpuAddress.Value = 0xC000;
-        board.SettleCpuMemoryPins();
+        board.SettleCpuMemoryPins(accessSelected: true, controllerLoad: false);
         Assert.AreEqual(largePrg ? (byte)0x3C : (byte)0xA5, board.CpuData.Value);
 
         DataBusDriver ppu = board.PpuAddressData.ConnectDriver();
@@ -92,11 +89,10 @@ public sealed class NromBoardTests
         var board = new Motherboard(cartridge);
         DataBusDriver cpu = board.CpuData.ConnectDriver();
         board.CpuAddress.Value = 0x8000;
-        board.M2.Value = board.M2Driven.Value = board.CpuBusValid.Value = true;
         board.CpuRead.Value = false;
         cpu.Drive(0xA5);
 
-        board.SettleCpuMemoryPins();
+        board.SettleCpuMemoryPins(accessSelected: true, controllerLoad: false);
 
         Assert.AreEqual((byte)0x24, board.CpuData.Value);
         Assert.AreEqual((byte)0x99, board.CpuData.ConflictMask);
