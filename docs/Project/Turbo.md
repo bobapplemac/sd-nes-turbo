@@ -2177,6 +2177,55 @@ drops. The change was retained for clearer ownership of the
 three strobes. The performance comparisons do not show a
 consistent improvement.
 
+### One settled PPU memory address
+
+This trial kept the captured low byte in the settled PPU address.
+A data phase could update the upper bits while retaining that byte.
+The change removed a separate copy of the low address and the
+helper that previously combined it with the upper bits on both
+sides of a capture.
+
+The ordinary address phase closes any CIRAM write before reading the
+new low byte from AD. During address-latch and read overlap, a newly
+asserted read still drives AD using the old low byte before capture.
+A continuing read already has that drive settled. The motherboard
+captures at most once on the overlap dot and resolves the read at
+the resulting address.
+
+All 383 fixture-enabled Release tests passed with zero skips.
+Accelerated render and transfer probes matched canonical SD-NES
+at all 392 checkpoints across four startup alignments. Digital
+video and WAV hashes matched at each alignment. Native AccuracyCoin
+matched the canonical 147/147 result page with zero skips.
+
+In three interleaved 384-million-transition Windows Release JIT
+bare-board pairs, median throughput rose from 77.70 to 80.09 million
+transitions/s. The ranges were 76.66–78.30 million/s for the control
+and 79.03–83.08 million/s for the candidate. Every run allocated
+9,080 bytes and recorded zero garbage collections.
+
+In the first two 30-second local NROM pairs at native Windows
+pacing, throughput fell from 42.30 to 42.03 and from 42.31 to
+42.09 million transitions/s. Estimated missing SDL input rose
+from 19,259 to 28,160 and from 21,445 to 27,732 samples. Runner
+CPU time moved from 22.03 to 23.16 and from 22.72 to 22.38 seconds.
+One control and one candidate run each omitted a frame before
+submission. There were zero video transport drops, skipped PCM,
+or audio overruns. The candidate passed the keyboard controller
+smoke test.
+
+In a third paced pair, throughput fell from 42.24 to 42.09 million
+transitions/s and estimated missing SDL input rose from 22,603 to
+26,956 samples. Each run omitted one frame before submission and
+reported zero transport drops, skipped PCM, or audio overruns.
+In two uncapped authored desktop pairs, throughput moved from
+61.35 to 60.80 and from 61.15 to 61.87 million transitions/s.
+One candidate run omitted a frame before submission. The change
+was reverted after all three native-paced pairs showed lower
+throughput and higher estimated missing SDL input.
+The restored build passed all 383 Release cases and the
+keyboard controller smoke test.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
