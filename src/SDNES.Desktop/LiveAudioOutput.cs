@@ -40,6 +40,11 @@ internal sealed unsafe class LiveAudioOutput : IDisposable
     }
 
     public int PeakQueuedSamples { get; private set; }
+    public float Gain
+    {
+        get => SDL3.SDL_GetAudioStreamGain(stream);
+        set => Check(SDL3.SDL_SetAudioStreamGain(stream, value));
+    }
     public ulong StreamShortfalls => (ulong)Interlocked.Read(ref shortfalls);
     public ulong EstimatedMissingSamples => (ulong)Interlocked.Read(ref estimatedMissingSamples);
 

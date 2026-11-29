@@ -727,3 +727,18 @@ transitions/s, with estimated missing input rising from 17,368 to
 All 379 fixture-enabled Release tests passed. AccuracyCoin matched the
 canonical result page, and the normalized traces, video, and WAV output
 matched at all four startup alignments.
+
+### Live volume and mute
+
+The game window controls volume through SDL's stream gain. Mute sets
+gain to zero while keeping the selected level. Reopening the stream
+after a console power cycle restores the setting from the window.
+WAV recording takes its samples from the deterministic resampler.
+[SDL stream gain](https://wiki.libsdl.org/SDL3/SDL_SetAudioStreamGain)
+
+The `audio-controls` benchmark checks the SDL gain on Windows and
+WSLg, including volume changes while muted, unmute and a power cycle.
+The final 30.78-second Windows local-ROM run advanced 41.92 million
+equivalent transitions per second. Avalonia recorded 1,740 draw lists
+for 1,741 submitted frames out of 1,805 generated. SDL reported
+104 shortfall requests and zero queue overruns.

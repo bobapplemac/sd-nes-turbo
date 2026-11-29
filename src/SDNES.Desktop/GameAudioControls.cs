@@ -22,6 +22,17 @@ internal sealed class GameAudioControls : StackPanel
     };
     private readonly Button record = new() { Content = "Start recording…" };
     private readonly Button stop = new() { Content = "Stop recording" };
+    private readonly StackPanel volumeControls = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
+    private readonly Slider volume = new()
+    {
+        Maximum = 100,
+        Value = 100,
+        SmallChange = 5,
+        LargeChange = 10,
+        Width = 108,
+        VerticalAlignment = VerticalAlignment.Center
+    };
+    private readonly CheckBox mute = new() { Content = "Mute", VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap };
     private NtscAudioPlayback? playback;
     private LiveAudioOutput? audioOutput;
@@ -48,13 +59,20 @@ internal sealed class GameAudioControls : StackPanel
         var controls = new WrapPanel { ItemSpacing = 6, LineSpacing = 4 };
         controls.Children.Add(new TextBlock { Text = "Audio", VerticalAlignment = VerticalAlignment.Center });
         AutomationProperties.SetName(mode, "Audio output mode");
+        AutomationProperties.SetName(volume, "Live playback volume");
         controls.Children.Add(mode);
+        volumeControls.Children.Add(new TextBlock { Text = "Volume", VerticalAlignment = VerticalAlignment.Center });
+        volumeControls.Children.Add(volume);
+        volumeControls.Children.Add(mute);
+        controls.Children.Add(volumeControls);
         controls.Children.Add(record);
         controls.Children.Add(stop);
         Children.Add(controls);
         Children.Add(status);
 
         mode.SelectionChanged += (_, _) => ChangeMode();
+        volume.ValueChanged += (_, _) => UpdatePlaybackGain();
+        mute.IsCheckedChanged += (_, _) => UpdatePlaybackGain();
         record.Click += async (_, _) => await PickRecordingDestination();
         stop.Click += (_, _) => { recording?.Stop(); ShowStatus(machine.GetState().PowerState); };
         window.Closed += (_, _) => closed = true;
@@ -62,6 +80,7 @@ internal sealed class GameAudioControls : StackPanel
     }
 
     private AudioMode SelectedMode => (AudioMode)mode.SelectedIndex;
+    private float PlaybackGain => mute.IsChecked == true ? 0 : (float)(volume.Value / volume.Maximum);
     public bool HasKeyboardFocus => IsKeyboardFocusWithin || mode.IsDropDownOpen;
     public ulong DroppedDacRecords { get; private set; }
     public ulong SkippedPcmSamples { get; private set; }
@@ -203,6 +222,7 @@ internal sealed class GameAudioControls : StackPanel
         lastStatusUpdate = Stopwatch.GetTimestamp();
         bool wavSelected = SelectedMode == AudioMode.WaveRecording;
         bool recordingActive = recording is { Finished: false };
+        volumeControls.IsVisible = SelectedMode == AudioMode.Live;
         record.IsVisible = stop.IsVisible = wavSelected;
         record.IsEnabled = wavSelected && !recordingActive && !choosingDestination
             && power is MachinePowerState.Paused or MachinePowerState.Running;
@@ -233,12 +253,28 @@ internal sealed class GameAudioControls : StackPanel
         try
         {
             audioOutput = new LiveAudioOutput();
+            audioOutput.Gain = PlaybackGain;
             liveStatus = "Live audio ready";
         }
         catch (Exception exception) when (exception is InvalidOperationException or DllNotFoundException
             or BadImageFormatException or EntryPointNotFoundException)
         {
             ReportLiveFailure(exception);
+        }
+    }
+
+    private void UpdatePlaybackGain()
+    {
+        if (audioOutput is not LiveAudioOutput output)
+            return;
+        try
+        {
+            output.Gain = PlaybackGain;
+        }
+        catch (InvalidOperationException exception)
+        {
+            ReportLiveFailure(exception);
+            ShowStatus(machine.GetState().PowerState);
         }
     }
 

@@ -268,6 +268,16 @@ internal sealed class DesktopBenchmark : Application
 
             Call(window, "ToggleRun");
             await WaitForPlayback();
+            var volume = Read<Slider>(audio, "volume");
+            var mute = Read<CheckBox>(audio, "mute");
+            volume.Value = 40;
+            ExpectGain(0.4f);
+            mute.IsChecked = true;
+            ExpectGain(0);
+            volume.Value = 65;
+            ExpectGain(0);
+            mute.IsChecked = false;
+            ExpectGain(0.65f);
             Call(window, "ToggleRun");
             if (machine.GetState().PowerState != MachinePowerState.Paused)
                 throw new InvalidOperationException("The console did not pause.");
@@ -294,7 +304,9 @@ internal sealed class DesktopBenchmark : Application
             Call(window, "TogglePower");
             if (machine.GetState().PowerState != MachinePowerState.Off || Read<object?>(audio, "audioOutput") is not null)
                 throw new InvalidOperationException("Power-off should close the SDL stream.");
-            Console.Error.WriteLine("Native audio, pause, half speed, resume, warm reset and power-off verified.");
+            Call(window, "TogglePower");
+            ExpectGain(0.65f);
+            Console.Error.WriteLine("Native audio, volume, mute, pause, half speed, resume, warm reset and power cycle verified.");
             window.Close();
         }
         catch (Exception exception)
@@ -304,6 +316,14 @@ internal sealed class DesktopBenchmark : Application
         }
 
         bool DeviceRunning() => Read<object?>(audio, "audioOutput") is object output && Read<bool>(output, "running");
+
+        void ExpectGain(float expected)
+        {
+            object? output = Read<object?>(audio, "audioOutput");
+            float? actual = (float?)output?.GetType().GetProperty("Gain")!.GetValue(output);
+            if (actual != expected)
+                throw new InvalidOperationException($"Expected SDL gain {expected}, got {actual}.");
+        }
 
         void ExpectClearedPlayback()
         {
