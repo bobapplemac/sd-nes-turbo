@@ -4,9 +4,11 @@ using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using SDNES;
+using SDNES.Observation;
 using SDNES.Performance;
 using SDNES.Presentation;
 
@@ -17,11 +19,14 @@ internal sealed class DesktopBenchmark : Application
     private static string scenario = "game";
     private static int measuredEdges = 2_400_000;
     private static double? pacedControl;
+    private static bool controllerSmoke;
     private Window window = null!;
     private NesMachine machine = null!;
     private MachinePerformanceSnapshot start;
     private (ulong Presented, ulong Dropped, ulong Omitted) startFrames;
     private Trial? trial;
+    private ulong controllerPressEdge;
+    private bool controllerReleased;
 
     [STAThread]
     public static void Main(string[] args)
@@ -32,6 +37,7 @@ internal sealed class DesktopBenchmark : Application
             measuredEdges = int.Parse(args[1]);
         if (args.Length > 2)
             pacedControl = double.Parse(args[2], CultureInfo.InvariantCulture);
+        controllerSmoke = args.Length > 3 && args[3] == "controller";
         if (measuredEdges <= 0 || scenario is not ("game" or "wav"))
             throw new ArgumentException("Use game or wav and a positive edge count.");
         AppBuilder.Configure<DesktopBenchmark>().UsePlatformDetect()
@@ -57,7 +63,7 @@ internal sealed class DesktopBenchmark : Application
     {
         // Adapt the published window without editing production code or user settings.
         Call(Read<object>(window, "paletteControls"), "ShowPalette", BuiltInNesPalettes.Default.Colors);
-        using var image = new MemoryStream(BenchmarkFixture.MakeNromImage());
+        using var image = new MemoryStream(BenchmarkFixture.MakeNromImage(pollController: controllerSmoke));
         Call(window, "LoadCartridge", image, "Authored NROM benchmark");
         object audio = Read<object>(window, "audioControls");
         if (scenario == "wav")
@@ -89,10 +95,16 @@ internal sealed class DesktopBenchmark : Application
                 startFrames = ReadFrames();
             }
             if (trial is null || observation.MasterTransitions < start.MasterTransitions + (ulong)measuredEdges)
+            {
+                if (trial is not null && controllerSmoke)
+                    ExerciseController(observation.MasterTransitions);
                 return;
+            }
 
             poll.Stop();
             machine.Pause();
+            if (controllerSmoke)
+                VerifyController();
             Call(window, "RefreshPresentation");
             var end = machine.GetPerformanceSnapshot();
             var endFrames = ReadFrames();
@@ -112,6 +124,33 @@ internal sealed class DesktopBenchmark : Application
     private (ulong Presented, ulong Dropped, ulong Omitted) ReadFrames() =>
         (Read<ulong>(window, "presentedFrames"), Read<ulong>(window, "droppedVideoFrames"),
             Read<ulong>(window, "omittedDisplayFrames"));
+
+    private void ExerciseController(ulong edge)
+    {
+        if (controllerPressEdge == 0 && edge >= start.MasterTransitions + 1_000_000)
+        {
+            window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Right });
+            controllerPressEdge = edge;
+        }
+        else if (controllerPressEdge != 0 && !controllerReleased && edge >= controllerPressEdge + 1_500_000)
+        {
+            window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.Right });
+            controllerReleased = true;
+        }
+    }
+
+    private void VerifyController()
+    {
+        IReadOnlyList<ScheduledInput> inputs = machine.GetInputSchedule();
+        if (inputs is not [var press, var release] || press.ControllerPort != 1 || release.ControllerPort != 1 ||
+            press.Buttons != ControllerButtons.Right || release.Buttons != ControllerButtons.None ||
+            press.TargetEdge >= release.TargetEdge || release.TargetEdge > machine.GetState().Edge)
+            throw new InvalidOperationException("The game window did not admit and apply both keyboard transitions.");
+        IReadOnlyList<byte> buttons = machine.InspectPhysicalMemory(MemoryRegion.Wram, 0x80, 2).Bytes;
+        if (buttons[0] != 0 || (buttons[1] & 1) == 0)
+            throw new InvalidOperationException("The running ROM did not read Right and its release from the controller port.");
+        Console.Error.WriteLine($"The running ROM read player 1 Right and its release. Input edges {press.TargetEdge} and {release.TargetEdge}.");
+    }
 
     private static T Read<T>(object target, string field) => (T)target.GetType().GetField(field, Private)!.GetValue(target)!;
     private static void Call(object target, string method, params object[] args) =>

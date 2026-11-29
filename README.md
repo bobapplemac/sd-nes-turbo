@@ -7,14 +7,23 @@ qualified digital behavior and event timing. Its source should remain readable a
 an explanation of that behavior.
 
 Turbo starts from published SD-NES commit
-`cc27e0fec5a5e0d4b9e9314719190b3c05817fc8`. The sections below describe the
-inherited implementation and qualification. Follow the
-[Turbo charter and roadmap](docs/Project/Turbo.md) for the derivative's scope,
-validation, and acceptance status.
+`cc27e0fec5a5e0d4b9e9314719190b3c05817fc8`. Its scheduler advances to CPU and
+PPU actions on the original master-transition time coordinate. It uses
+direct CPU address decoding and NROM lookup, and the desktop consumes
+complete digital frames. The CLI and desktop offer software-level controls.
+Canonical SD-NES provides the hardware workbench.
+
+The qualified Turbo build passed 376 Release cases, including all 2,560,000
+CPU vectors, and the native AccuracyCoin menu scored 147/147 with zero skips.
+Normalized hardware observations, pixels, and WAV output matched the
+reference at all four startup alignments. The desktop advanced about 30
+simulated seconds in 30 wall seconds in a Windows live-audio trial. Display
+omissions and audio queue overruns remain measurable.
+[Turbo charter, validation, and performance](docs/Project/Turbo.md)
 
 ## Inherited SD-NES baseline
 
-**All 147 native AccuracyCoin cases passed with zero skips at the reference revision.** The complete pinned ROM ran through its own test menu at the default NTSC startup alignment. [Qualification and reproduction](#accuracycoin-qualification)
+**All 147 native AccuracyCoin cases passed with zero skips at the reference revision.** The complete pinned ROM ran through its own test menu at the default NTSC startup alignment. [Qualification and reproduction](#inherited-accuracycoin-qualification)
 
 A readable, clock-stepped simulation of the North American NTSC NES-001. The motherboard connects independently modeled chips through shared digital signals and buses. Chips own their registers, clock division, and hardware operations. The portable library exposes the resulting digital state and timing for inspection.
 
@@ -41,7 +50,7 @@ The human-readable C# source is a primary deliverable, at least as important as 
 - The Windows-first Avalonia game window displays video, accepts controller input, and offers clock controls, palette selection, offline WAV capture, and measured throughput. Canonical SD-NES also includes a hardware workbench.
 - In owner demonstrations, Donkey Kong and Super Mario Bros. reached their title screens. On the optimized graphical build, the owner completed Super Mario Bros. World 1-1 at approximately 30% of native speed. In an earlier demonstration, the owner reported that the music and effects in a local WAV recording sounded as expected. [Owner integration record](docs/Planning/OwnerReview.md#owner-integration-demonstration)
 
-## Performance
+## Inherited SD-NES performance
 
 The optimized preview baseline (`0ea6e0c`) was benchmarked in Release JIT on an AMD Ryzen 9 5950X with Windows 11 25H2 x64, .NET SDK 10.0.401 and runtime 10.0.12. Each median uses three fresh processes, an authored deterministic NROM workload, 2.2 million warmup transitions, and a target of 24 million measured transitions. The desktop tests use the uncapped Avalonia game window and count its actual simulated transitions. Paired runs after the $2004 correction showed no material throughput regression. [Methodology and reproduction](docs/Performance/PostD44Performance.md#combined-release-results) · [Correction benchmark](docs/Validation/AccuracyCoinOamData.md#corrected-behavioral-baseline-and-throughput)
 
@@ -55,13 +64,13 @@ The optimized preview baseline (`0ea6e0c`) was benchmarked in Release JIT on an 
 
 The original published revision, `54fcb02`, sustained 14.19 million transitions/s on the bare motherboard over the same 24 million-transition interval. The optimized build is 36% faster in that workload. Compared with the original shorter runs, the measured headless rate is about 34× higher and the game-window rate about 18× higher. Those two comparisons use different measurement intervals. Headless allocation fell from 72.02 to 0.02 managed bytes per transition. Each master transition still runs through the canonical hardware model. [Original measurements](docs/Performance/README.md) · [D44 fault contract and results](docs/Performance/FaultCheckpointReview.md#d44-approved-refinement)
 
-## AccuracyCoin qualification
+## Inherited AccuracyCoin qualification
 
 The corrected behavioral baseline is `20a17e7`. The complete native run and a separate public CLI run both scored **147/147 with zero skips** using AccuracyCoin revision `fa5e13463e497626cc3c460662f9d56a08d75603`. The isolated $2004 case and ROM-independent OAMDATA tests pass at startup offsets 0, 2, 4, and 6. The full local Release regression passed 396 cases with zero skips. [Pinned AccuracyCoin source](https://github.com/100thCoin/AccuracyCoin/tree/fa5e13463e497626cc3c460662f9d56a08d75603) · [Results and differential baseline](docs/Validation/AccuracyCoinOamData.md#complete-native-rom-result)
 
 To reproduce the full result, obtain the pinned ROM locally, verify its SHA-256, and save the reproduction commands as a script. Run it with `dotnet run -c Release --project src/SDNES.Cli -- --ppu-startup-offset 0 path/to/script.txt`. Passing all 147 pass/fail cases establishes the result for this pinned suite and configuration. Physical hardware has behaviors and timing boundaries beyond the suite's coverage. [ROM digest and script](docs/Validation/AccuracyCoinOamData.md#reproduce-the-complete-result-through-the-cli)
 
-## Preview limits
+## Inherited preview limits
 
 Execution remains below real time on the measured system. Live audio can be intermittent. Offline WAV recording plays back at the intended speed.
 

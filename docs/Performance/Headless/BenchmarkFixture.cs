@@ -4,7 +4,7 @@ namespace SDNES.Performance;
 
 public static class BenchmarkFixture
 {
-    public static byte[] MakeNromImage()
+    public static byte[] MakeNromImage(bool pollController = false)
     {
         var image = new byte[16 + 16_384 + 8_192];
         "NES\x1A"u8.CopyTo(image);
@@ -26,9 +26,18 @@ public static class BenchmarkFixture
         ];
         program.CopyTo(image, 16);
         int loop = 16 + program.Length;
-        image[loop] = 0x4C;
-        image[loop + 1] = (byte)program.Length;
-        image[loop + 2] = 0x80;
+        byte[] loopBody = pollController
+            ?
+            [
+                0xA9, 1, 0x8D, 0x16, 0x40,  // Latch player 1, then switch to serial reads.
+                0xA9, 0, 0x8D, 0x16, 0x40,
+                0xA2, 8,
+                0xAD, 0x16, 0x40, 0x4A, 0x26, 0x80, 0xCA, 0xD0, 0xF7,
+                0xA5, 0x80, 0x05, 0x81, 0x85, 0x81, // Record current and ever-observed buttons.
+                0x4C, (byte)program.Length, 0x80
+            ]
+            : [0x4C, (byte)program.Length, 0x80];
+        loopBody.CopyTo(image, loop);
         image[16 + 0x3FFD] = 0x80;
         for (int row = 0; row < 8; row++)
             image[16 + 16_384 + row] = row % 2 == 0 ? (byte)0xAA : (byte)0x55;

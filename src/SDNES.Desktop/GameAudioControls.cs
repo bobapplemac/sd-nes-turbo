@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.Versioning;
 using Avalonia;
 using Avalonia.Automation;
@@ -30,6 +31,8 @@ internal sealed class GameAudioControls : StackPanel
     private string? liveStatus;
     private string? recordingError;
     private long submittedSamples;
+    private long lastStatusUpdate;
+    private MachinePowerState lastShownPower;
     private bool choosingDestination;
     private bool closed;
 
@@ -158,7 +161,6 @@ internal sealed class GameAudioControls : StackPanel
                     if (windowsAudio.EnqueueSamples(pcm.Samples))
                         AudioQueueOverruns++;
                     submittedSamples += pcm.Samples.Count;
-                    liveStatus = $"Live audio · {submittedSamples:N0} PCM samples submitted";
                 }
                 catch (Exception exception) when (exception is NAudio.MmException or InvalidOperationException)
                 {
@@ -166,11 +168,17 @@ internal sealed class GameAudioControls : StackPanel
                 }
             }
         }
+        if (power == lastShownPower && Stopwatch.GetElapsedTime(lastStatusUpdate) < TimeSpan.FromMilliseconds(120))
+            return;
+        if (windowsAudio is not null && submittedSamples != 0)
+            liveStatus = $"Live audio · {submittedSamples:N0} PCM samples submitted";
         ShowStatus(power);
     }
 
     private void ShowStatus(MachinePowerState power)
     {
+        lastShownPower = power;
+        lastStatusUpdate = Stopwatch.GetTimestamp();
         bool wavSelected = SelectedMode == AudioMode.WaveRecording;
         bool recordingActive = recording is { Finished: false };
         record.IsVisible = stop.IsVisible = wavSelected;

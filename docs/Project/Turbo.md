@@ -63,6 +63,9 @@ Continue eligible work while decisions are pending.
 
 - Review source readability and timing contracts as each subsystem changes.
 - Confirm the final gameplay stepping and software inspection controls.
+- Review sustained presentation on the target desktop and assess sound
+  quality in hands-on play. The automated checks measure frame delivery,
+  PCM submission, and recording bytes.
 - Carry forward unresolved coincident OAM strobes, D34 row copies and D43
   pre-render timing. [Inherited qualification limits](../Validation/AccuracyCoinOamData.md)
 - Record final source acceptance and any authorization to publish separately.
@@ -310,3 +313,68 @@ matched. Three paired trials moved the median bare-board rate from 51.23
 to 59.11 million transitions/s, headless from 46.79 to 49.28 million/s,
 and desktop from 35.77 to 40.75 million/s. Desktop samples overlapped.
 Headless retained zero collections.
+The final native menu matched 147/147, zero skips and the original result
+page. Independently built public video and WAV replays matched as well.
+
+### Desktop status and keyboard qualification
+
+The desktop updates controls when their state changes and refreshes the
+audio status text separately from sample delivery. The high-frequency
+refresh continues to service frames and audio. The simplified status
+display retains fault reports and throughput.
+
+Three interleaved 96-million-transition trials put the live uncapped
+median at 40.81 million transitions/s (39.40–49.93M) and WAV at 45.06
+million/s (35.06–49.08M). The corresponding control medians were 44.92M and
+40.56M. Live managed allocation fell from 0.22 to 0.20 bytes per
+transition and WAV allocation fell from 0.21 to 0.19. Both versions
+collected five times per generation in those trials. Retain this package
+for the simpler game status, slightly lower allocation and keyboard
+qualification. Live throughput varies with the host.
+
+| Native pacing target | Live audio | WAV recording |
+| --- | ---: | ---: |
+| Simulated / wall seconds | 30.05 / 29.70 | 8.94 / 8.61 |
+| Equivalent master transitions/s | 43.46M | 44.62M |
+| CPU cycles/s | 1.811M | 1.859M |
+| PPU dots/s | 5.432M | 5.578M |
+| Generated / presented frames/s | 60.80 / 52.15 | 62.49 / 53.90 |
+| Worker utilization, one logical processor | 72.0% | 94.6% |
+| Process utilization, one logical processor equivalent | 79.9% | 118.3% |
+| Managed bytes per transition | 0.20 | 0.19 |
+| Collections, each generation | 69 | 20 |
+
+These rates describe the measurement window after warmup. The pacer can
+catch up to its wall-clock schedule after startup and host delays. Both
+trials had zero video transport drops. The live renderer omitted 257 of
+1,806 frames and WAV omitted 74 of 538. The live audio device accepted about
+1.44 million samples and reported three queue overruns. The WAV was read
+back as 432,134 samples of mono 16-bit PCM at 48 kHz, including warmup.
+
+A separate graphical smoke test routed a Right press and release through
+the Avalonia game window. The running NROM program polled the NES controller
+port and confirmed both states in WRAM. The commercial NROM fixture tests
+qualified their deterministic video workflows separately.
+
+To reproduce the paced and controller runs, build the desktop benchmark and
+run its DLL with the arguments below. The last run uses a controller-polling
+variant of the authored fixture.
+
+```powershell
+dotnet build docs/Performance/Desktop/Desktop.csproj -c Release --artifacts-path artifacts/turbo-qualification
+$desktop = 'artifacts/turbo-qualification/bin/Desktop/release/Desktop.dll'
+dotnet $desktop game 1288640000 42954545.4545
+dotnet $desktop wav 384000000 42954545.4545
+dotnet $desktop game 48000000 42954545.4545 controller
+```
+
+## Remaining architecture decisions
+
+The next structural boundary is a semantic replacement for the remaining
+shared bus and SRAM models. The current implementation encodes the
+qualified closing-write behavior, open-bus masks and simultaneous ALE
+and read effects in those models. Moving these effects into transactions
+requires an explicit contract for the sequence of samples and writes within
+a timestamp and comparison coverage at that boundary. Further CPU, PPU,
+and APU work can be evaluated in that context. Release and final source
+acceptance remain owner decisions.

@@ -46,6 +46,8 @@ internal sealed class GameWindow : Window
     private ulong droppedVideoFrames;
     private ulong omittedDisplayFrames;
     private ulong presentedFrames;
+    private (MachinePowerState Power, bool Cartridge, double? Pacing)? displayedControls;
+    private (ulong Video, ulong Omitted, ulong Dac, ulong Pcm, ulong Queue) displayedLoss;
     private bool showingPacing;
     private bool closed;
 
@@ -237,6 +239,12 @@ internal sealed class GameWindow : Window
 
     private void ShowPresentationLoss()
     {
+        var currentLoss = (droppedVideoFrames, omittedDisplayFrames, audioControls.DroppedDacRecords,
+            audioControls.SkippedPcmSamples, audioControls.AudioQueueOverruns);
+        if (currentLoss == displayedLoss)
+            return;
+        displayedLoss = currentLoss;
+
         var losses = new List<string>();
         if (droppedVideoFrames != 0)
             losses.Add($"Video frames dropped {droppedVideoFrames:N0}");
@@ -279,6 +287,11 @@ internal sealed class GameWindow : Window
     {
         MachineState state = snapshot.State;
         performance.Refresh(machine, snapshot);
+        var controls = (state.PowerState, snapshot.CartridgeInserted, snapshot.TargetMasterEdgesPerSecond);
+        if (displayedControls == controls)
+            return;
+        displayedControls = controls;
+
         bool paused = state.PowerState == MachinePowerState.Paused;
         bool running = state.PowerState == MachinePowerState.Running;
         power.IsEnabled = snapshot.CartridgeInserted;
@@ -299,8 +312,8 @@ internal sealed class GameWindow : Window
         showingPacing = false;
         machineStatus.Text = state.Fault is MachineFault fault
             ? $"Fault at edge {fault.AttemptedEdge:N0} · {fault.Access} · address {fault.Address:X4} · known mask {fault.KnownMask:X2}"
-            : $"Edge {state.Edge:N0} · CPU phase {state.CpuCyclePhase} · PPU {state.Scanline}:{state.Dot}"
-                + (state.ResetAsserted ? " · Reset asserted" : "");
+            : "";
+        machineStatus.IsVisible = state.Fault is not null;
     }
 
     private void ApplyControl(Action action)
