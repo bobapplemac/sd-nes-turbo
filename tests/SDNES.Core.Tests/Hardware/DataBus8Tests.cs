@@ -102,10 +102,30 @@ public sealed class DataBus8Tests
         Assert.AreEqual((byte)0xFD, bus.KnownMask);
 
         bus.RetainCompletedTransfer(retainControllerBits: true);
+        Assert.IsFalse(bus.ResolutionPending);
+        bus.Resolve(lowDominantConflictMask: 1);
+        Assert.AreEqual((byte)0xA0, bus.Value);
         rom.Release();
         bus.SetControllerDrive(null);
         bus.Resolve();
         Assert.AreEqual((byte)0xA3, bus.Value);
+    }
+
+    [TestMethod]
+    public void RetentionPreservesPendingReleaseAndUsesTheClosingSample()
+    {
+        var bus = new DataBus8(initialRetainedValue: 0);
+        bus.SetExternalDrive(0x96);
+        bus.Resolve();
+
+        bus.SetExternalDrive(null);
+        bus.RetainCompletedTransfer();
+        Assert.IsTrue(bus.ResolutionPending);
+        Assert.AreEqual(byte.MaxValue, bus.DrivenMask);
+
+        bus.Resolve();
+        Assert.AreEqual((byte)0x96, bus.Value);
+        Assert.AreEqual((byte)0, bus.DrivenMask);
     }
 
     [TestMethod]

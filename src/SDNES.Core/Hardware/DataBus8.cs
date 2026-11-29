@@ -118,15 +118,10 @@ internal sealed class DataBus8
         if (!retainsUndrivenBits)
             throw new InvalidOperationException("This bus has no retained data.");
 
-        // A cycle may refresh individual bits even when another bit is indeterminate.
+        // Only known driven bits refresh. None supply retained data to the settled sample.
         int refreshMask = DrivenMask & KnownMask;
         int controllerRefreshMask = retainControllerBits && controllerDrive != Released ? refreshMask & ControllerDriveMask : 0;
-        byte nextRetainedValue = (byte)((retainedValue & ~refreshMask) | (Value & refreshMask & ~controllerRefreshMask)
+        retainedValue = (byte)((retainedValue & ~refreshMask) | (Value & refreshMask & ~controllerRefreshMask)
             | (controllerDrive & controllerRefreshMask));
-        if (nextRetainedValue != retainedValue)
-        {
-            retainedValue = nextRetainedValue;
-            resolutionPending = true;
-        }
     }
 }

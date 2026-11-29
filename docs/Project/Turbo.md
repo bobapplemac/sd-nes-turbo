@@ -3507,6 +3507,61 @@ Direct settlement was retained for the shared resolution rule and the
 repeatable bare-board improvement. The Windows pair used 0.89 more
 worker CPU seconds with the candidate.
 
+### Bus retention without resettlement
+
+Retention refreshes only bits that were both known and driven in the
+closing sample. The open portion of the settled byte uses retained
+data only on undriven bits, so retention alone leaves that sample valid.
+A changed driver or contention mask still calls for resolution. The
+tests cover a controller bit whose retained value differs from the
+driven sample, as well as a driver release already pending when the
+closing sample refreshes retention.
+
+All 393 fixture-enabled Release tests passed. All 588 canonical
+render, transfer, and rendering-time `$2007` checkpoints matched. The
+digital video and WAV hashes matched across four startup alignments.
+Native AccuracyCoin matched 147/147 with zero skips.
+
+#### Warmed headless execution
+
+Two pairs per workload ran in opposite order with the same benchmark
+binary and default alignment. Each process warmed up for 768 million
+transitions and measured 384 million.
+
+| Workload | Median throughput, control to candidate (million transitions/s) | Median calling-thread CPU, control to candidate (seconds) |
+| --- | ---: | ---: |
+| Bare board | 90.64 to 90.11 | 4.250 to 4.273 |
+| Complete machine, controller polling | 74.35 to 74.38 | 5.156 to 5.109 |
+
+Both workloads had one CPU result in each direction. Allocation and
+collection counts matched within each workload.
+
+#### Cold desktop startup
+
+In the Windows local NROM pair, opening throughput was 40.94 and 40.92
+million transitions/s. Readiness was 1,111 and 1,146 ms after managed
+entry. The first frame was observed 339 and 337 ms after readiness.
+Both launches reported zero SDL stream input shortfalls and video
+transport drops.
+
+#### Sustained desktop delivery
+
+Both Windows runs held native speed after 12 simulated seconds of
+warmup. Both generated and submitted every frame counted in their
+measurement windows and reported zero SDL input shortfalls, PCM skips,
+queue overruns, and video transport drops.
+
+| Build | Wall seconds | Worker CPU seconds | Process CPU seconds | Generated / submitted frames | Sampled queued PCM range | Worst poll deficit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 60.089 | 41.50 | 46.06 | 3,611 / 3,611 | 1,453–2,823 | 3.19 ms |
+| Candidate | 60.076 | 41.67 | 47.08 | 3,610 / 3,610 | 1,346–2,826 | 2.04 ms |
+
+The candidate delivered all 80 warmed input changes. Key to updated
+draw-list timing was 8.56 ms at the median and 15.85 ms at the 95th
+percentile. The update was retained for the explicit separation of
+retention from settlement. The headless and desktop comparisons show
+small differences.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -3514,13 +3569,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Direct single-source bus settlement |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Bus retention update |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,361** |
+| **Core total** | **5,983** | **5,417** | **5,356** |
 | CPU | 1,650 | 1,659 | 1,639 |
 | PPU | 1,366 | 1,362 | 1,321 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 552 |
+| Board and bus code | 642 | 603 | 547 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |
