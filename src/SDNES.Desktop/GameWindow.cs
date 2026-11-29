@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -22,9 +23,11 @@ internal sealed class GameWindow : Window
     private readonly GamePerformanceReadout performance = new();
     private readonly TextBlock presentationLoss = new() { IsVisible = false, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock controllerStatus = new() { Text = "Player 1 · No buttons held" };
+    private readonly TextBlock keyboardSummary = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock message = new() { TextWrapping = TextWrapping.Wrap };
     private readonly DispatcherTimer refresh = new() { Interval = TimeSpan.FromMilliseconds(8) };
     private readonly Button load = new() { Content = "Load cartridge…" };
+    private readonly Button keyboard = new() { Content = "Keyboard…" };
     private readonly Button power;
     private readonly Button run;
     private readonly Button reset;
@@ -36,6 +39,8 @@ internal sealed class GameWindow : Window
         SelectedIndex = 1
     };
     private readonly GamePaletteControls paletteControls;
+    private readonly string keyboardPreferencePath;
+    private KeyboardBindings keyboardBindings;
     private ObservationReader<VideoFrame>? video;
     private GameControllerInput? controller;
     private LiveGamepadInput? gamepad;
@@ -49,13 +54,25 @@ internal sealed class GameWindow : Window
     private bool showingPacing;
     private bool closed;
 
-    public GameWindow(string? initialImage)
+    public GameWindow(string? initialImage, string? keyboardPreferencePath = null)
     {
         Title = "SD-NES-Turbo";
         Width = 820;
         Height = 730;
         MinWidth = 560;
         MinHeight = 490;
+        this.keyboardPreferencePath = keyboardPreferencePath ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SD-NES", "keyboard.json");
+        try
+        {
+            keyboardBindings = KeyboardBindings.Load(this.keyboardPreferencePath);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+        {
+            keyboardBindings = KeyboardBindings.Defaults();
+            message.Text = $"Using default keyboard bindings. {exception.Message}";
+        }
+        ShowKeyboardSummary();
 
         power = MakeButton("Power on", TogglePower);
         run = MakeButton("Run", ToggleRun);
@@ -84,7 +101,9 @@ internal sealed class GameWindow : Window
         fullScreen.Click += (_, _) => ToggleFullScreen();
         var integerScaling = new CheckBox { Content = "Integer scaling" };
         ToolTip.SetTip(integerScaling, "Use an exact whole-number pixel scale whenever it fits.");
-        foreach (Control control in new Control[] { load, power, run, reset, stepCpu, stepDot, speed, fullScreen, integerScaling })
+        keyboard.GotFocus += (_, _) => ReleaseKeyboard();
+        keyboard.Click += async (_, _) => await EditKeyboardBindings();
+        foreach (Control control in new Control[] { load, power, run, reset, stepCpu, stepDot, speed, fullScreen, integerScaling, keyboard })
             toolbar.Children.Add(control);
 
         var page = new DockPanel { Margin = new Thickness(16) };
@@ -101,7 +120,7 @@ internal sealed class GameWindow : Window
         var footer = new StackPanel { Spacing = 4, Margin = new Thickness(0, 12, 0, 0) };
         footer.Children.Add(machineStatus);
         footer.Children.Add(performance);
-        footer.Children.Add(new TextBlock { Text = "Player 1 · Arrows: move   Z: A   X: B   Enter: Start   Right Shift: Select", TextWrapping = TextWrapping.Wrap });
+        footer.Children.Add(keyboardSummary);
         footer.Children.Add(controllerStatus);
         audioControls = new GameAudioControls(this, machine);
         audioControls.GotFocus += (_, _) => ReleaseKeyboard();
@@ -385,8 +404,9 @@ internal sealed class GameWindow : Window
             args.Handled = true;
             return;
         }
-        ControllerButtons button = ButtonForKey(args.Key);
-        if (controller is null || paletteControls.HasKeyboardFocus || audioControls.HasKeyboardFocus || button == ControllerButtons.None)
+        ControllerButtons button = keyboardBindings.ButtonFor(args.Key);
+        if (controller is null || keyboard.IsKeyboardFocusWithin || paletteControls.HasKeyboardFocus
+            || audioControls.HasKeyboardFocus || button == ControllerButtons.None)
             return;
         if ((keyboardButtons & button) == 0)
             UpdateController(keyboardButtons | button, gamepadButtons, $"{button} pressed");
@@ -401,7 +421,7 @@ internal sealed class GameWindow : Window
             args.Handled = true;
             return;
         }
-        ControllerButtons button = ButtonForKey(args.Key);
+        ControllerButtons button = keyboardBindings.ButtonFor(args.Key);
         if ((keyboardButtons & button) != 0)
         {
             UpdateController(keyboardButtons & ~button, gamepadButtons, $"{button} released");
@@ -410,6 +430,39 @@ internal sealed class GameWindow : Window
     }
 
     private void ReleaseKeyboard() => UpdateController(ControllerButtons.None, gamepadButtons, "Keyboard released");
+
+    private async Task EditKeyboardBindings()
+    {
+        ReleaseKeyboard();
+        var dialog = new KeyboardBindingsWindow(keyboardBindings);
+        KeyboardBindings? selected = await dialog.ShowDialog<KeyboardBindings?>(this);
+        if (closed)
+            return;
+        display.View.Focus();
+        if (selected is null)
+            return;
+
+        keyboardBindings = selected;
+        ShowKeyboardSummary();
+        try
+        {
+            keyboardBindings.Save(keyboardPreferencePath);
+            message.Text = "";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            message.Text = $"Keyboard bindings applied for this window. {exception.Message}";
+        }
+    }
+
+    private void ShowKeyboardSummary()
+    {
+        string KeyLabel(ControllerButtons button) => KeyboardBindings.Label(keyboardBindings.KeyFor(button));
+        keyboardSummary.Text = $"Player 1 · ↑ {KeyLabel(ControllerButtons.Up)}  ↓ {KeyLabel(ControllerButtons.Down)}"
+            + $"  ← {KeyLabel(ControllerButtons.Left)}  → {KeyLabel(ControllerButtons.Right)}"
+            + $"  A {KeyLabel(ControllerButtons.A)}  B {KeyLabel(ControllerButtons.B)}"
+            + $"  Start {KeyLabel(ControllerButtons.Start)}  Select {KeyLabel(ControllerButtons.Select)}";
+    }
 
     private void UpdateController(ControllerButtons keyboard, ControllerButtons pad, string transition)
     {
@@ -448,17 +501,4 @@ internal sealed class GameWindow : Window
         string held = input.Buttons == ControllerButtons.None ? "No buttons held" : input.Buttons.ToString();
         controllerStatus.Text = $"Player 1 · {held} · {transition} queued for edge {input.TargetEdge:N0}";
     }
-
-    private static ControllerButtons ButtonForKey(Key key) => key switch
-    {
-        Key.Up => ControllerButtons.Up,
-        Key.Down => ControllerButtons.Down,
-        Key.Left => ControllerButtons.Left,
-        Key.Right => ControllerButtons.Right,
-        Key.Z => ControllerButtons.A,
-        Key.X => ControllerButtons.B,
-        Key.Enter => ControllerButtons.Start,
-        Key.RightShift => ControllerButtons.Select,
-        _ => ControllerButtons.None
-    };
 }

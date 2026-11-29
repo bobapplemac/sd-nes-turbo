@@ -27,6 +27,8 @@ internal sealed class DesktopBenchmark : Application
     private static bool fullScreenSmoke;
     private static bool integerScalingSmoke;
     private static bool inputLatencyProbe;
+    private static bool keyboardBindingsSmoke;
+    private readonly string keyboardSettings = Path.Combine(Path.GetTempPath(), $"sdnes-keyboard-{Guid.NewGuid():N}.json");
     private static bool audioControlsSmoke;
     private Window window = null!;
     private NesMachine machine = null!;
@@ -68,11 +70,14 @@ internal sealed class DesktopBenchmark : Application
                 case ["input-latency"]:
                     inputLatencyProbe = true;
                     break;
+                case ["keyboard-bindings"]:
+                    keyboardBindingsSmoke = true;
+                    break;
                 case ["--rom", var path]:
                     localRom = Path.GetFullPath(path);
                     break;
                 default:
-                    throw new ArgumentException("After the pacing target, use controller, gamepad, fullscreen, integer-scaling, audio-controls, input-latency, or --rom <local NROM file>.");
+                    throw new ArgumentException("After the pacing target, use controller, gamepad, fullscreen, integer-scaling, audio-controls, input-latency, keyboard-bindings, or --rom <local NROM file>.");
             }
         }
         if (measuredEdges <= 0 || scenario is not ("game" or "wav"))
@@ -88,7 +93,7 @@ internal sealed class DesktopBenchmark : Application
     {
         var desktop = (IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!;
         Type type = Assembly.Load("SDNES.Desktop").GetType("SDNES.Desktop.GameWindow", throwOnError: true)!;
-        window = (Window)Activator.CreateInstance(type, [null])!;
+        window = (Window)Activator.CreateInstance(type, [null, keyboardSettings])!;
         window.Title = $"SD-NES-Turbo benchmark · {scenario}";
         window.Position = new PixelPoint(20, 40);
         desktop.MainWindow = window;
@@ -102,7 +107,7 @@ internal sealed class DesktopBenchmark : Application
         // Adapt the published window without editing production code or user settings.
         Call(Read<object>(window, "paletteControls"), "ShowPalette", BuiltInNesPalettes.Default.Colors);
         using Stream image = localRom is null
-            ? new MemoryStream(BenchmarkFixture.MakeNromImage(pollController: controllerSmoke || gamepadSmoke,
+            ? new MemoryStream(BenchmarkFixture.MakeNromImage(pollController: controllerSmoke || gamepadSmoke || keyboardBindingsSmoke,
                 showControllerInput: inputLatencyProbe))
             : File.OpenRead(localRom);
         Call(window, "LoadCartridge", image, localRom is null ? "Authored NROM benchmark" : Path.GetFileName(localRom));
@@ -138,6 +143,11 @@ internal sealed class DesktopBenchmark : Application
         if (gamepadSmoke)
         {
             await VerifyGamepad();
+            return;
+        }
+        if (keyboardBindingsSmoke)
+        {
+            await VerifyKeyboardBindings();
             return;
         }
         if (inputLatencyProbe)
@@ -350,6 +360,106 @@ internal sealed class DesktopBenchmark : Application
             Console.Error.WriteLine(exception);
             ((IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!).Shutdown(1);
         }
+
+        static async Task WaitFor(Func<bool> ready, string error)
+        {
+            var timeout = Stopwatch.StartNew();
+            while (!ready())
+            {
+                if (timeout.Elapsed >= TimeSpan.FromSeconds(5))
+                    throw new InvalidOperationException(error);
+                await Task.Delay(10);
+            }
+        }
+    }
+
+    private async Task VerifyKeyboardBindings()
+    {
+        var desktop = (IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!;
+        try
+        {
+            machine.SetPacing(pacedControl);
+            machine.Start();
+            var header = (StackPanel)((DockPanel)window.Content!).Children[0];
+            var toolbar = header.Children.OfType<WrapPanel>().First();
+            var settings = toolbar.Children.OfType<Button>().Single(button => Equals(button.Content, "Keyboard…"));
+            Press(window, Key.Right);
+            Window dialog = OpenEditor();
+            var choices = Read<Dictionary<ControllerButtons, Button>>(dialog, "buttons");
+            Click(choices[ControllerButtons.A]);
+            Press(dialog, Key.X);
+            if (!Read<TextBlock>(dialog, "message").Text!.Contains("already assigned", StringComparison.Ordinal))
+                throw new InvalidOperationException("The editor accepted a duplicate binding.");
+            Press(dialog, Key.F11);
+            if (!Read<TextBlock>(dialog, "message").Text!.Contains("F11", StringComparison.Ordinal))
+                throw new InvalidOperationException("The editor accepted the fullscreen shortcut.");
+            Press(dialog, Key.K);
+            Click(EditorButton(dialog, "Save"));
+            await WaitFor(() => File.Exists(keyboardSettings), "The editor did not save the binding.");
+            string saved = File.ReadAllText(keyboardSettings);
+
+            Press(window, Key.Z);
+            Release(window, Key.Z);
+            Press(window, Key.K);
+            await WaitFor(() => (machine.InspectPhysicalMemory(MemoryRegion.Wram, 0x81, 1).Bytes[0] & 0x80) != 0,
+                "The ROM did not read A from the remapped key.");
+            Release(window, Key.K);
+            if (!machine.GetInputSchedule().Select(input => input.Buttons)
+                .SequenceEqual([ControllerButtons.Right, ControllerButtons.None, ControllerButtons.A, ControllerButtons.None]))
+                throw new InvalidOperationException("The window did not use the new A binding and release.");
+
+            dialog = OpenEditor();
+            Click(EditorButton(dialog, "Restore defaults"));
+            Click(EditorButton(dialog, "Cancel"));
+            await Task.Delay(50);
+            if (File.ReadAllText(keyboardSettings) != saved || !KeySummary(window).Contains("A K", StringComparison.Ordinal))
+                throw new InvalidOperationException("Cancel changed the applied keyboard bindings.");
+
+            VerifyReloaded("A K");
+
+            dialog = OpenEditor();
+            Click(EditorButton(dialog, "Restore defaults"));
+            Click(EditorButton(dialog, "Save"));
+            await WaitFor(() => KeySummary(window).Contains("A Z", StringComparison.Ordinal) && File.ReadAllText(keyboardSettings) != saved,
+                "Restore defaults did not save the default binding.");
+            File.WriteAllText(keyboardSettings, "{\"A\":\"K\"}");
+            VerifyReloaded("A Z");
+            Console.Error.WriteLine("Keyboard remap, held-key release, duplicate and shortcut checks, ROM input, cancel, reload and default recovery verified.");
+            window.Close();
+
+            void VerifyReloaded(string expected)
+            {
+                var reopened = (Window)Activator.CreateInstance(window.GetType(), [null, keyboardSettings])!;
+                try
+                {
+                    if (!KeySummary(reopened).Contains(expected, StringComparison.Ordinal))
+                        throw new InvalidOperationException($"A new window did not restore the binding {expected}.");
+                }
+                finally { reopened.Close(); }
+            }
+
+            Window OpenEditor()
+            {
+                Click(settings);
+                return desktop.Windows.Single(candidate => candidate.Title == "Player 1 keyboard");
+            }
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine(exception);
+            desktop.Shutdown(1);
+        }
+        finally
+        {
+            File.Delete(keyboardSettings);
+        }
+
+        static string KeySummary(Window owner) => Read<TextBlock>(owner, "keyboardSummary").Text!;
+        static Button EditorButton(Window dialog, string label) => ((StackPanel)dialog.Content!).Children
+            .OfType<StackPanel>().Single().Children.OfType<Button>().Single(button => Equals(button.Content, label));
+        static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        static void Press(Window owner, Key key) => owner.RaiseEvent(new KeyEventArgs { Key = key, RoutedEvent = InputElement.KeyDownEvent });
+        static void Release(Window owner, Key key) => owner.RaiseEvent(new KeyEventArgs { Key = key, RoutedEvent = InputElement.KeyUpEvent });
 
         static async Task WaitFor(Func<bool> ready, string error)
         {

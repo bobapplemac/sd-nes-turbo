@@ -107,6 +107,8 @@ Open the graphical game window on Windows with `dotnet run -c Release --project 
 
 Player 1 uses the arrow keys, **Z** for A, **X** for B, **Enter** for Start, and **Right Shift** for Select. The active game window also accepts the first USB or Bluetooth gamepad recognized by SDL. Use its D-pad, bottom face button for A, right face button for B, Start, and Back for Select. You can connect the gamepad while the console is running and use the keyboard at the same time. At slow execution rates, hold each button long enough for the game to poll the controller.
 
+Use **Keyboard…** to change player 1's keys. Select an NES button, press its new key, then choose **Save**. Your bindings carry over to new windows. Use **Restore defaults** and **Save** to reset them. Tab, Esc and F11 remain available for window navigation and fullscreen.
+
 Live audio plays at Native NTSC speed. WAV recording follows simulated time at any speed. Commercial images are optional local files.
 
 Use **Full screen** or **F11** to fill the display with the game. Press **Esc** or **F11** to restore the window and controls.
