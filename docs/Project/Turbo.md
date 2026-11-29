@@ -3148,6 +3148,66 @@ The named release value was retained for direct source ownership and
 the repeated warmed headless improvement. The desktop measurements
 cover one pair for this representation.
 
+### Controller drive as a CPU bus value
+
+The CPU bus stores the selected controller's D0 as a serial bit or
+release. A selected port also drives D1–D4 low, including a port with
+no connected pad. The motherboard qualifies the D0–D4 override for
+program ROM and controller DMA overlap. Retention takes the override
+from the bus's controller value and refreshes only known driven bits.
+All production drive sources are now values. The generic masked driver
+objects are used by the validation fixtures.
+
+The controller-retention test checks that a qualified D0 conflict can
+refresh from the controller while an unresolved D1 retains its prior
+value. All 390 fixture-enabled Release tests passed. All 588 canonical
+checkpoints and digital video and WAV hashes matched across startup
+alignments. Native AccuracyCoin matched 147/147 with zero skips.
+
+The headless benchmark accepts `--poll-controller` after the startup
+offset. It selects the authored NROM that continuously polls the first
+port and records the selected workload in the CSV.
+
+#### Warmed headless execution
+
+Two pairs per workload used opposite run orders at the default startup
+alignment. The harness binary was identical across builds. Each process
+warmed up for 768 million transitions and measured 384 million.
+
+| Workload | Median throughput, control to candidate (million transitions/s) | Median calling-thread CPU, control to candidate (seconds) |
+| --- | ---: | ---: |
+| Bare board | 85.21 to 88.03 | 4.508 to 4.383 |
+| Complete machine | 77.15 to 76.70 | 4.977 to 5.008 |
+| Complete machine, controller polling | 71.00 to 69.65 | 5.414 to 5.492 |
+
+Both bare-board pairs favored the candidate. Each complete-machine
+workload had one CPU result in each direction. Allocation and collection
+counts matched within each workload.
+
+#### Cold desktop startup
+
+The Windows local NROM pair opened at 40.90 and 40.89 million
+transitions/s. Readiness was 1,108 and 1,129 ms after managed entry.
+The first frame was observed 336 and 351 ms after readiness. Both runs
+reported zero SDL stream input shortfalls and video transport drops.
+
+#### Sustained desktop delivery
+
+Both builds held native speed after 12 simulated seconds of warmup and
+reported zero SDL input shortfalls, skipped PCM, queue overruns, and
+video transport drops. Each window recorded one frame omission.
+
+| Build | Wall seconds | Worker CPU seconds | Process CPU seconds | Generated / submitted frames | Sampled queued PCM range | Worst poll deficit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 60.034 | 43.06 | 48.39 | 3,608 / 3,608 | 1,324–2,797 | 2.03 ms |
+| Candidate | 60.083 | 42.02 | 46.77 | 3,611 / 3,610 | 1,374–2,812 | 2.27 ms |
+
+The candidate delivered all 80 warmed input changes. Key to updated
+draw-list timing was 9.26 ms at the median and 16.53 ms at the 95th
+percentile. The change was retained for removing the last production
+driver object and keeping controller drive and conditional retention
+in one place. Polling performance varied between headless pairs.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -3155,13 +3215,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Full-byte bus drives |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Controller drive value |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,371** |
+| **Core total** | **5,983** | **5,417** | **5,381** |
 | CPU | 1,650 | 1,659 | 1,639 |
 | PPU | 1,366 | 1,362 | 1,321 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 562 |
+| Board and bus code | 642 | 603 | 572 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |

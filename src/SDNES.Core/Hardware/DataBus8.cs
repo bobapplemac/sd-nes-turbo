@@ -2,9 +2,11 @@ namespace SDNES.Hardware;
 
 internal sealed class DataBus8
 {
+    public const byte ControllerDriveMask = 0x1F;
     private const int Released = -1;
     private int chipDrive = Released;
     private int externalDrive = Released;
+    private int controllerDrive = Released;
     private DataBusDriver[] maskedDrivers = [];
     private readonly bool retainsUndrivenBits;
     private byte retainedValue;
@@ -32,13 +34,19 @@ internal sealed class DataBus8
 
     public HardwareFaultSample ReadFaultSample() => new(SignalId, Value, DrivenMask, KnownMask, ConflictMask);
 
-    public void SetChipDrive(byte? value) => SetFullByteDrive(ref chipDrive, value);
+    public void SetChipDrive(byte? value) => SetDrive(ref chipDrive, value is byte data ? data : Released);
 
-    public void SetExternalDrive(byte? value) => SetFullByteDrive(ref externalDrive, value);
+    public void SetExternalDrive(byte? value) => SetDrive(ref externalDrive, value is byte data ? data : Released);
 
-    private void SetFullByteDrive(ref int drive, byte? value)
+    public void SetControllerDrive(bool? serialBit) => SetDrive(ref controllerDrive, serialBit switch
     {
-        int nextDrive = value is byte data ? data : Released;
+        true => 1,
+        false => 0,
+        null => Released
+    });
+
+    private void SetDrive(ref int drive, int nextDrive)
+    {
         if (drive == nextDrive)
             return;
         drive = nextDrive;
@@ -59,7 +67,8 @@ internal sealed class DataBus8
             return;
 
         // The PPU address/data bus normally has just one active source.
-        if (!retainsUndrivenBits && maskedDrivers.Length == 0 && (chipDrive == Released || externalDrive == Released))
+        if (!retainsUndrivenBits && maskedDrivers.Length == 0 && controllerDrive == Released
+            && (chipDrive == Released || externalDrive == Released))
         {
             int data = Math.Max(chipDrive, externalDrive);
             DrivenMask = KnownMask = data == Released ? (byte)0 : byte.MaxValue;
@@ -73,6 +82,11 @@ internal sealed class DataBus8
         int drivenHigh = Math.Max(chipDrive, 0) | Math.Max(externalDrive, 0);
         int drivenLow = (chipDrive == Released ? 0 : chipDrive ^ 0xFF)
             | (externalDrive == Released ? 0 : externalDrive ^ 0xFF);
+        if (controllerDrive != Released)
+        {
+            drivenHigh |= controllerDrive;
+            drivenLow |= ControllerDriveMask ^ controllerDrive;
+        }
         int undefinedDrive = 0;
 
         foreach (DataBusDriver driver in maskedDrivers)
@@ -98,16 +112,16 @@ internal sealed class DataBus8
 
     internal void MarkDriveChanged() => resolutionPending = true;
 
-    public void RetainCompletedTransfer(byte selectedDriverValue = 0, byte selectedDriverKnownMask = 0)
+    public void RetainCompletedTransfer(bool retainControllerBits = false)
     {
         if (!retainsUndrivenBits)
             throw new InvalidOperationException("This bus has no retained data.");
 
         // A cycle may refresh individual bits even when another bit is indeterminate.
         int refreshMask = DrivenMask & KnownMask;
-        int selectedDriverRefreshMask = refreshMask & selectedDriverKnownMask;
-        byte nextRetainedValue = (byte)((retainedValue & ~refreshMask) | (Value & refreshMask & ~selectedDriverRefreshMask)
-            | (selectedDriverValue & selectedDriverRefreshMask));
+        int controllerRefreshMask = retainControllerBits && controllerDrive != Released ? refreshMask & ControllerDriveMask : 0;
+        byte nextRetainedValue = (byte)((retainedValue & ~refreshMask) | (Value & refreshMask & ~controllerRefreshMask)
+            | (controllerDrive & controllerRefreshMask));
         if (nextRetainedValue != retainedValue)
         {
             retainedValue = nextRetainedValue;

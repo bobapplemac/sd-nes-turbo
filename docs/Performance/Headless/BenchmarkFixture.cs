@@ -54,5 +54,6 @@ public static class BenchmarkFixture
         return image;
     }
 
-    public static NromCartridge Cartridge() => CartridgeImageLoader.Load(MakeNromImage());
+    public static NromCartridge Cartridge(bool pollController = false) =>
+        CartridgeImageLoader.Load(MakeNromImage(pollController: pollController));
 }

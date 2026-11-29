@@ -16,7 +16,6 @@ internal sealed class Motherboard
 
     internal const string CpuDataSignalId = "Board.CpuData";
     internal const string PpuAddressDataSignalId = "Rp2C02G.AddressData";
-    private readonly DataBusDriver controllerDataDriver;
     private CpuMemorySelection cpuMemorySelection;
 
     public ulong MasterTransition { get; private set; }
@@ -58,7 +57,6 @@ internal sealed class Motherboard
             Controller1 = new StandardController();
         if (controller2Connected)
             Controller2 = new StandardController();
-        controllerDataDriver = CpuData.ConnectDriver();
     }
 
     public int TransitionsToNextAction => Ppu.MemoryStrobes.LatchAddress && PpuAddressData.ResolutionPending ? 1 :
@@ -85,8 +83,7 @@ internal sealed class Motherboard
         Cpu.AdvanceClock(transitions, CpuData, wramDrivingOamRead);
         Ppu.AdvanceClock(transitions, CpuData, PpuAddressData);
         if (Cpu.ExternalTransferCompleted)
-            CpuData.RetainCompletedTransfer(retainControllerBits ? controllerDataDriver.DrivenValue : (byte)0,
-                retainControllerBits ? controllerDataDriver.KnownMask : (byte)0);
+            CpuData.RetainCompletedTransfer(retainControllerBits);
 
         // /CS can start a PPU register access at the same timestamp as a raster dot.
         // Held OUT0 can reload the controllers between CPU bus strobes.
@@ -184,11 +181,10 @@ internal sealed class Motherboard
         {
             // The port inverts its inputs onto D0–D4. Disconnected inputs are raw high.
             StandardController? controller = readPort == 1 ? Controller1 : Controller2;
-            byte serialBit = controller is { SerialDataN: false } ? (byte)1 : (byte)0;
-            controllerDataDriver.Drive(serialBit, 0x1F);
+            CpuData.SetControllerDrive(controller is { SerialDataN: false });
         }
         else
-            controllerDataDriver.Release();
+            CpuData.SetControllerDrive(null);
     }
 
     private void ResolveCpuDataPins(bool read)
@@ -196,7 +192,7 @@ internal sealed class Motherboard
         bool nromWriteContention = Cartridge is not null && ProgramRomSelected && !read;
         bool dmaControllerContention = Cpu.DmaControllerReadOverlap &&
             ((Cartridge is not null && ProgramRomSelected) || (WramSelected && Cpu.OamDmaReading));
-        CpuData.Resolve(nromWriteContention ? byte.MaxValue : dmaControllerContention ? (byte)0x1F : (byte)0);
+        CpuData.Resolve(nromWriteContention ? byte.MaxValue : dmaControllerContention ? DataBus8.ControllerDriveMask : (byte)0);
     }
 
     private ulong? ppuOverlapCaptureEdge;
