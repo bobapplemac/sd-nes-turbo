@@ -575,3 +575,28 @@ Avalonia recording. Compositor and physical display cadence still
 require separate measurements.
 [Avalonia image contract](https://api-docs.avaloniaui.net/docs/T_Avalonia_Media_IImage) ·
 [Avalonia animation callback](https://api-docs.avaloniaui.net/docs/M_Avalonia_Controls_TopLevel_RequestAnimationFrame)
+
+### Controller port settlement
+
+Each controller updates its shift register from the shared load and
+its own read selection. The motherboard drives D0–D4 directly from
+that state or from the disconnected port's pull level. The transfer
+closing path still uses the prior drive during qualified DMA overlap.
+This removes both read-buffer objects and two serial signal objects.
+Validation derives the active-low serial reading from the shift
+register when a test requests it.
+
+All 379 fixture-enabled Release cases passed. The render and transfer
+workloads and the independent public A/V replays matched the reference
+at all four startup alignments. Native AccuracyCoin passed 147/147
+with the canonical result page. The game window smoke confirmed a
+Right press and release at the running ROM's controller port.
+
+Three interleaved Release pairs used 96 million transitions. Bare-board
+median throughput moved from 68.64 to 66.17 million equivalent
+transitions/s, with overlapping ranges. The corresponding headless
+machine and runner medians moved from 56.11 to 55.76 and from 53.87
+to 53.81 million/s. A 30-second local-ROM pair omitted 61 and 51 frames
+and reported 72 and 134 audio stream shortfalls. Both had zero
+overruns and transport drops. The package simplifies controller
+settlement and showed no consistent performance improvement.

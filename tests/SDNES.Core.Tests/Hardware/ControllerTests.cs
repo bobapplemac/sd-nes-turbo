@@ -63,8 +63,13 @@ public sealed class ControllerTests
 
         Assert.AreEqual((byte)0xA0, board.CpuData.Value);
         Assert.AreEqual((byte)0x1F, board.CpuData.DrivenMask);
-        Assert.IsTrue(board.ControllerSerial1N.Value);
+        Assert.AreEqual(byte.MaxValue, board.CpuData.KnownMask);
         Assert.IsNull(board.Controller1);
+
+        board.ControllerRead1N.Value = true;
+        board.SettleCpuMemoryPins();
+        Assert.AreEqual((byte)0xA0, board.CpuData.Value);
+        Assert.AreEqual((byte)0, board.CpuData.DrivenMask);
     }
 
     [TestMethod]

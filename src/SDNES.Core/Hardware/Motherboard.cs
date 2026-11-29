@@ -8,8 +8,8 @@ internal sealed class Motherboard
 {
     internal const string CpuDataSignalId = "Board.CpuData";
     internal const string PpuAddressDataSignalId = "Rp2C02G.AddressData";
-    private readonly ControllerReadBuffer controller1ReadBuffer;
-    private readonly ControllerReadBuffer controller2ReadBuffer;
+    private readonly DataBusDriver controller1DataDriver;
+    private readonly DataBusDriver controller2DataDriver;
     private readonly DataBusDriver wramDataDriver;
     private readonly DataBusDriver ciramDataDriver;
 
@@ -29,9 +29,6 @@ internal sealed class Motherboard
     public Signal CartridgeIrqN { get; } = new() { Value = true };
     public Signal ControllerRead1N { get; } = new() { Value = true };
     public Signal ControllerRead2N { get; } = new() { Value = true };
-    // The unconnected controller inputs are pulled to raw high on the motherboard.
-    public Signal ControllerSerial1N { get; } = new() { Value = true };
-    public Signal ControllerSerial2N { get; } = new() { Value = true };
     public Signal Out0 { get; } = new();
     public Signal Out1 { get; } = new();
     public Signal Out2 { get; } = new();
@@ -77,11 +74,11 @@ internal sealed class Motherboard
         }
 
         if (controller1Connected)
-            Controller1 = new StandardController(Out0, ControllerRead1N, ControllerSerial1N);
+            Controller1 = new StandardController();
         if (controller2Connected)
-            Controller2 = new StandardController(Out0, ControllerRead2N, ControllerSerial2N);
-        controller1ReadBuffer = new ControllerReadBuffer(ControllerRead1N, ControllerSerial1N, CpuData);
-        controller2ReadBuffer = new ControllerReadBuffer(ControllerRead2N, ControllerSerial2N, CpuData);
+            Controller2 = new StandardController();
+        controller1DataDriver = CpuData.ConnectDriver();
+        controller2DataDriver = CpuData.ConnectDriver();
     }
 
     public int TransitionsToNextAction => PpuAle.Value && PpuAddressData.ResolutionPending ? 1 :
@@ -93,19 +90,19 @@ internal sealed class Motherboard
     {
         AdvanceMasterTime(transitions);
         bool wramDrivingOamRead = false;
-        ControllerReadBuffer? selectedController = null;
+        DataBusDriver? selectedControllerData = null;
         if (Cpu.CpuCyclePhase + transitions == Rp2A03G.MasterTransitionsPerCpuCycle)
         {
             // These selects still describe the closing cycle. Only qualified
             // controller bits can override the data retained at its close.
             wramDrivingOamRead = !WramChipEnableN.Value && Cpu.OamDmaReading;
             if (Cartridge is not null && !CartridgeRomSelectN.Value && Cpu.DmaControllerReadOverlap)
-                selectedController = ControllerRead1N.Value ? controller2ReadBuffer : controller1ReadBuffer;
+                selectedControllerData = ControllerRead1N.Value ? controller2DataDriver : controller1DataDriver;
         }
         Cpu.AdvanceClock(transitions, wramDrivingOamRead);
         Ppu.AdvanceClock(transitions);
         if (Cpu.ExternalTransferCompleted)
-            CpuData.RetainCompletedTransfer(selectedController?.DrivenValue ?? 0, selectedController?.KnownMask ?? 0);
+            CpuData.RetainCompletedTransfer(selectedControllerData?.DrivenValue ?? 0, selectedControllerData?.KnownMask ?? 0);
 
         // /CS can start a PPU register access at the same timestamp as a raster dot.
         // Held OUT0 can reload the controllers between CPU bus strobes.
@@ -163,13 +160,26 @@ internal sealed class Motherboard
             wramDataDriver.Release();
         Ppu.SampleCpuPortPins(MasterTransition);
         Cartridge?.DriveProgramData(address, !CartridgeRomSelectN.Value);
-        Controller1?.SampleLoadAndClock();
-        Controller2?.SampleLoadAndClock();
-        controller1ReadBuffer.DriveCpuDataPins();
-        controller2ReadBuffer.DriveCpuDataPins();
+        bool controllerLoad = Out0.Value;
+        SettleControllerPort(Controller1, controller1DataDriver, controllerLoad, !ControllerRead1N.Value);
+        SettleControllerPort(Controller2, controller2DataDriver, controllerLoad, !ControllerRead2N.Value);
 
         ResolveCpuDataPins();
         Ppu.LatchSelectedControlWrite();
+    }
+
+    private static void SettleControllerPort(StandardController? controller, DataBusDriver data,
+        bool parallelLoad, bool selected)
+    {
+        controller?.Update(parallelLoad, selected);
+        if (selected)
+        {
+            // The port inverts its inputs onto D0–D4. Disconnected inputs are raw high.
+            byte serialBit = controller is { SerialDataN: false } ? (byte)1 : (byte)0;
+            data.Drive(serialBit, 0x1F);
+        }
+        else
+            data.Release();
     }
 
     private void ResolveCpuDataPins()

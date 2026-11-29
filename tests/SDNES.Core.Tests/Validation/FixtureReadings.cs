@@ -24,8 +24,8 @@ internal static class FixtureReadings
         Wire("Rp2A03G.NmiN", board => board.NmiN),
         Wire("Rp2A03G.ControllerRead1N", board => board.ControllerRead1N),
         Wire("Rp2A03G.ControllerRead2N", board => board.ControllerRead2N),
-        Wire("Board.ControllerSerial1N", board => board.ControllerSerial1N),
-        Wire("Board.ControllerSerial2N", board => board.ControllerSerial2N),
+        ControllerSerial("Board.ControllerSerial1N", board => board.Controller1),
+        ControllerSerial("Board.ControllerSerial2N", board => board.Controller2),
         ControllerShiftRegister("Controller1.ShiftRegister", board => board.Controller1),
         ControllerShiftRegister("Controller2.ShiftRegister", board => board.Controller2),
         Counter("Rp2A03G.CoreReadHeld", 1, board => board.Cpu.CoreReadHeld ? 1U : 0U),
@@ -222,6 +222,10 @@ internal static class FixtureReadings
         return new(new SignalDescription(id, width),
             board => new SignalReading(readValue(board), 0, widthMask, 0));
     }
+
+    private static SignalSource ControllerSerial(string id, Func<Motherboard, StandardController?> controller) =>
+        new(new SignalDescription(id, 1), board =>
+            new SignalReading(controller(board) is { SerialDataN: false } ? 0U : 1U, 1, 1, 0));
 
     private static SignalSource ControllerShiftRegister(string id, Func<Motherboard, StandardController?> controller) =>
         new(new SignalDescription(id, 8), board =>

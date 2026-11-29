@@ -1,30 +1,29 @@
 namespace SDNES.Hardware;
 
 // One 4021 shift register with active-low button inputs.
-internal sealed class StandardController(Signal parallelLoad, Signal clock, Signal serialDataN)
+internal sealed class StandardController
 {
     private byte shiftRegister = byte.MaxValue;
-    private bool previousParallelLoad = parallelLoad.Value;
-    private bool previousClockLevel = clock.Value;
+    private bool previousParallelLoad;
+    private bool wasSelected;
 
     public ControllerButtons PressedButtons { get; set; }
     public byte ShiftRegister => shiftRegister;
+    public bool SerialDataN => (shiftRegister & 1) != 0;
 
-
-    public void SampleLoadAndClock()
+    public void Update(bool parallelLoad, bool selected)
     {
-        if (parallelLoad.Value || previousParallelLoad)
+        if (parallelLoad || previousParallelLoad)
         {
             shiftRegister = (byte)((byte)PressedButtons ^ byte.MaxValue);
         }
-        else if (!previousClockLevel && clock.Value)
+        else if (wasSelected && !selected)
         {
-            // Fill the vacated position with raw low. The board inverts it to a CPU-visible 1.
+            // Ending a read clocks the shift register. A raw low enters at the top.
             shiftRegister >>= 1;
         }
 
-        previousParallelLoad = parallelLoad.Value;
-        previousClockLevel = clock.Value;
-        serialDataN.Value = (shiftRegister & 1) != 0;
+        previousParallelLoad = parallelLoad;
+        wasSelected = selected;
     }
 }
