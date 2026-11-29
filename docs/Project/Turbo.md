@@ -1688,6 +1688,58 @@ The canonical hardware checkpoints, video, and WAV replays matched
 at all four startup alignments. Native AccuracyCoin matched the
 canonical 147/147 result page.
 
+### Time discarded by the pacing clock
+
+An instrumented Windows build measured time in the runner's
+timed pacing waits and waits for admitted controls. It also counted
+clock rebases and the simulated time discarded at those rebases.
+All paced trials used the native NTSC target and ran for 30
+simulated seconds after warmup.
+
+| Workload | Equivalent transitions/s | Clock rebases | Discarded time | Pacing wait | Control wait |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Local NROM, first | 41.09 million | 28 | 1.403 s | 6.979 s | 22 ms |
+| Local NROM, second | 41.96 million | 15 | 0.751 s | 3.071 s | 21 ms |
+| Authored NROM | 41.96 million | 15 | 0.751 s | 10.404 s | 18 ms |
+| Local NROM, uncapped | 54.56 million | 0 | 0 s | 0 s | 20 ms |
+
+The two uninstrumented paced local runs measured 41.24 and 41.69
+million transitions/s, within the instrumented range. These
+trials did not isolate a throughput cost for the counters. The
+paced runner discarded about 50 ms at
+each rebase. That accounts for nearly all of the gap between
+simulated and wall time, including on the authored workload with
+over 10 seconds of pacing waits. The uncapped trial disabled
+live PCM under the normal desktop policy.
+
+The candidate retains up to 50 ms of backlog and discards the
+excess. At low rates where 50 ms represents at most one
+transition, it still makes one transition available after a rebase.
+The runner keeps the existing batch limit and control admission
+points.
+
+In two instrumented 30-second local NROM pairs, throughput rose
+from 42.03 to 42.32 million transitions/s and from 42.05 to
+42.36 million/s. Discarded time fell from 701 to 497 ms and
+from 650 to 470 ms. SDL shortfalls fell from 87 to 58 and from
+88 to 56. The candidate rebased more frequently while reducing
+the time discarded. An unpaired authored NROM trial showed no
+clear gain. The diagnostic counters were removed for the final
+measurements.
+
+The uninstrumented 30-second pairs reported the following results.
+
+| Workload | Throughput in million transitions/s, control → candidate | SDL shortfalls, control → candidate |
+| --- | ---: | ---: |
+| Local NROM, first | 41.96 → 42.32 | 96 → 56 |
+| Local NROM, reverse order | 42.30 → 41.69 | 59 → 116 |
+| Authored NROM | 42.51 → 42.36 | 36 → 53 |
+
+All 383 fixture-enabled Release tests passed with the candidate.
+The uninstrumented pairs did not reproduce a consistent playback
+gain, so the runner keeps its existing rebase policy. The restored
+Windows build passed the keyboard press and release smoke test.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
