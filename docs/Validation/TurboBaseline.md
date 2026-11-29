@@ -77,7 +77,7 @@ headless had zero collections. Headless A/V ran 8 Gen 0 and 4 each Gen 1 and
 Gen 2 collections per trial. Desktop live saw 14–20 per generation and WAV
 saw 11–19. Each headless A/V trial collected 33 frames and 26,819 PCM samples
 with zero drops. Each uncapped desktop trial generated 34 measured frames.
-The live audio device submitted PCM and WAV recorded 59–61 KiB including
+The live audio device submitted PCM and WAV recorded 59–61 kB including
 warmup. Native-target pacing also submitted PCM but stayed below real time.
 These records establish automated playback and capture evidence. Keyboard play
 and audio quality still need a hands-on check.

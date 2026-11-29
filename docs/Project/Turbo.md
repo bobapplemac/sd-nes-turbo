@@ -66,3 +66,27 @@ Continue eligible work while decisions are pending.
 - Carry forward unresolved coincident OAM strobes, D34 row copies and D43
   pre-render timing. [Inherited qualification limits](../Validation/AccuracyCoinOamData.md)
 - Record final source acceptance and any authorization to publish separately.
+
+## Abstraction record
+
+### Frontend instruments
+
+Turbo removed the desktop workbench, waveform and logic analyzer, their
+presentation adapters, and the CLI signal-catalog, trigger, export, and
+fault-inspection commands. The game keeps power, reset, pause, CPU-cycle
+and PPU-dot steps, speed and palette controls, controllers, audio, video,
+WAV recording and performance statistics. The CLI keeps exact-duration
+scripts, ordinary error reports, machine status and read-only memory access
+for qualification.
+
+The 20 retired test cases exercised digital display formatting, waveform
+layout, hardware explorer views, logic analyzer presentation, the graphical
+memory page and trace CSV formatting. The four-alignment CLI replay still
+checks exact timing, warm reset input, state, and memory reads. Core behavior
+tests, fault timing, fixture checks and frontend A/V tests remain. The full
+Release suite passed 376 cases with zero skips. The game window generated
+34–35 frames over each measured workload and exercised live PCM and WAV
+recording. The median game rate was 12.65 million transitions/s and WAV
+10.16 million in this run. The short trials included competing test work
+and varied widely, so they establish a smoke result only. Core execution
+and core observation code are unchanged in this package.

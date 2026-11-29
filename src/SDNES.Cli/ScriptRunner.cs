@@ -1,7 +1,6 @@
 using System.Globalization;
 using SDNES.Cartridges;
 using SDNES.Observation;
-using SDNES.Presentation;
 
 namespace SDNES.Cli;
 
@@ -10,7 +9,6 @@ internal static class ScriptRunner
     public static int Run(TextReader script, TextWriter output, string scriptDirectory, int ppuStartupOffset = 0)
     {
         using var machine = new NesMachine(ppuStartupOffset);
-        TraceCapture? trace = null;
         int lineNumber = 0;
         bool hardwareFaultObserved = false;
         try
@@ -64,44 +62,16 @@ internal static class ScriptRunner
                         WriteAdmission(output, machine.QueueControllerButtons(
                             ParseInt(words[1]), (ControllerButtons)checked((byte)ParseNumber(words[2])), ParseEdge(words[3])));
                         break;
-                    case "signals":
+                    case "state":
                         RequireArgumentCount(words, 0);
-                        foreach (SignalDescription signal in machine.GetSignalDescriptions())
-                            output.WriteLine($"{signal.Id} {signal.Width} {signal.Kind}");
-                        break;
-                    case "snapshot":
-                        WriteSnapshot(output, machine.GetSnapshot(words[1..]));
-                        break;
-                    case "fault-live":
-                        FaultedHardwareSnapshot live = machine.InspectFaultedHardware(words[1..]);
-                        output.WriteLine($"fault-live attempted_edge={live.Fault.AttemptedEdge} status=potentially-partially-settled");
-                        WriteSignals(output, live.Signals);
+                        WriteState(output, machine.GetState());
                         break;
                     case "inspect":
-                    case "fault-memory":
                         RequireArgumentCount(words, 3);
                         MemoryRegion region = ParseEnum<MemoryRegion>(words[1]);
                         int offset = ParseInt(words[2]);
                         int length = ParseInt(words[3]);
-                        WriteMemory(output, command == "inspect" ? machine.InspectPhysicalMemory(region, offset, length)
-                            : machine.InspectFaultedPhysicalMemory(region, offset, length));
-                        break;
-                    case "capture":
-                        if (words.Length < 3)
-                            throw new FormatException("Expected capacity and at least one signal ID.");
-                        ReplaceCapture(ref trace, machine.CreateTraceCapture(words[2..], ParseInt(words[1])));
-                        break;
-                    case "capture-on":
-                        if (words.Length < 7)
-                            throw new FormatException("Expected capacity, trigger kind, signal, mask, value and signal IDs.");
-                        var trigger = new TraceTrigger(words[3], ParseEnum<TraceTriggerKind>(words[2]),
-                            checked((uint)ParseNumber(words[4])), checked((uint)ParseNumber(words[5])));
-                        ReplaceCapture(ref trace, machine.CreateTraceCapture(words[6..], ParseInt(words[1]), trigger));
-                        break;
-                    case "export":
-                        if (trace is null)
-                            throw new InvalidOperationException("Start a trace capture before exporting.");
-                        ExportTrace(trace, ResolvePath(line, command, scriptDirectory), output);
+                        WriteMemory(output, machine.InspectPhysicalMemory(region, offset, length));
                         break;
                     default:
                         throw new FormatException($"Unknown command '{command}'.");
@@ -114,24 +84,6 @@ internal static class ScriptRunner
         {
             throw new ScriptLineException(lineNumber, exception);
         }
-        finally
-        {
-            trace?.Dispose();
-        }
-    }
-
-    private static void ReplaceCapture(ref TraceCapture? current, TraceCapture next)
-    {
-        current?.Dispose();
-        current = next;
-    }
-
-    private static void ExportTrace(TraceCapture trace, string path, TextWriter output)
-    {
-        using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
-        ObservationBatch<TraceRecord> batch = trace.ReadAvailable();
-        TraceCsv.Write(file, trace, batch);
-        output.WriteLine(FormattableString.Invariant($"capture records={batch.Records.Count} dropped={batch.DroppedCount}"));
     }
 
     private static void WriteState(TextWriter output, MachineState state)
@@ -146,24 +98,8 @@ internal static class ScriptRunner
         }
     }
 
-    private static void WriteSnapshot(TextWriter output, MachineSnapshot snapshot)
-    {
-        WriteState(output, snapshot.State);
-        WriteSignals(output, snapshot.Signals);
-        foreach (string signalId in snapshot.UnavailableSignalIds)
-            output.WriteLine($"{signalId} unavailable=not-acquired-at-last-completed-edge");
-    }
-
-    private static void WriteSignals(TextWriter output, IReadOnlyDictionary<string, SignalReading> signals)
-    {
-        foreach ((string signalId, SignalReading reading) in signals)
-            output.WriteLine($"{signalId} value=0x{reading.Value:X} driven=0x{reading.DrivenMask:X} known=0x{reading.KnownMask:X} conflict=0x{reading.ConflictMask:X}");
-    }
-
     private static void WriteMemory(TextWriter output, PhysicalMemoryRead memory)
     {
-        if (memory.IsPartiallySettled)
-            output.WriteLine("fault-memory status=potentially-partially-settled");
         output.WriteLine(FormattableString.Invariant(
             $"edge={memory.Edge} region={memory.Region} offset=0x{memory.Offset:X} bytes={Convert.ToHexString(memory.Bytes.ToArray())}"));
     }

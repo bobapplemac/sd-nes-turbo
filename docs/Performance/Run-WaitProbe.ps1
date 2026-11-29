@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('game','wav','workbench','analyzer')][string]$Scenario = 'wav',
+    [ValidateSet('game','wav')][string]$Scenario = 'wav',
     [int]$Edges = 8400000,
     [double]$TargetEdgesPerSecond = 0
 )

@@ -31,8 +31,8 @@ internal sealed class DesktopBenchmark : Application
             measuredEdges = int.Parse(args[1]);
         if (args.Length > 2)
             pacedControl = double.Parse(args[2], CultureInfo.InvariantCulture);
-        if (measuredEdges <= 0 || scenario is not ("game" or "wav" or "workbench" or "analyzer"))
-            throw new ArgumentException("Use game, wav, workbench, or analyzer and a positive edge count.");
+        if (measuredEdges <= 0 || scenario is not ("game" or "wav"))
+            throw new ArgumentException("Use game or wav and a positive edge count.");
         AppBuilder.Configure<DesktopBenchmark>().UsePlatformDetect()
             .StartWithClassicDesktopLifetime([], ShutdownMode.OnMainWindowClose);
     }
@@ -44,7 +44,7 @@ internal sealed class DesktopBenchmark : Application
         var desktop = (IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!;
         Type type = Assembly.Load("SDNES.Desktop").GetType("SDNES.Desktop.GameWindow", throwOnError: true)!;
         window = (Window)Activator.CreateInstance(type, [null])!;
-        window.Title = $"SD-NES benchmark · {scenario}";
+        window.Title = $"SD-NES-Turbo benchmark · {scenario}";
         window.Position = new PixelPoint(20, 40);
         desktop.MainWindow = window;
         machine = Read<NesMachine>(window, "machine");
@@ -68,15 +68,6 @@ internal sealed class DesktopBenchmark : Application
         }
         else
             Console.Error.WriteLine(Read<TextBlock>(audio, "status").Text);
-
-        if (scenario is "workbench" or "analyzer")
-        {
-            Call(window, "OpenWorkbench");
-            var workbench = Read<Window>(window, "workbench");
-            workbench.Position = new PixelPoint(850, 40);
-            if (scenario == "analyzer")
-                Call(Read<object>(workbench, "trace"), "StartCapture");
-        }
 
         var timeout = Stopwatch.StartNew();
         var poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
@@ -105,8 +96,6 @@ internal sealed class DesktopBenchmark : Application
                 $"frames={end.GeneratedFrames - start.GeneratedFrames}");
             Console.Error.WriteLine(Read<TextBlock>(audio, "status").Text);
             Console.Error.WriteLine(Read<TextBlock>(window, "presentationLoss").Text);
-            if (scenario == "analyzer")
-                Console.Error.WriteLine(Read<TextBlock>(Read<object>(Read<object>(window, "workbench"), "trace"), "status").Text);
             window.Close();
         };
         machine.SetPacing(pacedControl);

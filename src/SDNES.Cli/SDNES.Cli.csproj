@@ -7,7 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../SDNES.Core/SDNES.Core.csproj" />
-    <ProjectReference Include="../SDNES.Presentation/SDNES.Presentation.csproj" />
     <InternalsVisibleTo Include="SDNES.Core.Tests" />
   </ItemGroup>
 </Project>

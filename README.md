@@ -35,10 +35,10 @@ The human-readable C# source is a primary deliverable, at least as important as 
 9. [Frontend contracts](docs/Frontends/FrontendPlan.md) — instruments and game interface.
 10. [Roadmap and gates](docs/Planning/Roadmap.md), [planning work packages](docs/Planning/PlanningBacklog.md), [decision register](docs/Planning/Decisions.md).
 
-## What works today
+## Inherited features and scope
 
 - The modeled NES-CPU-07 board includes the RP2A03G CPU and APU, RP2C02G-0 PPU, motherboard memory, two standard controller ports, and NROM-128 and NROM-256 cartridges with fixed horizontal or vertical mirroring.
-- The Windows-first Avalonia game window displays video, accepts controller input, and offers clock controls, palette selection, offline WAV capture, and measured throughput. The workbench shows signals, waveforms, and physical memory. The CLI supports repeatable headless experiments.
+- The Windows-first Avalonia game window displays video, accepts controller input, and offers clock controls, palette selection, offline WAV capture, and measured throughput. Canonical SD-NES also includes a hardware workbench.
 - In owner demonstrations, Donkey Kong and Super Mario Bros. reached their title screens. On the optimized graphical build, the owner completed Super Mario Bros. World 1-1 at approximately 30% of native speed. In an earlier demonstration, the owner reported that the music and effects in a local WAV recording sounded as expected. [Owner integration record](docs/Planning/OwnerReview.md#owner-integration-demonstration)
 
 ## Performance
@@ -89,7 +89,7 @@ dotnet test SD-NES.slnx
 
 The standard suite uses MSTest 4.1.0 and Microsoft.NET.Test.Sdk 18.0.1. It requires no cartridge image files. Optional local runs are skipped when their fixture variables are absent. See the [validation run instructions and results](docs/Validation/ValidationStrategy.md#optional-fixture-run-results).
 
-Run a headless script with `dotnet run --project src/SDNES.Cli -- path/to/script.txt`. See the [CLI command reference](docs/Frontends/FrontendPlan.md#headless-cli).
+Run a headless script with `dotnet run --project src/SDNES.Cli -- path/to/script.txt`. Turbo scripts support `load`, `power-on`, `power-off`, `eject`, `step cpu`, `step dot`, `step <transitions>`, `reset <edge|next>`, `buttons <port> <mask> <edge|next>`, `state`, and `inspect <region> <offset> <length>`. The numeric step advances a deterministic duration for replay and benchmarks.
 
 Open the graphical game window on Windows with `dotnet run -c Release --project src/SDNES.Desktop`. Choose **Load cartridge…** and select a local NROM iNES or NES 2.0 image. The machine powers on paused. Use **Run** or the individual step controls. To load an image at startup, append `-- "path/to/game.nes"`.
 
@@ -97,7 +97,9 @@ Player 1 uses the arrow keys, **Z** for A, **X** for B, **Enter** for Start, and
 
 To listen afterward at the intended speed, select **WAV recording** under **Audio**, then choose **Start recording…** and pick a destination. Run or step the machine, then choose **Stop recording**. The game window also displays measured throughput against native NTSC speed and keeps the configured rate visible separately. [Recording and measurements](docs/Frontends/FrontendPlan.md#offline-audio-and-simulation-throughput)
 
-Choose **Workbench…** to open the front panel, hardware explorer, physical memory inspector, and logic analyzer for the running or paused machine. Use the front panel controls to step the same machine. Close the workbench to return to the game window.
+Turbo's desktop controls step by CPU cycle and PPU dot. Use canonical SD-NES
+for the workbench, logic analyzer and signal capture. Automated Turbo
+validation uses the [independent differential probe](docs/Validation/TurboBaseline.md#independent-differential-replay).
 
 ## Local CLI publish
 

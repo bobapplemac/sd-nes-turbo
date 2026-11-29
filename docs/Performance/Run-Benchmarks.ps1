@@ -1,7 +1,7 @@
 param(
     [int]$Repeats = 3,
     [int]$Edges = 2400000,
-    [string[]]$Scenarios = @('board','catalog','machine','video','av','runner','game','wav','workbench','analyzer'),
+    [string[]]$Scenarios = @('board','catalog','machine','video','av','runner','game','wav'),
     [string]$Output = 'artifacts/performance/raw/jit.csv',
     [string]$BuildPath = 'artifacts/performance/jit-build',
     [switch]$NativeAot
@@ -20,7 +20,7 @@ for ($repeat = 0; $repeat -lt $Repeats; $repeat++) {
         if ($NativeAot) {
             & $aot $scenario $Edges | Tee-Object -FilePath $Output -Append
         } else {
-            $app = if ($scenario -in 'game','wav','workbench','analyzer') { $desktop } else { $headless }
+            $app = if ($scenario -in 'game','wav') { $desktop } else { $headless }
             dotnet $app $scenario $Edges | Tee-Object -FilePath $Output -Append
         }
         if ($LASTEXITCODE -ne 0) { throw "Benchmark $scenario failed with exit code $LASTEXITCODE." }

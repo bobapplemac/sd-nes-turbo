@@ -31,7 +31,6 @@ internal sealed class GameWindow : Window
     private readonly Button power;
     private readonly Button run;
     private readonly Button reset;
-    private readonly Button stepEdge;
     private readonly Button stepCpu;
     private readonly Button stepDot;
     private readonly ComboBox speed = new()
@@ -39,7 +38,6 @@ internal sealed class GameWindow : Window
         ItemsSource = new[] { "Uncapped", "1M edges/s", "1,000 edges/s", "1 edge/s", "Custom pacing" },
         SelectedIndex = 0
     };
-    private WorkbenchWindow? workbench;
     private readonly GamePaletteControls paletteControls;
     private WriteableBitmap? bitmap;
     private DisplayFrame? displayedFrame;
@@ -53,7 +51,7 @@ internal sealed class GameWindow : Window
 
     public GameWindow(string? initialImage)
     {
-        Title = "SD-NES";
+        Title = "SD-NES-Turbo";
         Width = 820;
         Height = 730;
         MinWidth = 560;
@@ -62,7 +60,6 @@ internal sealed class GameWindow : Window
         power = MakeButton("Power on", TogglePower);
         run = MakeButton("Run", ToggleRun);
         reset = MakeButton("Reset", () => machine.QueueReset());
-        stepEdge = MakeButton("Step edge", () => machine.StepEdges(1));
         stepCpu = MakeButton("Step CPU", () => machine.StepCpuCycle());
         stepDot = MakeButton("Step PPU", () => machine.StepPpuDot());
         load.Click += PickCartridge;
@@ -78,8 +75,7 @@ internal sealed class GameWindow : Window
             }
         };
         var toolbar = new WrapPanel { ItemSpacing = 6, LineSpacing = 6 };
-        foreach (Control control in new Control[] { load, power, run, reset, stepEdge, stepCpu, stepDot, speed,
-                     MakeButton("Workbench…", OpenWorkbench) })
+        foreach (Control control in new Control[] { load, power, run, reset, stepCpu, stepDot, speed })
             toolbar.Children.Add(control);
 
         RenderOptions.SetBitmapInterpolationMode(display, BitmapInterpolationMode.None);
@@ -129,7 +125,6 @@ internal sealed class GameWindow : Window
         {
             closed = true;
             refresh.Stop();
-            workbench?.Close();
             ClosePresentation();
             machine.Dispose();
         };
@@ -141,19 +136,6 @@ internal sealed class GameWindow : Window
         var button = new Button { Content = label };
         button.Click += (_, _) => ApplyControl(action);
         return button;
-    }
-
-    private void OpenWorkbench()
-    {
-        if (workbench is not null)
-        {
-            workbench.Activate();
-            return;
-        }
-
-        workbench = new WorkbenchWindow(machine, TogglePower, ToggleRun);
-        workbench.Closed += (_, _) => workbench = null;
-        workbench.Show(this);
     }
 
     private async void PickCartridge(object? sender, RoutedEventArgs args)
@@ -298,7 +280,7 @@ internal sealed class GameWindow : Window
         run.IsEnabled = paused || running;
         run.Content = running ? "Pause" : "Run";
         reset.IsEnabled = paused || running;
-        stepEdge.IsEnabled = stepCpu.IsEnabled = stepDot.IsEnabled = paused;
+        stepCpu.IsEnabled = stepDot.IsEnabled = paused;
         showingPacing = true;
         speed.SelectedIndex = snapshot.TargetMasterEdgesPerSecond switch
         {

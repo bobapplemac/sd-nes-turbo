@@ -3,7 +3,6 @@ using System.Reflection;
 using SDNES.Cartridges;
 using SDNES.Hardware;
 using SDNES.Observation;
-using SDNES.Presentation;
 
 namespace SDNES.Core.Tests;
 
@@ -191,9 +190,6 @@ public sealed class NesMachineTests
         Assert.AreEqual(48UL, liveMemory.Edge);
         Assert.AreEqual(faulted.Fault, liveMemory.Fault);
         Assert.AreEqual(faulted, live.LastCompletedState);
-        Assert.IsTrue(PhysicalMemoryPage.Capture(machine, MemoryRegion.Wram, 0, 1, inspectFaultedHardware: true).IsPartiallySettled);
-        Assert.AreEqual(faulted.Fault, HardwareExplorerSnapshot.Capture(machine, inspectFaultedHardware: true).LiveFault);
-        Assert.IsNull(HardwareExplorerSnapshot.Capture(machine).LiveFault);
 
         ObservationBatch<TraceRecord> finalTrace = trace.ReadAvailable();
         Assert.IsTrue(finalTrace.Closed);
