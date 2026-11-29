@@ -3261,6 +3261,63 @@ percentile. The change was retained for simpler production ownership
 and better controller-polling CPU time. The bare-board slowdown and
 single-pair desktop comparison are recorded separately.
 
+### Settled bus samples at RAM write closure
+
+WRAM and CIRAM each own the pending physical address and return it
+when the write window closes. A named sentinel represents an empty
+window. The motherboard reads the previous settled CPU or PPU bus,
+checks that the byte is fully known, and writes it at the returned
+address. RAM exposes indexed bytes and the pending window as separate
+operations. At ALE capture, the old CIRAM write still closes before
+the low address changes. The fault test now retries settlement after
+an undefined sample and checks that the consumed window cannot replay.
+
+All 390 fixture-enabled Release tests passed, including address changes
+during a held write, write faults, and reset cancellation. The three
+canonical workloads matched all 588 checkpoints across four startup
+alignments. Digital video and WAV hashes matched at each alignment,
+and native AccuracyCoin matched 147/147 with zero skips.
+
+#### Warmed headless execution
+
+Two pairs per workload used opposite run orders and the same harness
+binary at the default alignment. Each run warmed up for 768 million
+transitions and measured 384 million. The authored polling workload
+repeatedly writes WRAM while the renderer runs.
+
+| Workload | Median throughput, control to candidate (million transitions/s) | Median calling-thread CPU, control to candidate (seconds) |
+| --- | ---: | ---: |
+| Bare board | 87.50 to 85.40 | 4.406 to 4.516 |
+| Complete machine, controller polling | 72.03 to 72.17 | 5.344 to 5.320 |
+
+Both bare-board CPU results favored the control. Both complete-machine
+CPU results favored the candidate by small amounts. Allocation and
+collection counts matched within each workload.
+
+#### Cold desktop startup
+
+The Windows local NROM pair opened at 40.92 and 40.94 million
+transitions/s. Readiness was 1,116 and 1,114 ms after managed entry. The
+first frame was observed 341 and 346 ms after readiness. Both runs
+reported zero SDL input shortfalls and video transport drops.
+
+#### Sustained desktop delivery
+
+Both runs held native speed after 12 simulated seconds of warmup.
+Each recorded one frame omission and zero SDL input shortfalls, skipped
+PCM, queue overruns, and video transport drops.
+
+| Build | Wall seconds | Worker CPU seconds | Process CPU seconds | Generated / submitted frames | Sampled queued PCM range | Worst poll deficit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 60.084 | 42.48 | 47.50 | 3,611 / 3,610 | 1,505–2,790 | 2.12 ms |
+| Candidate | 60.050 | 41.48 | 46.73 | 3,609 / 3,608 | 1,374–2,849 | 2.25 ms |
+
+The candidate delivered all 80 warmed input changes. Key to updated
+draw-list timing was 9.83 ms at the median and 15.86 ms at the 95th
+percentile. The change was retained for direct RAM operations and one
+owner for bus validation. The bare-board tradeoff and single-pair
+desktop comparison are recorded separately.
+
 ### Production source size
 
 Counts cover tracked C# source under `src`, including comments and
@@ -3268,13 +3325,13 @@ blank lines. Build output and tests are outside that scope. Machine
 API counts the files at the core project root. Board and bus code
 counts `Hardware` outside the CPU, PPU, and APU directories.
 
-| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | Fixture drive injection |
+| Project or core subsystem | Canonical `cc27e0fe` | Continuation start `e8a0979f` | RAM closure sample |
 | --- | ---: | ---: | ---: |
-| **Core total** | **5,983** | **5,417** | **5,350** |
+| **Core total** | **5,983** | **5,417** | **5,359** |
 | CPU | 1,650 | 1,659 | 1,639 |
 | PPU | 1,366 | 1,362 | 1,321 |
 | APU | 789 | 789 | 789 |
-| Board and bus code | 642 | 603 | 541 |
+| Board and bus code | 642 | 603 | 550 |
 | Machine API | 706 | 645 | 660 |
 | Cartridge | 215 | 215 | 215 |
 | Observation | 615 | 144 | 185 |

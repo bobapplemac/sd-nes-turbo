@@ -3,25 +3,24 @@ namespace SDNES.Hardware;
 internal sealed class Ram
 {
     public const int Capacity = 2048;
+    private const int NoPendingWrite = -1;
 
     private readonly byte[] storage = new byte[Capacity];
-    private int? pendingWriteAddress;
+    private int pendingWriteAddress = NoPendingWrite;
 
     public void HoldWriteWindow(int address) => pendingWriteAddress = address;
 
-    public void CloseWriteWindow(DataBus8 settledData)
+    public bool TryCloseWriteWindow(out int address)
     {
-        if (pendingWriteAddress is not int previousAddress)
-            return;
-
-        // Closing the window consumes the old bus sample exactly once.
-        pendingWriteAddress = null;
-        if (settledData.KnownMask != byte.MaxValue)
-            throw new UndefinedSramWriteException(previousAddress, settledData.ReadFaultSample());
-        storage[previousAddress] = settledData.Value;
+        address = pendingWriteAddress;
+        if (address == NoPendingWrite)
+            return false;
+        pendingWriteAddress = NoPendingWrite;
+        return true;
     }
 
-    public void CancelWriteWindow() => pendingWriteAddress = null;
+    public void CancelWriteWindow() => pendingWriteAddress = NoPendingWrite;
 
     public byte ReadPhysicalByte(int address) => storage[address];
+    public void WritePhysicalByte(int address, byte value) => storage[address] = value;
 }

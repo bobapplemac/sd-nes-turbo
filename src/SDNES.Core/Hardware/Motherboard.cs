@@ -157,7 +157,7 @@ internal sealed class Motherboard
         if (WramSelected && !read)
             Wram.HoldWriteWindow(wramAddress);
         else
-            Wram.CloseWriteWindow(CpuData);
+            CloseRamWrite(Wram, CpuData);
         var (registerRead, restartedRenderingRead) = Ppu.SettleCpuPort(
             PpuRegistersSelected, address, read, MasterTransition, CpuData);
         if (WramSelected && read)
@@ -244,7 +244,7 @@ internal sealed class Motherboard
         if (ciramSelected && strobes.Write)
             Ciram.HoldWriteWindow(CiramAddress);
         else
-            Ciram.CloseWriteWindow(PpuAddressData);
+            CloseRamWrite(Ciram, PpuAddressData);
         // NROM selects either CIRAM or CHR ROM from A13. Their drives cannot overlap.
         if (ciramSelected && !strobes.Write && strobes.Read)
             PpuAddressData.SetExternalDrive(Ciram.ReadPhysicalByte(CiramAddress));
@@ -253,6 +253,16 @@ internal sealed class Motherboard
         else
             PpuAddressData.SetExternalDrive(null);
         PpuAddressData.Resolve();
+    }
+
+    private static void CloseRamWrite(Ram ram, DataBus8 previousData)
+    {
+        if (!ram.TryCloseWriteWindow(out int address))
+            return;
+        // Consume the closing window even when the previous bus sample faults.
+        if (previousData.KnownMask != byte.MaxValue)
+            throw new UndefinedSramWriteException(address, previousData.ReadFaultSample());
+        ram.WritePhysicalByte(address, previousData.Value);
     }
 
     public bool AdvanceSharedResetAtCpuBoundary()

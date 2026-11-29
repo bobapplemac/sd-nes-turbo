@@ -90,12 +90,13 @@ public sealed class MemoryAccessTests
     }
 
     [TestMethod]
-    public void UnknownClosingDataLeavesStorageUnchanged()
+    public void UnknownClosingDataConsumesTheWindowWithoutWriting()
     {
         var fixture = new SramFixture();
         fixture.OpenWrite(0x0010, 0x70);
         fixture.CpuDriver.DriveWithKnownMask(0x96, byte.MaxValue, 0xFE);
-        fixture.Bus.ConnectDriver().Drive(0, 0x80);
+        var conflictingDriver = fixture.Bus.ConnectDriver();
+        conflictingDriver.Drive(0, 0x80);
         fixture.Bus.Resolve();
         fixture.CpuDriver.Drive(0xC7);
         UndefinedSramWriteException fault =
@@ -107,6 +108,11 @@ public sealed class MemoryAccessTests
         Assert.AreEqual(byte.MaxValue, fault.Sample.DrivenMask);
         Assert.AreEqual((byte)0x80, fault.Sample.ConflictMask);
         Assert.AreEqual((byte)0x81, fault.Sample.UndefinedMask);
+        Assert.AreEqual((byte)0, fixture.Sram.ReadPhysicalByte(0x0010));
+
+        conflictingDriver.Release();
+        fixture.Bus.Resolve();
+        fixture.SettleCpuAccess(false);
         Assert.AreEqual((byte)0, fixture.Sram.ReadPhysicalByte(0x0010));
     }
 
